@@ -1,0 +1,59 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["chess==1.11.2"]
+# ///
+"""Regression tests for the PR boards. Run with uv run tools/test_board.py."""
+
+import unittest
+from xml.etree import ElementTree as ET
+
+from board import ROOT, SVG, markdown, path_for, render
+
+
+class Boards(unittest.TestCase):
+    def test_examples_match_their_sources(self):
+        queen = "k7/8/2K5/1Q6/8/8/8/8 b - - 98 50"
+        shuffle = "k7/2Q5/2K5/8/8/8/8/8 w - - 91 87"
+        line = "Qh2 Ka7 Qc7+ Ka8 Qh2 Ka7".split()
+        for name, fen, moves, arrow in [
+            ("queen-ka7", queen, [], "Ka7"),
+            ("queen-qb7", queen, ["Ka7"], "Qb7#"),
+            ("queen-qc7", shuffle, line, "Qc7+"),
+            ("queen-ka8", shuffle, line + ["Qc7+"], "Ka8"),
+        ]:
+            with self.subTest(name=name):
+                expected = (ROOT / path_for(name)).read_text(encoding="utf-8")
+                self.assertEqual(render(fen, moves, arrow, fresh=True), expected)
+
+    def test_history_and_arrow(self):
+        fen = "k7/2Q5/2K5/8/8/8/8/8 w - - 91 87"
+        line = "Qh2 Ka7 Qc7+ Ka8 Qh2 Ka7 Qc7+".split()
+        self.assertIn("Occurrences ?", render(fen, line))
+        svg = render(fen, line, "Ka8", fresh=True)
+        self.assertIn("Occurrences 2.", svg)
+        self.assertIn("8/k1Q5/2K5/8/8/8/8/8 b - - 98 90", svg)
+        self.assertIn("Occurrences 3.", render(fen, line + ["Ka8"], fresh=True))
+        self.assertTrue(markdown(svg, "board.svg").endswith("Arrow Ka8.](board.svg)"))
+
+    def test_opening_and_special_moves(self):
+        start = render()
+        self.assertIn("White to move", start)
+        self.assertIn("Occurrences 1.", start)
+        self.assertEqual(len(ET.fromstring(start).findall(f".//{{{SVG}}}use")), 32)
+        after = render(moves=["e2e4"])
+        self.assertIn("b KQkq e3 0 1", after)
+        self.assertIn("b kq - 5 4", render(moves="e4 e5 Nf3 Nc6 Bc4 Nf6 O-O".split()))
+        self.assertIn("Q6k/8/8/8/8/8/8/7K b", render(
+            "7k/P7/8/8/8/8/8/7K w - - 0 1", ["a7a8q"]))
+
+    def test_errors(self):
+        for args in [{"fen": "8/8/8/8/8/8/8/8"}, {"fen": "8/8/8/8/8/8/8/8 w - - 0 1"},
+                     {"moves": ["e5"]}, {"arrow": "e2e5"}, {"arrow": "0000"}]:
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                render(**args)
+        with self.assertRaises(ValueError):
+            path_for("../outside")
+
+
+if __name__ == "__main__":
+    unittest.main()
