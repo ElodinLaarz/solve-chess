@@ -1325,13 +1325,52 @@ theorem mem_plain {src : Square} {dsts : List Square} {m : Move} :
     cases m
     simp_all
 
+/-- `IsCastleMove` with the three king squares tested by `fastIsAttacked`. -/
+def castleB (pos : Position) (m : Move) : Bool :=
+  let b := pos.board
+  decide (m.promotion = none) &&
+  match pos.sideToMove with
+  | .white =>
+    (decide ((effectiveCastling pos).whiteKingSide = true ∧
+        m.fromSq = Square.e1 ∧ m.toSq = Square.g1 ∧
+        b Square.f1 = none ∧ b Square.g1 = none) &&
+      !fastIsAttacked b .black Square.e1 &&
+      !fastIsAttacked b .black Square.f1 &&
+      !fastIsAttacked b .black Square.g1) ||
+    (decide ((effectiveCastling pos).whiteQueenSide = true ∧
+        m.fromSq = Square.e1 ∧ m.toSq = Square.c1 ∧
+        b Square.b1 = none ∧ b Square.c1 = none ∧ b Square.d1 = none) &&
+      !fastIsAttacked b .black Square.e1 &&
+      !fastIsAttacked b .black Square.d1 &&
+      !fastIsAttacked b .black Square.c1)
+  | .black =>
+    (decide ((effectiveCastling pos).blackKingSide = true ∧
+        m.fromSq = Square.e8 ∧ m.toSq = Square.g8 ∧
+        b Square.f8 = none ∧ b Square.g8 = none) &&
+      !fastIsAttacked b .white Square.e8 &&
+      !fastIsAttacked b .white Square.f8 &&
+      !fastIsAttacked b .white Square.g8) ||
+    (decide ((effectiveCastling pos).blackQueenSide = true ∧
+        m.fromSq = Square.e8 ∧ m.toSq = Square.c8 ∧
+        b Square.b8 = none ∧ b Square.c8 = none ∧ b Square.d8 = none) &&
+      !fastIsAttacked b .white Square.e8 &&
+      !fastIsAttacked b .white Square.d8 &&
+      !fastIsAttacked b .white Square.c8)
+
+theorem castleB_iff {pos : Position} {m : Move} :
+    castleB pos m = true ↔ IsCastleMove pos m := by
+  unfold castleB IsCastleMove
+  cases pos.sideToMove <;>
+    simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, Bool.not_eq_true',
+      ← Bool.not_eq_true, fastIsAttacked_iff, and_assoc]
+
 /-- Pseudo-legal moves of `piece` from `src`. -/
 def pseudoMoves (pos : Position) (src : Square) (piece : Piece) : List Move :=
   let ok := targetOK pos.board pos.sideToMove
   match piece.kind with
   | .king =>
     plain src ((kingSquares src).filter ok) ++
-      (plain src (castleDests src)).filter fun m => decide (IsCastleMove pos m)
+      (plain src (castleDests src)).filter (castleB pos)
   | .knight => plain src ((knightSquares src).filter ok)
   | .rook => plain src ((orthoDirs.flatMap fun d => slide pos.board (ray src d)).filter ok)
   | .bishop => plain src ((diagDirs.flatMap fun d => slide pos.board (ray src d)).filter ok)
@@ -1402,7 +1441,7 @@ theorem mem_pseudoMoves {pos : Position} {src : Square} {piece : Piece} {m : Mov
   cases hk : piece.kind with
   | king =>
     simp only [pseudoMoves, hk, List.mem_append, mem_plain, List.mem_filter,
-      decide_eq_true_eq]
+      castleB_iff]
     constructor
     · rintro (⟨rfl, hprom, hmem, ht⟩ | ⟨⟨rfl, -, -⟩, hcastle⟩)
       · exact ⟨rfl, (pseudo_king_iff hp hcol hk).mpr (Or.inl ⟨hprom, hmem, ht⟩)⟩
