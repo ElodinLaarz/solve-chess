@@ -1146,11 +1146,6 @@ theorem safe_iff {pos : Position} {pb : PBoard} (h : pb.toBoard = pos.board)
         · intro hall k hk _ hdisc
           exact hall k hk (hsrc k hk) (attacked_of_discovered hdisc)
 
-/-- Pseudo-legality by the specification, king safety by `safe`. -/
-def fastLegal (pos : Position) (pb : PBoard) (kings : List Square) (inCheck : Bool)
-    (piece : Piece) (m : Move) : Bool :=
-  decide (IsPseudoLegalMove pos m) && safe pb pos.sideToMove kings inCheck piece m
-
 /-! ## Candidate moves -/
 
 /-- Squares that the piece on `src` may move to, before any test of legality.
@@ -1266,6 +1261,193 @@ theorem mem_candidates {pos : Position} {m : Move} {piece : Piece}
         simp_all
       | some pk => simp [hprom] at hnone
 
+theorem fromSq_of_mem_candidates {board : Board} {src : Square} {piece : Piece} {m : Move}
+    (h : m ∈ candidates board src piece) : m.fromSq = src := by
+  simp only [candidates] at h
+  split at h
+  · obtain ⟨dst, -, hdst⟩ := List.mem_flatMap.mp h
+    split at hdst
+    · obtain ⟨pk, -, rfl⟩ := List.mem_map.mp hdst
+      rfl
+    · rw [List.mem_singleton.mp hdst]
+  · obtain ⟨dst, -, rfl⟩ := List.mem_map.mp h
+    rfl
+
+/-! ## Pseudo-legal moves
+
+A piece other than a pawn reaches exactly the squares listed for it, so its
+moves only need the test that the destination holds no piece of its own
+color and no king. -/
+
+/-- Whether a piece of color `c` may land on `sq`. -/
+def targetOK (board : Board) (c : Color) (sq : Square) : Bool :=
+  match board sq with
+  | some t => t.color == c.opponent && t.kind != .king
+  | none => true
+
+theorem targetOK_iff {board : Board} {c : Color} {sq : Square} :
+    targetOK board c sq = true ↔
+      match board sq with
+      | some t => t.color = c.opponent ∧ t.kind ≠ .king
+      | none => True := by
+  unfold targetOK
+  cases board sq <;> simp
+
+/-- Sliding along the rays reaches exactly the squares on a line with a clear path. -/
+theorem mem_slides_iff {line : Square → Square → Bool} {dirs : List (Nat × Nat)}
+    (hok : raysOK line dirs = true) (hcover : raysCover line dirs = true)
+    {board : Board} {src dst : Square} :
+    (dst ∈ dirs.flatMap fun d => slide board (ray src d)) ↔
+      line src dst = true ∧ PathClear board src dst := by
+  constructor
+  · intro h
+    obtain ⟨d, hd, hmem⟩ := List.mem_flatMap.mp h
+    obtain ⟨pre, post, hl, hpre⟩ := mem_slide.mp hmem
+    obtain ⟨hline, hbetween, -⟩ := ray_split hok hd hl
+    refine ⟨hline, ?_⟩
+    rw [pathClear_iff, hbetween]
+    exact hpre
+  · rintro ⟨hline, hclear⟩
+    exact mem_slide_of_pathClear hok hcover hline hclear
+
+/-- Moves from `src` to each of `dsts` without promotion. -/
+def plain (src : Square) (dsts : List Square) : List Move :=
+  dsts.map fun dst => ⟨src, dst, none⟩
+
+theorem mem_plain {src : Square} {dsts : List Square} {m : Move} :
+    m ∈ plain src dsts ↔ m.fromSq = src ∧ m.promotion = none ∧ m.toSq ∈ dsts := by
+  simp only [plain, List.mem_map]
+  constructor
+  · rintro ⟨dst, hdst, rfl⟩
+    exact ⟨rfl, rfl, hdst⟩
+  · rintro ⟨rfl, hprom, hdst⟩
+    refine ⟨m.toSq, hdst, ?_⟩
+    cases m
+    simp_all
+
+/-- Pseudo-legal moves of `piece` from `src`. -/
+def pseudoMoves (pos : Position) (src : Square) (piece : Piece) : List Move :=
+  let ok := targetOK pos.board pos.sideToMove
+  match piece.kind with
+  | .king =>
+    plain src ((kingSquares src).filter ok) ++
+      (plain src (castleDests src)).filter fun m => decide (IsCastleMove pos m)
+  | .knight => plain src ((knightSquares src).filter ok)
+  | .rook => plain src ((orthoDirs.flatMap fun d => slide pos.board (ray src d)).filter ok)
+  | .bishop => plain src ((diagDirs.flatMap fun d => slide pos.board (ray src d)).filter ok)
+  | .queen =>
+    plain src (((orthoDirs ++ diagDirs).flatMap fun d => slide pos.board (ray src d)).filter ok)
+  | .pawn => (candidates pos.board src piece).filter fun m => decide (IsPseudoLegalMove pos m)
+
+/-- A piece that is neither king nor pawn moves as it attacks. -/
+theorem pseudo_iff_attacks {pos : Position} {m : Move} {piece : Piece}
+    (hp : pos.board m.fromSq = some piece) (hcol : piece.color = pos.sideToMove)
+    (hking : piece.kind ≠ .king) (hpawn : piece.kind ≠ .pawn) :
+    IsPseudoLegalMove pos m ↔
+      m.promotion = none ∧ targetOK pos.board pos.sideToMove m.toSq = true ∧
+        PieceAttacks pos.board piece m.fromSq m.toSq := by
+  unfold IsPseudoLegalMove
+  simp only [hp, hcol, true_and, targetOK_iff]
+  cases hk : piece.kind <;> simp only [hk] at hking hpawn ⊢ <;> try contradiction
+  all_goals
+    constructor
+    · rintro ⟨-, ht, hprom, hatt⟩
+      exact ⟨hprom, ht, hatt⟩
+    · rintro ⟨hprom, ht, hatt⟩
+      exact ⟨hatt.1, ht, hprom, hatt⟩
+
+theorem castle_facts {pos : Position} {m : Move} (h : IsCastleMove pos m) :
+    m.fromSq ≠ m.toSq ∧ pos.board m.toSq = none := by
+  obtain ⟨-, h⟩ := h
+  cases hc : pos.sideToMove <;> simp only [hc] at h <;>
+    rcases h with ⟨-, hf, ht, h⟩ | ⟨-, hf, ht, h⟩ <;> rw [hf, ht] <;>
+    first
+    | exact ⟨by decide, h.2.1⟩
+    | exact ⟨by decide, h.1⟩
+
+/-- A king steps to a neighbouring square or castles. -/
+theorem pseudo_king_iff {pos : Position} {m : Move} {piece : Piece}
+    (hp : pos.board m.fromSq = some piece) (hcol : piece.color = pos.sideToMove)
+    (hk : piece.kind = .king) :
+    IsPseudoLegalMove pos m ↔
+      (m.promotion = none ∧ m.toSq ∈ kingSquares m.fromSq ∧
+        targetOK pos.board pos.sideToMove m.toSq = true) ∨ IsCastleMove pos m := by
+  unfold IsPseudoLegalMove
+  simp only [hp, hcol, true_and, hk, targetOK_iff]
+  constructor
+  · rintro ⟨-, ht, ⟨hprom, hatt⟩ | hcastle⟩
+    · exact Or.inl ⟨hprom, mem_kingSquares.mpr (by simpa [PieceAttacks, hk] using hatt), ht⟩
+    · exact Or.inr hcastle
+  · rintro (⟨hprom, hmem, ht⟩ | hcastle)
+    · have hgeom := mem_kingSquares.mp hmem
+      exact ⟨hgeom.1, ht, Or.inl ⟨hprom, by simpa [PieceAttacks, hk] using hgeom⟩⟩
+    · obtain ⟨hne, hempty⟩ := castle_facts hcastle
+      exact ⟨hne, by simp [hempty], Or.inr hcastle⟩
+
+theorem mem_pseudoMoves {pos : Position} {src : Square} {piece : Piece} {m : Move}
+    (hp : pos.board src = some piece) (hcol : piece.color = pos.sideToMove) :
+    m ∈ pseudoMoves pos src piece ↔ m.fromSq = src ∧ IsPseudoLegalMove pos m := by
+  have plainKind : ∀ dsts : List Square, piece.kind ≠ .king → piece.kind ≠ .pawn →
+      (∀ dst, dst ∈ dsts ↔ PieceAttacks pos.board piece src dst) →
+      (m ∈ plain src (dsts.filter (targetOK pos.board pos.sideToMove)) ↔
+        m.fromSq = src ∧ IsPseudoLegalMove pos m) := by
+    intro dsts hking hpawn hdsts
+    simp only [mem_plain, List.mem_filter, hdsts]
+    constructor
+    · rintro ⟨rfl, hprom, hatt, ht⟩
+      exact ⟨rfl, (pseudo_iff_attacks hp hcol hking hpawn).mpr ⟨hprom, ht, hatt⟩⟩
+    · rintro ⟨rfl, hpseudo⟩
+      obtain ⟨hprom, ht, hatt⟩ := (pseudo_iff_attacks hp hcol hking hpawn).mp hpseudo
+      exact ⟨rfl, hprom, hatt, ht⟩
+  cases hk : piece.kind with
+  | king =>
+    simp only [pseudoMoves, hk, List.mem_append, mem_plain, List.mem_filter,
+      decide_eq_true_eq]
+    constructor
+    · rintro (⟨rfl, hprom, hmem, ht⟩ | ⟨⟨rfl, -, -⟩, hcastle⟩)
+      · exact ⟨rfl, (pseudo_king_iff hp hcol hk).mpr (Or.inl ⟨hprom, hmem, ht⟩)⟩
+      · exact ⟨rfl, (pseudo_king_iff hp hcol hk).mpr (Or.inr hcastle)⟩
+    · rintro ⟨rfl, hpseudo⟩
+      rcases (pseudo_king_iff hp hcol hk).mp hpseudo with ⟨hprom, hmem, ht⟩ | hcastle
+      · exact Or.inl ⟨rfl, hprom, hmem, ht⟩
+      · exact Or.inr ⟨⟨rfl, hcastle.1, castle_dest hcastle⟩, hcastle⟩
+  | knight =>
+    simp only [pseudoMoves, hk]
+    refine plainKind _ (by simp [hk]) (by simp [hk]) fun dst => ?_
+    simp only [PieceAttacks, hk]
+    exact mem_knightSquares
+  | rook =>
+    simp only [pseudoMoves, hk]
+    refine plainKind _ (by simp [hk]) (by simp [hk]) fun dst => ?_
+    simp only [PieceAttacks, hk]
+    rw [mem_slides_iff orthoOK orthoCover, orthoLine_iff, and_assoc]
+  | bishop =>
+    simp only [pseudoMoves, hk]
+    refine plainKind _ (by simp [hk]) (by simp [hk]) fun dst => ?_
+    simp only [PieceAttacks, hk]
+    rw [mem_slides_iff diagOK diagCover, diagLine_iff, and_assoc]
+  | queen =>
+    simp only [pseudoMoves, hk]
+    refine plainKind _ (by simp [hk]) (by simp [hk]) fun dst => ?_
+    simp only [PieceAttacks, hk, List.flatMap_append, List.mem_append]
+    rw [mem_slides_iff orthoOK orthoCover, mem_slides_iff diagOK diagCover, orthoLine_iff,
+      diagLine_iff]
+    constructor
+    · rintro (⟨⟨hne, hgeom⟩, hclear⟩ | ⟨⟨hne, hgeom⟩, hclear⟩)
+      · exact ⟨hne, hgeom.elim Or.inl (fun h => Or.inr (Or.inl h)), hclear⟩
+      · exact ⟨hne, Or.inr (Or.inr hgeom), hclear⟩
+    · rintro ⟨hne, h0 | h0 | h0, hclear⟩
+      · exact Or.inl ⟨⟨hne, Or.inl h0⟩, hclear⟩
+      · exact Or.inl ⟨⟨hne, Or.inr h0⟩, hclear⟩
+      · exact Or.inr ⟨⟨hne, h0⟩, hclear⟩
+  | pawn =>
+    simp only [pseudoMoves, hk, List.mem_filter, decide_eq_true_eq]
+    constructor
+    · rintro ⟨hcand, hpseudo⟩
+      exact ⟨fromSq_of_mem_candidates hcand, hpseudo⟩
+    · rintro ⟨rfl, hpseudo⟩
+      exact ⟨mem_candidates hpseudo hp, hpseudo⟩
+
 /-- Legal moves of the piece, if any, that the side to move has on `src`.
     `pb` is the packed board of `pos`. -/
 def movesFrom (pos : Position) (pb : PBoard) (kings : List Square) (inCheck : Bool)
@@ -1273,7 +1455,7 @@ def movesFrom (pos : Position) (pb : PBoard) (kings : List Square) (inCheck : Bo
   match pb.get src with
   | some piece =>
     if piece.color = pos.sideToMove then
-      (candidates pos.board src piece).filter (fastLegal pos pb kings inCheck piece)
+      (pseudoMoves pos src piece).filter (safe pb pos.sideToMove kings inCheck piece)
     else []
   | none => []
 
@@ -1298,48 +1480,28 @@ theorem mem_movesPacked {pos : Position} {pb : PBoard} (h : pb.toBoard = pos.boa
       (fastIsAttacked pos.board pos.sideToMove.opponent) = true ↔
       InCheck pos.board pos.sideToMove := by
     simp only [List.any_eq_true, hkings, fastIsAttacked_iff, InCheck]
-  have hlegal : ∀ {piece : Piece}, pos.board m.fromSq = some piece →
-      (fastLegal pos pb (kingsOf pb pos.sideToMove)
-        ((kingsOf pb pos.sideToMove).any (fastIsAttacked pos.board pos.sideToMove.opponent))
-        piece m = true ↔ IsLegalMove pos m) := by
-    intro piece hp
-    simp only [fastLegal, Bool.and_eq_true, decide_eq_true_eq]
-    constructor
-    · rintro ⟨hpseudo, hsafe⟩
-      exact ⟨hpseudo, (safe_iff h hkings hchk hpseudo hp).mp hsafe⟩
-    · rintro ⟨hpseudo, hsafe⟩
-      exact ⟨hpseudo, (safe_iff h hkings hchk hpseudo hp).mpr hsafe⟩
   simp only [movesPacked, List.mem_flatMap, movesFrom, hget]
   constructor
   · rintro ⟨src, -, hmem⟩
     split at hmem
     · next piece hsrc =>
       split at hmem
-      · obtain ⟨hcand, hfast⟩ := List.mem_filter.mp hmem
-        have hfromSq : m.fromSq = src := by
-          simp only [candidates] at hcand
-          split at hcand
-          · obtain ⟨dst, -, hdst⟩ := List.mem_flatMap.mp hcand
-            split at hdst
-            · obtain ⟨pk, -, rfl⟩ := List.mem_map.mp hdst
-              rfl
-            · rw [List.mem_singleton.mp hdst]
-          · obtain ⟨dst, -, rfl⟩ := List.mem_map.mp hcand
-            rfl
-        rw [← hfromSq] at hsrc
-        exact (hlegal hsrc).mp hfast
+      · next hcol =>
+        obtain ⟨hps, hsafe⟩ := List.mem_filter.mp hmem
+        obtain ⟨rfl, hpseudo⟩ := (mem_pseudoMoves hsrc hcol).mp hps
+        exact ⟨hpseudo, (safe_iff h hkings hchk hpseudo hsrc).mp hsafe⟩
       · simp at hmem
     · simp at hmem
   · intro hleg
     refine ⟨m.fromSq, Square.mem_all _, ?_⟩
-    have hpseudo := hleg.1
     obtain ⟨-, -, hfrom⟩ := hleg.1
     cases hp : pos.board m.fromSq with
     | none => simp [hp] at hfrom
     | some piece =>
       simp only [hp] at hfrom
       simp only [hfrom.1, ↓reduceIte, List.mem_filter]
-      exact ⟨mem_candidates hpseudo hp, (hlegal hp).mpr hleg⟩
+      exact ⟨(mem_pseudoMoves hp hfrom.1).mpr ⟨rfl, hleg.1⟩,
+        (safe_iff h hkings hchk hleg.1 hp).mpr hleg.2⟩
 
 end Fast
 
