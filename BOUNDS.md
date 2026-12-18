@@ -131,8 +131,15 @@ bound in place of the searched cutoff.
 A [`Table`](SolveChess/BoundTable.lean) stores entries and a function
 that proposes an index for a key. A lookup counts only if the stored key
 equals the requested key. A hash table or any other index can therefore
-be used without proving anything about it. A wrong index can only lose
-entries, which makes the check fail.
+be used without proving anything about it. A wrong index can only hide
+entries.
+
+The checks also require the index to find every stored entry with its own
+bound. Without that, an entry the index never returns would be skipped,
+and a table could pass while proving nothing about it. With it,
+`entry_wins` and `entry_fails` cover every entry of an accepted table.
+A table holding two different bounds for one key is rejected for the
+same reason.
 
 Keys are compared square by square with `sameKey`. The derived equality
 test transports a proof along the board equality. The kernel cannot

@@ -109,12 +109,15 @@ theorem lowerWith_respects {rule : Lower} (r : Respects rule) : Respects (t.lowe
 theorem upperWith_respects {rule : Upper} (r : Respects rule) : Respects (t.upperWith rule) :=
   fun p q eq => by simp only [upperWith, t.upper_respects p q eq, r p q eq]
 
-/-- Check each entry against the table and the rule together. -/
+/-- Check each entry against the table and the rule together, and that
+    the index finds it. -/
 def checkLowerWith (b : Blocked) (c : Color) (rule : Lower) (t : Table) : Bool :=
-  t.entries.toList.all fun e => decide (LowerOK b c (t.lowerWith rule) e.position)
+  t.entries.toList.all fun e =>
+    t.shows e && decide (LowerOK b c (t.lowerWith rule) e.position)
 
 def checkUpperWith (b : Blocked) (c : Color) (rule : Upper) (t : Table) : Bool :=
-  t.entries.toList.all fun e => decide (UpperOK b c (t.upperWith rule) e.position)
+  t.entries.toList.all fun e =>
+    t.shows e && decide (UpperOK b c (t.upperWith rule) e.position)
 
 private theorem entry_of_find {p : Position} (found : t.find? p ≠ none) :
     ∃ e ∈ t.entries.toList, positionKey e.position = positionKey p := by
@@ -136,7 +139,7 @@ theorem lower_ok_with {rule : Lower} (rule_ok : ∀ p, LowerOK b c rule p) (r : 
       simp [lower, none] at le
     obtain ⟨e, he, eq⟩ := entry_of_find found
     exact (lowerOK_congr (lowerWith_respects r) eq).mp
-      (of_decide_eq_true (List.all_eq_true.mp h e he))
+      (of_decide_eq_true ((Bool.and_eq_true _ _).mp (List.all_eq_true.mp h e he)).2)
 
 theorem upper_ok_with {rule : Upper} (rule_ok : ∀ p, UpperOK b c rule p) (r : Respects rule)
     (h : t.checkUpperWith b c rule = true) (p : Position) :
@@ -150,7 +153,21 @@ theorem upper_ok_with {rule : Upper} (rule_ok : ∀ p, UpperOK b c rule p) (r : 
       omega
     · obtain ⟨e, he, eq⟩ := entry_of_find found
       exact (upperOK_congr (upperWith_respects r) eq).mp
-        (of_decide_eq_true (List.all_eq_true.mp h e he))
+        (of_decide_eq_true ((Bool.and_eq_true _ _).mp (List.all_eq_true.mp h e he)).2)
+
+/-- With a rule beside it, an accepted table still reads every stored
+    entry back with its own bound. -/
+theorem lower_entry_with {rule : Lower} (h : t.checkLowerWith b c rule = true) {e : Entry}
+    (he : e ∈ t.entries) : t.lower e.position = e.bound := by
+  have found := shows_iff.mp
+    ((Bool.and_eq_true _ _).mp (List.all_eq_true.mp h e (Array.mem_toList_iff.mpr he))).1
+  simp [lower, found]
+
+theorem upper_entry_with {rule : Upper} (h : t.checkUpperWith b c rule = true) {e : Entry}
+    (he : e ∈ t.entries) : t.upper e.position = e.bound := by
+  have found := shows_iff.mp
+    ((Bool.and_eq_true _ _).mp (List.all_eq_true.mp h e (Array.mem_toList_iff.mpr he))).1
+  simp [upper, found]
 
 end Table
 
