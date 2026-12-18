@@ -612,14 +612,179 @@ theorem fastInCheck_eq (board : Board) (c : Color) :
     fastInCheck board c = decide (InCheck board c) := by
   rw [Bool.eq_iff_iff, fastInCheck_iff, decide_eq_true_iff]
 
-/-- Pseudo-legality by the specification, king safety by `fastInCheck`. -/
-def fastLegal (pos : Position) (m : Move) : Bool :=
-  decide (IsPseudoLegalMove pos m) && !fastInCheck (applyBoard pos.board m) pos.sideToMove
+/-! ## A board stored as data
 
-theorem fastLegal_iff {pos : Position} {m : Move} :
-    fastLegal pos m = true ↔ IsLegalMove pos m := by
+`Board` is a function, and `Board.set` wraps it in another function, so a
+lookup after `n` updates costs `n` comparisons. `PBoard` stores the 64
+entries in eight records of eight fields. Lookups and updates take constant
+time in compiled code, and the kernel reduces them by projections. -/
+
+/-- Eight values, indexed by a file or a rank. -/
+structure Oct (α : Type) where
+  x0 : α
+  x1 : α
+  x2 : α
+  x3 : α
+  x4 : α
+  x5 : α
+  x6 : α
+  x7 : α
+
+namespace Oct
+
+def get (o : Oct α) : Nat → α
+  | 0 => o.x0
+  | 1 => o.x1
+  | 2 => o.x2
+  | 3 => o.x3
+  | 4 => o.x4
+  | 5 => o.x5
+  | 6 => o.x6
+  | _ => o.x7
+
+def set (o : Oct α) (v : α) : Nat → Oct α
+  | 0 => { o with x0 := v }
+  | 1 => { o with x1 := v }
+  | 2 => { o with x2 := v }
+  | 3 => { o with x3 := v }
+  | 4 => { o with x4 := v }
+  | 5 => { o with x5 := v }
+  | 6 => { o with x6 := v }
+  | _ => { o with x7 := v }
+
+@[inline] def ofFn (f : Fin 8 → α) : Oct α :=
+  ⟨f 0, f 1, f 2, f 3, f 4, f 5, f 6, f 7⟩
+
+theorem get_ofFn (f : Fin 8 → α) (i : Fin 8) : (ofFn f).get i.val = f i := by
+  match i with
+  | ⟨0, _⟩ | ⟨1, _⟩ | ⟨2, _⟩ | ⟨3, _⟩ | ⟨4, _⟩ | ⟨5, _⟩ | ⟨6, _⟩ | ⟨7, _⟩ => rfl
+
+theorem get_set (o : Oct α) (v : α) (i j : Fin 8) :
+    (o.set v i.val).get j.val = if j = i then v else o.get j.val := by
+  match i, j with
+  | ⟨0, _⟩, ⟨0, _⟩ | ⟨0, _⟩, ⟨1, _⟩ | ⟨0, _⟩, ⟨2, _⟩ | ⟨0, _⟩, ⟨3, _⟩
+  | ⟨0, _⟩, ⟨4, _⟩ | ⟨0, _⟩, ⟨5, _⟩ | ⟨0, _⟩, ⟨6, _⟩ | ⟨0, _⟩, ⟨7, _⟩
+  | ⟨1, _⟩, ⟨0, _⟩ | ⟨1, _⟩, ⟨1, _⟩ | ⟨1, _⟩, ⟨2, _⟩ | ⟨1, _⟩, ⟨3, _⟩
+  | ⟨1, _⟩, ⟨4, _⟩ | ⟨1, _⟩, ⟨5, _⟩ | ⟨1, _⟩, ⟨6, _⟩ | ⟨1, _⟩, ⟨7, _⟩
+  | ⟨2, _⟩, ⟨0, _⟩ | ⟨2, _⟩, ⟨1, _⟩ | ⟨2, _⟩, ⟨2, _⟩ | ⟨2, _⟩, ⟨3, _⟩
+  | ⟨2, _⟩, ⟨4, _⟩ | ⟨2, _⟩, ⟨5, _⟩ | ⟨2, _⟩, ⟨6, _⟩ | ⟨2, _⟩, ⟨7, _⟩
+  | ⟨3, _⟩, ⟨0, _⟩ | ⟨3, _⟩, ⟨1, _⟩ | ⟨3, _⟩, ⟨2, _⟩ | ⟨3, _⟩, ⟨3, _⟩
+  | ⟨3, _⟩, ⟨4, _⟩ | ⟨3, _⟩, ⟨5, _⟩ | ⟨3, _⟩, ⟨6, _⟩ | ⟨3, _⟩, ⟨7, _⟩
+  | ⟨4, _⟩, ⟨0, _⟩ | ⟨4, _⟩, ⟨1, _⟩ | ⟨4, _⟩, ⟨2, _⟩ | ⟨4, _⟩, ⟨3, _⟩
+  | ⟨4, _⟩, ⟨4, _⟩ | ⟨4, _⟩, ⟨5, _⟩ | ⟨4, _⟩, ⟨6, _⟩ | ⟨4, _⟩, ⟨7, _⟩
+  | ⟨5, _⟩, ⟨0, _⟩ | ⟨5, _⟩, ⟨1, _⟩ | ⟨5, _⟩, ⟨2, _⟩ | ⟨5, _⟩, ⟨3, _⟩
+  | ⟨5, _⟩, ⟨4, _⟩ | ⟨5, _⟩, ⟨5, _⟩ | ⟨5, _⟩, ⟨6, _⟩ | ⟨5, _⟩, ⟨7, _⟩
+  | ⟨6, _⟩, ⟨0, _⟩ | ⟨6, _⟩, ⟨1, _⟩ | ⟨6, _⟩, ⟨2, _⟩ | ⟨6, _⟩, ⟨3, _⟩
+  | ⟨6, _⟩, ⟨4, _⟩ | ⟨6, _⟩, ⟨5, _⟩ | ⟨6, _⟩, ⟨6, _⟩ | ⟨6, _⟩, ⟨7, _⟩
+  | ⟨7, _⟩, ⟨0, _⟩ | ⟨7, _⟩, ⟨1, _⟩ | ⟨7, _⟩, ⟨2, _⟩ | ⟨7, _⟩, ⟨3, _⟩
+  | ⟨7, _⟩, ⟨4, _⟩ | ⟨7, _⟩, ⟨5, _⟩ | ⟨7, _⟩, ⟨6, _⟩ | ⟨7, _⟩, ⟨7, _⟩ => rfl
+
+end Oct
+
+/-- A packed board: eight ranks of eight squares. -/
+abbrev PBoard := Oct (Oct (Option Piece))
+
+namespace PBoard
+
+def get (pb : PBoard) (sq : Square) : Option Piece :=
+  (Oct.get pb sq.rank.val).get sq.file.val
+
+def set (pb : PBoard) (sq : Square) (p : Option Piece) : PBoard :=
+  Oct.set pb ((Oct.get pb sq.rank.val).set p sq.file.val) sq.rank.val
+
+theorem get_set (pb : PBoard) (sq s : Square) (p : Option Piece) :
+    (pb.set sq p).get s = if s = sq then p else pb.get s := by
+  unfold get set
+  rw [Oct.get_set]
+  by_cases hr : s.rank = sq.rank
+  · rw [if_pos hr, hr, Oct.get_set]
+    by_cases hf : s.file = sq.file
+    · have : s = sq := by cases s; cases sq; simp_all
+      simp [this]
+    · have : s ≠ sq := fun h => hf (by rw [h])
+      simp [hf, this]
+  · have : s ≠ sq := fun h => hr (by rw [h])
+    simp [hr, this]
+
+@[inline] def ofBoard (b : Board) : PBoard :=
+  Oct.ofFn fun r => Oct.ofFn fun f => b ⟨f, r⟩
+
+theorem get_ofBoard (b : Board) (sq : Square) : (ofBoard b).get sq = b sq := by
+  simp only [get, ofBoard, Oct.get_ofFn]
+
+def toBoard (pb : PBoard) : Board := ⟨pb.get⟩
+
+@[simp] theorem toBoard_apply (pb : PBoard) (sq : Square) : pb.toBoard sq = pb.get sq := rfl
+
+theorem toBoard_ofBoard (b : Board) : (ofBoard b).toBoard = b :=
+  Board.ext fun sq => get_ofBoard b sq
+
+theorem toBoard_set (pb : PBoard) (sq : Square) (p : Option Piece) :
+    (pb.set sq p).toBoard = pb.toBoard.set sq p :=
+  Board.ext fun s => by simp [get_set, Board.set]
+
+end PBoard
+
+/-- `applyBoard` on a packed board. -/
+def applyPB (pb : PBoard) (m : Move) : PBoard :=
+  match pb.get m.fromSq with
+  | none => pb
+  | some piece =>
+    if piece.kind = .king ∧ (Square.fileDiff m.fromSq m.toSq).natAbs = 2 then
+      let b1 := (pb.set m.fromSq none).set m.toSq (some piece)
+      if m.toSq = Square.g1 then
+        (b1.set Square.h1 none).set Square.f1 (some ⟨.white, .rook⟩)
+      else if m.toSq = Square.c1 then
+        (b1.set Square.a1 none).set Square.d1 (some ⟨.white, .rook⟩)
+      else if m.toSq = Square.g8 then
+        (b1.set Square.h8 none).set Square.f8 (some ⟨.black, .rook⟩)
+      else if m.toSq = Square.c8 then
+        (b1.set Square.a8 none).set Square.d8 (some ⟨.black, .rook⟩)
+      else
+        b1
+    else if piece.kind = .pawn ∧ (Square.fileDiff m.fromSq m.toSq).natAbs = 1 ∧
+        pb.get m.toSq = none then
+      let capSq : Square := ⟨m.toSq.file, m.fromSq.rank⟩
+      ((pb.set m.fromSq none).set capSq none).set m.toSq (some piece)
+    else
+      let newKind :=
+        match m.promotion with
+        | some pk => pk.toPieceKind
+        | none => piece.kind
+      (pb.set m.fromSq none).set m.toSq (some ⟨piece.color, newKind⟩)
+
+theorem toBoard_applyPB (pb : PBoard) (m : Move) :
+    (applyPB pb m).toBoard = applyBoard pb.toBoard m := by
+  unfold applyPB applyBoard
+  simp only [PBoard.toBoard_apply]
+  cases pb.get m.fromSq with
+  | none => rfl
+  | some piece =>
+    simp only
+    split
+    · split
+      · simp only [PBoard.toBoard_set]
+      · split
+        · simp only [PBoard.toBoard_set]
+        · split
+          · simp only [PBoard.toBoard_set]
+          · split
+            · simp only [PBoard.toBoard_set]
+            · simp only [PBoard.toBoard_set]
+    · split
+      · simp only [PBoard.toBoard_set]
+      · simp only [PBoard.toBoard_set]
+        rfl
+
+/-- Pseudo-legality by the specification, king safety by `fastInCheck` on the
+    packed board after the move. -/
+def fastLegal (pos : Position) (pb : PBoard) (m : Move) : Bool :=
+  decide (IsPseudoLegalMove pos m) && !fastInCheck (applyPB pb m).toBoard pos.sideToMove
+
+theorem fastLegal_iff {pos : Position} {pb : PBoard} (h : pb.toBoard = pos.board) {m : Move} :
+    fastLegal pos pb m = true ↔ IsLegalMove pos m := by
   simp only [fastLegal, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true',
-    ← Bool.not_eq_true, fastInCheck_iff]
+    ← Bool.not_eq_true, fastInCheck_iff, toBoard_applyPB, h]
   rfl
 
 /-! ## Candidate moves -/
@@ -737,29 +902,25 @@ theorem mem_candidates {pos : Position} {m : Move} {piece : Piece}
         simp_all
       | some pk => simp [hprom] at hnone
 
-/-- Legal moves of the piece, if any, that the side to move has on `src`. -/
-def movesFrom (pos : Position) (src : Square) : List Move :=
-  match pos.board src with
+/-- Legal moves of the piece, if any, that the side to move has on `src`.
+    `pb` is the packed board of `pos`. -/
+def movesFrom (pos : Position) (pb : PBoard) (src : Square) : List Move :=
+  match pb.get src with
   | some piece =>
     if piece.color = pos.sideToMove then
-      (candidates pos.board src piece).filter (fastLegal pos)
+      (candidates pos.board src piece).filter (fastLegal pos pb)
     else []
   | none => []
 
-end Fast
-
-/-- The legal moves of `pos`. Each piece only tries the squares it can reach. -/
-def fastLegalMoves (pos : Position) : List Move :=
-  Square.all.flatMap (Fast.movesFrom pos)
-
-theorem mem_fastLegalMoves_iff (pos : Position) (m : Move) :
-    m ∈ fastLegalMoves pos ↔ IsLegalMove pos m := by
-  simp only [fastLegalMoves, List.mem_flatMap, Fast.movesFrom]
+theorem mem_moves {pos : Position} {pb : PBoard} (h : pb.toBoard = pos.board) (m : Move) :
+    m ∈ Square.all.flatMap (movesFrom pos pb) ↔ IsLegalMove pos m := by
+  have hget : ∀ sq, pb.get sq = pos.board sq := fun sq => congrArg (· sq) h
+  simp only [List.mem_flatMap, movesFrom, hget]
   constructor
   · rintro ⟨src, -, hmem⟩
     split at hmem
     · split at hmem
-      · exact Fast.fastLegal_iff.mp (List.mem_filter.mp hmem).2
+      · exact (fastLegal_iff h).mp (List.mem_filter.mp hmem).2
       · simp at hmem
     · simp at hmem
   · intro hlegal
@@ -770,8 +931,29 @@ theorem mem_fastLegalMoves_iff (pos : Position) (m : Move) :
     | none => simp [hp] at hfrom
     | some piece =>
       simp only [hp] at hfrom
-      simp only [hfrom.1, ↓reduceIte, List.mem_filter, Fast.fastLegal_iff]
-      exact ⟨Fast.mem_candidates hpseudo hp, hlegal⟩
+      simp only [hfrom.1, ↓reduceIte, List.mem_filter, fastLegal_iff h]
+      exact ⟨mem_candidates hpseudo hp, hlegal⟩
+
+end Fast
+
+/-- The same board with its 64 entries stored as data, for constant-time lookups. -/
+def Board.pack (b : Board) : Board := (Fast.PBoard.ofBoard b).toBoard
+
+theorem Board.pack_eq (b : Board) : b.pack = b := Fast.PBoard.toBoard_ofBoard b
+
+/-- The legal moves of `pos`. The board is packed once. Each piece then tries
+    only the squares it can reach. -/
+def fastLegalMoves (pos : Position) : List Move :=
+  let pb := Fast.PBoard.ofBoard pos.board
+  Square.all.flatMap (Fast.movesFrom { pos with board := pb.toBoard } pb)
+
+theorem mem_fastLegalMoves_iff (pos : Position) (m : Move) :
+    m ∈ fastLegalMoves pos ↔ IsLegalMove pos m := by
+  have hpos : ({ pos with board := (Fast.PBoard.ofBoard pos.board).toBoard } : Position) = pos := by
+    rw [Fast.PBoard.toBoard_ofBoard]
+  have := Fast.mem_moves (pos := { pos with board := (Fast.PBoard.ofBoard pos.board).toBoard })
+    (pb := Fast.PBoard.ofBoard pos.board) rfl m
+  exact this.trans (by rw [hpos])
 
 
 /-! ## Checks on small examples -/
