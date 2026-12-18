@@ -7,7 +7,7 @@ This module formalizes:
 - Piece attacks and check (FIDE Art. 3.1-3.9)
 - Castling, en passant, and pawn promotion (FIDE Art. 3.7, 3.8)
 - Move execution and move legality (`IsLegalMove`)
-- Finite legal move enumeration (`legalMoves`) with proved soundness and completeness
+- Finite legal move enumeration (`legalMoves`) with proofs of soundness, completeness and no duplicates
 - Checkmate (FIDE Art. 5.1.1) and Stalemate (FIDE Art. 5.2.1)
 - Dead positions (FIDE Art. 5.2.2): neither player can checkmate with any series of legal moves
 - Position repetition identity (FIDE Art. 9.2.3), including legal en passant sensitivity
@@ -119,6 +119,18 @@ instance decidableInCheck (board : Board) (c : Color) :
 
 /-! ## Castling, En Passant, and Pseudo-Legal Moves -/
 
+/-- Ignore stale rights if a king or rook is missing from its home square.
+    Temporary obstacles, including check, leave the right intact. -/
+def effectiveCastling (pos : Position) : CastlingRights where
+  whiteKingSide := decide (pos.castling.whiteKingSide = true ∧
+    pos.board Square.e1 = some ⟨.white, .king⟩ ∧ pos.board Square.h1 = some ⟨.white, .rook⟩)
+  whiteQueenSide := decide (pos.castling.whiteQueenSide = true ∧
+    pos.board Square.e1 = some ⟨.white, .king⟩ ∧ pos.board Square.a1 = some ⟨.white, .rook⟩)
+  blackKingSide := decide (pos.castling.blackKingSide = true ∧
+    pos.board Square.e8 = some ⟨.black, .king⟩ ∧ pos.board Square.h8 = some ⟨.black, .rook⟩)
+  blackQueenSide := decide (pos.castling.blackQueenSide = true ∧
+    pos.board Square.e8 = some ⟨.black, .king⟩ ∧ pos.board Square.a8 = some ⟨.black, .rook⟩)
+
 /-- Whether `m` is a valid castling move in `pos` (FIDE Art. 3.8.2).
     Checks castling right, rook presence, empty intermediate squares, and that the
     king is not in check and does not pass through or land on an attacked square. -/
@@ -127,35 +139,27 @@ def IsCastleMove (pos : Position) (m : Move) : Prop :=
   m.promotion = none ∧
   match pos.sideToMove with
   | .white =>
-    (pos.castling.whiteKingSide = true ∧
+    ((effectiveCastling pos).whiteKingSide = true ∧
       m.fromSq = Square.e1 ∧ m.toSq = Square.g1 ∧
-      b Square.e1 = some ⟨.white, .king⟩ ∧
-      b Square.h1 = some ⟨.white, .rook⟩ ∧
       b Square.f1 = none ∧ b Square.g1 = none ∧
       ¬ IsAttacked b .black Square.e1 ∧
       ¬ IsAttacked b .black Square.f1 ∧
       ¬ IsAttacked b .black Square.g1) ∨
-    (pos.castling.whiteQueenSide = true ∧
+    ((effectiveCastling pos).whiteQueenSide = true ∧
       m.fromSq = Square.e1 ∧ m.toSq = Square.c1 ∧
-      b Square.e1 = some ⟨.white, .king⟩ ∧
-      b Square.a1 = some ⟨.white, .rook⟩ ∧
       b Square.b1 = none ∧ b Square.c1 = none ∧ b Square.d1 = none ∧
       ¬ IsAttacked b .black Square.e1 ∧
       ¬ IsAttacked b .black Square.d1 ∧
       ¬ IsAttacked b .black Square.c1)
   | .black =>
-    (pos.castling.blackKingSide = true ∧
+    ((effectiveCastling pos).blackKingSide = true ∧
       m.fromSq = Square.e8 ∧ m.toSq = Square.g8 ∧
-      b Square.e8 = some ⟨.black, .king⟩ ∧
-      b Square.h8 = some ⟨.black, .rook⟩ ∧
       b Square.f8 = none ∧ b Square.g8 = none ∧
       ¬ IsAttacked b .white Square.e8 ∧
       ¬ IsAttacked b .white Square.f8 ∧
       ¬ IsAttacked b .white Square.g8) ∨
-    (pos.castling.blackQueenSide = true ∧
+    ((effectiveCastling pos).blackQueenSide = true ∧
       m.fromSq = Square.e8 ∧ m.toSq = Square.c8 ∧
-      b Square.e8 = some ⟨.black, .king⟩ ∧
-      b Square.a8 = some ⟨.black, .rook⟩ ∧
       b Square.b8 = none ∧ b Square.c8 = none ∧ b Square.d8 = none ∧
       ¬ IsAttacked b .white Square.e8 ∧
       ¬ IsAttacked b .white Square.d8 ∧
@@ -175,6 +179,7 @@ def IsEnPassantMove (pos : Position) (m : Move) : Prop :=
   pos.board m.toSq = none ∧
   pos.enPassant = some m.toSq ∧
   pos.board ⟨m.toSq.file, m.fromSq.rank⟩ = some ⟨c.opponent, .pawn⟩ ∧
+  m.toSq.rank = pawnDoubleMidRank c.opponent ∧
   m.promotion = none
 
 instance decidableIsEnPassantMove (pos : Position) (m : Move) :
@@ -307,7 +312,7 @@ def applyMove (pos : Position) (m : Move) : Position :=
     | none => none
   { board := applyBoard pos.board m
     sideToMove := pos.sideToMove.opponent
-    castling := updateCastlingRights pos.castling m
+    castling := updateCastlingRights (effectiveCastling pos) m
     enPassant := nextEnPassant }
 
 /-! ## Move Legality and Legal Move Generation -/
@@ -322,29 +327,32 @@ instance decidableIsLegalMove (pos : Position) (m : Move) :
   unfold IsLegalMove
   infer_instance
 
+/-- Check candidate moves for a known source piece. Its kind determines
+    whether to try promotions. `IsLegalMove` validates each candidate. -/
+def legalMovesForPiece (pos : Position) (fromSq toSq : Square) (kind : PieceKind) : List Move :=
+  if kind = .pawn then
+    if toSq.rank = pawnPromoRank pos.sideToMove then
+      PromotionPiece.all.filterMap fun pk =>
+        let m : Move := ⟨fromSq, toSq, some pk⟩
+        if IsLegalMove pos m then some m else none
+    else
+      let m : Move := ⟨fromSq, toSq, none⟩
+      if IsLegalMove pos m then [m] else []
+  else
+    let m : Move := ⟨fromSq, toSq, none⟩
+    if IsLegalMove pos m then [m] else []
+
 /-- Legal moves from `fromSq` to `toSq` in `pos`. -/
 def legalMovesBetween (pos : Position) (fromSq toSq : Square) : List Move :=
   match pos.board fromSq with
   | some piece =>
-    if piece.color = pos.sideToMove then
-      if piece.kind = .pawn then
-        if toSq.rank = pawnPromoRank pos.sideToMove then
-          PromotionPiece.all.filterMap fun pk =>
-            let m : Move := ⟨fromSq, toSq, some pk⟩
-            if IsLegalMove pos m then some m else none
-        else
-          let m : Move := ⟨fromSq, toSq, none⟩
-          if IsLegalMove pos m then [m] else []
-      else
-        let m : Move := ⟨fromSq, toSq, none⟩
-        if IsLegalMove pos m then [m] else []
-    else []
+    if piece.color = pos.sideToMove then legalMovesForPiece pos fromSq toSq piece.kind else []
   | none => []
 
 theorem mem_legalMovesBetween_iff (pos : Position) (fromSq toSq : Square) (m : Move) :
     m ∈ legalMovesBetween pos fromSq toSq ↔
     m.fromSq = fromSq ∧ m.toSq = toSq ∧ IsLegalMove pos m := by
-  unfold legalMovesBetween
+  unfold legalMovesBetween legalMovesForPiece
   cases hfrom : pos.board fromSq with
   | none =>
     simp only [List.not_mem_nil, false_iff]
@@ -424,15 +432,25 @@ theorem mem_legalMovesBetween_iff (pos : Position) (fromSq toSq : Square) (m : M
       simp only [hfrom] at hpiece
       exact hcol hpiece.1
 
-private def legalMovesFrom (pos : Position) (fromSq : Square) : List Move :=
+/-- All legal moves from one square, including all legal promotions. -/
+def legalMovesFrom (pos : Position) (fromSq : Square) : List Move :=
   match pos.board fromSq with
   | some piece =>
     if piece.color = pos.sideToMove then
       Square.allCoords.flatMap fun r =>
       Square.allCoords.flatMap fun f =>
-        legalMovesBetween pos fromSq ⟨f, r⟩
+        legalMovesForPiece pos fromSq ⟨f, r⟩ piece.kind
     else []
   | none => []
+
+/-- Hoisting the origin check out of the destination loop preserves the list. -/
+theorem legalMovesFrom_eq (pos : Position) (src : Square) :
+    legalMovesFrom pos src = (Square.allCoords.flatMap fun r =>
+      Square.allCoords.flatMap fun f => legalMovesBetween pos src ⟨f, r⟩) := by
+  unfold legalMovesFrom legalMovesBetween
+  cases pos.board src with
+  | none => simp
+  | some p => by_cases h : p.color = pos.sideToMove <;> simp [h]
 
 /-- The finite list of all legal moves in `pos`, factored by `Fin 8 × Fin 8`
     so kernel reduction stays shallow. -/
@@ -442,47 +460,17 @@ def legalMoves (pos : Position) : List Move :=
 
 theorem mem_legalMoves_iff (pos : Position) (m : Move) :
     m ∈ legalMoves pos ↔ IsLegalMove pos m := by
-  unfold legalMoves legalMovesFrom
+  simp only [legalMoves, legalMovesFrom_eq, List.mem_flatMap, mem_legalMovesBetween_iff]
   constructor
-  · intro hmem
-    rw [List.mem_flatMap] at hmem
-    rcases hmem with ⟨r₁, _, hmem⟩
-    rw [List.mem_flatMap] at hmem
-    rcases hmem with ⟨f₁, _, hmem⟩
-    cases hfrom : pos.board ⟨f₁, r₁⟩ with
-    | none => simp [hfrom] at hmem
-    | some piece =>
-      simp only [hfrom] at hmem
-      split at hmem
-      · rw [List.mem_flatMap] at hmem
-        rcases hmem with ⟨r₂, _, hmem⟩
-        rw [List.mem_flatMap] at hmem
-        rcases hmem with ⟨f₂, _, hmem⟩
-        exact ((mem_legalMovesBetween_iff pos ⟨f₁, r₁⟩ ⟨f₂, r₂⟩ m).mp hmem).2.2
-      · simp at hmem
-  · intro hleg
-    rcases hleg.1 with ⟨_, _, hpiece⟩
-    cases hfrom : pos.board m.fromSq with
-    | none => simp [hfrom] at hpiece
-    | some piece =>
-      simp only [hfrom] at hpiece
-      rw [List.mem_flatMap]
-      refine ⟨m.fromSq.rank, Square.mem_allCoords _, ?_⟩
-      rw [List.mem_flatMap]
-      refine ⟨m.fromSq.file, Square.mem_allCoords _, ?_⟩
-      have hsq1 : (⟨m.fromSq.file, m.fromSq.rank⟩ : Square) = m.fromSq := rfl
-      simp only [hsq1, hfrom, hpiece.1, ↓reduceIte]
-      rw [List.mem_flatMap]
-      refine ⟨m.toSq.rank, Square.mem_allCoords _, ?_⟩
-      rw [List.mem_flatMap]
-      refine ⟨m.toSq.file, Square.mem_allCoords _, ?_⟩
-      have hsq2 : (⟨m.toSq.file, m.toSq.rank⟩ : Square) = m.toSq := rfl
-      rw [hsq2, mem_legalMovesBetween_iff]
-      exact ⟨rfl, rfl, hleg⟩
+  · rintro ⟨_, _, _, _, _, _, _, _, _, _, h⟩
+    exact h
+  · intro h
+    exact ⟨m.fromSq.rank, Square.mem_allCoords _, m.fromSq.file, Square.mem_allCoords _,
+      m.toSq.rank, Square.mem_allCoords _, m.toSq.file, Square.mem_allCoords _, rfl, rfl, h⟩
 
-private theorem nodup_legalMovesBetween (pos : Position) (src dst : Square) :
+theorem nodup_legalMovesBetween (pos : Position) (src dst : Square) :
     (legalMovesBetween pos src dst).Nodup := by
-  unfold legalMovesBetween
+  unfold legalMovesBetween legalMovesForPiece
   dsimp only
   split <;> try exact List.nodup_nil
   split <;> try exact List.nodup_nil
@@ -520,27 +508,19 @@ private theorem nodup_by_square (key : Move → Square) (f : Square → List Mov
     obtain ⟨_, _, h₂⟩ := List.mem_flatMap.mp hy
     exact hne (congrArg Square.rank ((hk _ _ h₁).symm.trans (hk _ _ h₂)))
 
-/-- Each legal move occurs exactly once, including each promotion choice. -/
+/-- Each move occurs at most once. Together with `mem_legalMoves_iff`, this
+    gives exactly one occurrence of each legal move, including each promotion choice. -/
 theorem nodup_legalMoves (pos : Position) : (legalMoves pos).Nodup := by
   refine nodup_by_square Move.fromSq (legalMovesFrom pos) ?_ ?_
   · intro src
-    unfold legalMovesFrom
-    split
-    · split
-      · exact nodup_by_square Move.toSq (legalMovesBetween pos src)
-          (nodup_legalMovesBetween pos src)
-          (fun dst m hm => ((mem_legalMovesBetween_iff pos src dst m).mp hm).2.1)
-      · simp
-    · simp
+    rw [legalMovesFrom_eq]
+    exact nodup_by_square Move.toSq (legalMovesBetween pos src)
+      (nodup_legalMovesBetween pos src)
+      (fun dst m hm => ((mem_legalMovesBetween_iff pos src dst m).mp hm).2.1)
   · intro src m hm
-    unfold legalMovesFrom at hm
-    split at hm
-    · split at hm
-      · simp only [List.mem_flatMap, mem_legalMovesBetween_iff] at hm
-        obtain ⟨_, _, _, _, heq, _⟩ := hm
-        exact heq
-      · contradiction
-    · contradiction
+    simp only [legalMovesFrom_eq, List.mem_flatMap, mem_legalMovesBetween_iff] at hm
+    obtain ⟨_, _, _, _, heq, _⟩ := hm
+    exact heq
 
 /-! ## Checkmate, Stalemate, and Dead Positions (FIDE Art. 5) -/
 
@@ -618,7 +598,7 @@ def HasLegalEnPassant (pos : Position) : Prop :=
 
 private theorem mem_enPassantCandidates_of_isEnPassant {pos : Position} {m : Move}
     (hep : IsEnPassantMove pos m) : m ∈ enPassantCandidates pos := by
-  rcases hep with ⟨_, hdf, hdr, _, hposEP, _, hprom⟩
+  rcases hep with ⟨_, hdf, hdr, _, hposEP, _, _, hprom⟩
   unfold enPassantCandidates
   rw [hposEP]
   simp only [List.mem_filterMap, List.mem_cons, List.not_mem_nil, or_false]
@@ -663,7 +643,7 @@ def effectiveEnPassant (pos : Position) : Option Square :=
 
 /-- Canonical position key for threefold and fivefold repetition (FIDE Art. 9.2.3).
     Two positions are considered the same iff they have the same board, side to move,
-    castling rights, and legal en passant availability. -/
+    effective castling rights, and legal en passant availability. -/
 structure PositionKey where
   board : Board
   sideToMove : Color
@@ -675,19 +655,36 @@ structure PositionKey where
 def positionKey (pos : Position) : PositionKey where
   board := pos.board
   sideToMove := pos.sideToMove
-  castling := pos.castling
+  castling := effectiveCastling pos
   effectiveEnPassant := effectiveEnPassant pos
 
-/-- Helper: `IsLegalMove` for a non-en-passant move does not depend on `pos.enPassant`. -/
-private theorem isLegalMove_of_same_fields_not_ep {p₁ p₂ : Position} {m : Move}
-    (hb : p₁.board = p₂.board) (hc : p₁.sideToMove = p₂.sideToMove)
-    (hcr : p₁.castling = p₂.castling)
-    (hnep₁ : ¬ IsEnPassantMove p₁ m)
-    (hleg : IsLegalMove p₁ m) : IsLegalMove p₂ m := by
+/-- A stale flag cannot reappear after a move. Even the raw successor
+    positions agree when the starting keys agree. -/
+theorem applyMove_eq_of_positionKey_eq {p₁ p₂ : Position}
+    (hkey : positionKey p₁ = positionKey p₂) (m : Move) : applyMove p₁ m = applyMove p₂ m := by
+  have hb : p₁.board = p₂.board := congrArg PositionKey.board hkey
+  have hc : p₁.sideToMove = p₂.sideToMove := congrArg PositionKey.sideToMove hkey
+  have hcr : effectiveCastling p₁ = effectiveCastling p₂ := congrArg PositionKey.castling hkey
+  simp only [applyMove, hb, hc, hcr]
+
+private theorem isLegalMove_of_positionKey_eq {p₁ p₂ : Position} {m : Move}
+    (hkey : positionKey p₁ = positionKey p₂) (hleg : IsLegalMove p₁ m) : IsLegalMove p₂ m := by
+  have hb : p₁.board = p₂.board := congrArg PositionKey.board hkey
+  have hc : p₁.sideToMove = p₂.sideToMove := congrArg PositionKey.sideToMove hkey
+  have hcr : effectiveCastling p₁ = effectiveCastling p₂ := congrArg PositionKey.castling hkey
+  have transfer : IsEnPassantMove p₁ m → IsEnPassantMove p₂ m := by
+    intro he
+    have h₁ : HasLegalEnPassant p₁ := ⟨m, hleg, he⟩
+    have hep : effectiveEnPassant p₁ = effectiveEnPassant p₂ :=
+      congrArg PositionKey.effectiveEnPassant hkey
+    simp only [effectiveEnPassant, if_pos h₁] at hep
+    split at hep
+    · simpa only [IsEnPassantMove, hb, hc, hep] using he
+    · exact absurd (hep.symm.trans he.2.2.2.2.1) (by simp)
   rcases p₁ with ⟨b₁, c₁, cr₁, ep₁⟩
   rcases p₂ with ⟨b₂, c₂, cr₂, ep₂⟩
-  simp only at hb hc hcr
-  subst hb; subst hc; subst hcr
+  simp only at hb hc
+  subst hb; subst hc
   rcases hleg with ⟨hpseudo, hnochk⟩
   refine ⟨?_, ?_⟩
   · rcases hpseudo with ⟨hne, htarget, hfrom⟩
@@ -707,8 +704,9 @@ private theorem isLegalMove_of_same_fields_not_ep {p₁ p₂ : Position} {m : Mo
         · exact Or.inl h1
         · exact Or.inr (Or.inl h2)
         · exact Or.inr (Or.inr (Or.inl h3))
-        · exact absurd hep hnep₁
-      | king | knight | bishop | rook | queen =>
+        · exact Or.inr (Or.inr (Or.inr (transfer hep)))
+      | king => simpa only [hk, IsCastleMove, hcr] using hkind
+      | knight | bishop | rook | queen =>
         simpa [hk] using hkind
   · simpa [applyMove] using hnochk
 
@@ -717,40 +715,6 @@ private theorem isLegalMove_of_same_fields_not_ep {p₁ p₂ : Position} {m : Mo
 theorem isLegalMove_iff_of_positionKey_eq {p₁ p₂ : Position}
     (hkey : positionKey p₁ = positionKey p₂) (m : Move) :
     IsLegalMove p₁ m ↔ IsLegalMove p₂ m := by
-  have hb : p₁.board = p₂.board := congrArg PositionKey.board hkey
-  have hc : p₁.sideToMove = p₂.sideToMove := congrArg PositionKey.sideToMove hkey
-  have hcr : p₁.castling = p₂.castling := congrArg PositionKey.castling hkey
-  have hep : effectiveEnPassant p₁ = effectiveEnPassant p₂ :=
-    congrArg PositionKey.effectiveEnPassant hkey
-  by_cases h1 : HasLegalEnPassant p₁
-  · have hpos : p₁.enPassant = p₂.enPassant := by
-      rcases h1 with ⟨m0, _, hm0ep⟩
-      have h1ep : p₁.enPassant = some m0.toSq := hm0ep.2.2.2.2.1
-      have heff1 : effectiveEnPassant p₁ = some m0.toSq := by
-        simp [effectiveEnPassant, show HasLegalEnPassant p₁ from ⟨m0, ‹_›, hm0ep⟩, h1ep]
-      have heff2 : effectiveEnPassant p₂ = some m0.toSq := hep ▸ heff1
-      by_cases h2 : HasLegalEnPassant p₂
-      · simp [effectiveEnPassant, h2] at heff2
-        rw [h1ep, heff2]
-      · simp [effectiveEnPassant, h2] at heff2
-    have heq : p₁ = p₂ := by
-      cases p₁; cases p₂; simp_all
-    rw [heq]
-  · have h2 : ¬ HasLegalEnPassant p₂ := by
-      intro h2
-      rcases h2 with ⟨m0, _, hm0ep⟩
-      have h2ep : p₂.enPassant = some m0.toSq := hm0ep.2.2.2.2.1
-      have heff2 : effectiveEnPassant p₂ = some m0.toSq := by
-        simp [effectiveEnPassant, show HasLegalEnPassant p₂ from ⟨m0, ‹_›, hm0ep⟩, h2ep]
-      have heff1 : effectiveEnPassant p₁ = none := by simp [effectiveEnPassant, h1]
-      rw [heff1, heff2] at hep
-      contradiction
-    constructor
-    · intro hleg
-      have hnep : ¬ IsEnPassantMove p₁ m := fun hm => h1 ⟨m, hleg, hm⟩
-      exact isLegalMove_of_same_fields_not_ep hb hc hcr hnep hleg
-    · intro hleg
-      have hnep : ¬ IsEnPassantMove p₂ m := fun hm => h2 ⟨m, hleg, hm⟩
-      exact isLegalMove_of_same_fields_not_ep hb.symm hc.symm hcr.symm hnep hleg
+  exact ⟨isLegalMove_of_positionKey_eq hkey, isLegalMove_of_positionKey_eq hkey.symm⟩
 
 end SolveChess

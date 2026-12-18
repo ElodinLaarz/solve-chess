@@ -213,15 +213,25 @@ instance decidableExistsSquare (p : Square → Prop) [DecidablePred p] :
     ⟨fun ⟨r, f, h⟩ => ⟨⟨f, r⟩, h⟩, fun ⟨⟨f, r⟩, h⟩ => ⟨r, f, h⟩⟩
 
 /-- A board maps each square to the piece occupying it, if any. -/
-abbrev Board := Square → Option Piece
+structure Board where
+  /-- Wrapping the lookup function lets compiled code evaluate a move once.
+      A function alias can defer the move until every subsequent lookup. -/
+  get : Square → Option Piece
+
+instance : CoeFun Board (fun _ => Square → Option Piece) := ⟨Board.get⟩
 
 namespace Board
 
-def empty : Board := fun _ => none
+@[ext] theorem ext {a b : Board} (h : ∀ sq, a sq = b sq) : a = b := by
+  cases a
+  cases b
+  exact congrArg Board.mk (funext h)
+
+def empty : Board := ⟨fun _ => none⟩
 
 /-- Update the contents of a single square on the board. -/
 def set (b : Board) (sq : Square) (p : Option Piece) : Board :=
-  fun s => if s = sq then p else b s
+  ⟨fun s => if s = sq then p else b s⟩
 
 @[simp] theorem set_same (b : Board) (sq : Square) (p : Option Piece) :
     b.set sq p sq = p := by
@@ -234,9 +244,9 @@ def set (b : Board) (sq : Square) (p : Option Piece) : Board :=
 /-- Decidable equality on boards, checking all 64 squares. -/
 instance : DecidableEq Board := fun b₁ b₂ =>
   if h : ∀ sq : Square, b₁ sq = b₂ sq then
-    isTrue (funext h)
+    isTrue (Board.ext h)
   else
-    isFalse fun heq => h (fun sq => congrFun heq sq)
+    isFalse fun heq => h (fun sq => congrArg (fun b : Board => b sq) heq)
 
 /-- The standard back-rank piece arrangement (files a..h). -/
 def backRankKind (f : Fin 8) : PieceKind :=
@@ -251,7 +261,7 @@ def backRankKind (f : Fin 8) : PieceKind :=
   | _ => .rook
 
 /-- The standard starting board layout (FIDE Art. 2.3). -/
-def initial : Board := fun sq =>
+def initial : Board := Board.mk fun sq =>
   match sq.rank.val with
   | 0 => some ⟨.white, backRankKind sq.file⟩
   | 1 => some ⟨.white, .pawn⟩

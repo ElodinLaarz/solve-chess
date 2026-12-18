@@ -11,14 +11,16 @@ ultra-weak and strong solutions:
 - `Guarantees c strat P s`: inductive proof that `strat` covers every legal opponent
   response (including opponent draw claims), only makes legal moves/claims, terminates
   in finitely many moves, and guarantees an outcome satisfying `P`
-- `WeakSolution`: explicit winning strategy for White, winning strategy for Black, or
-  mutual drawing strategies for both White and Black from `initialState`
-- `UltraWeakSolution`: proves the game-theoretic outcome without exhibiting strategies
-- `StrongSolution`: gives optimal strategies from every legally reachable game state
+- `WeakSolution` carries a winning strategy or two non-losing strategies at `initialState`
+- `UltraWeakSolution` carries an outcome and a proof of its value
+- `StrongSolution` assigns a solution to every legally reachable state
 - `PlayOutcome` and `guarantees_vs_guarantees`: head-to-head soundness against any
   legal opponent strategy, implying uniqueness of the solved outcome
-- `exists_weakSolution` / `exists_strongSolution`: Zermelo's determinacy theorem for
-  2023 FIDE chess, proved via `stateMeasure`
+- `exists_weakSolution`, `exists_strongSolution` and `exists_unique_gameValue`
+  establish determinacy using `stateMeasure` and `Classical.choice`
+
+All solution types admit noncomputable inhabitants. Determinacy leaves the
+opening result unknown and supplies no executable strategy.
 -/
 
 namespace SolveChess
@@ -113,9 +115,9 @@ theorem ForcesWin.toIsLegalStrategy {c : Color} {strat : Strategy c} {s : GameSt
 
 /-! ## Weak, Ultra-Weak, and Strong Solutions -/
 
-/-- A game-theoretic solution from a given game state `s`:
-    identifies the outcome under perfect play and provides the explicit winning or
-    drawing strategy (or strategies) together with correctness proofs. -/
+/-- A solution from `s` carries a winning strategy for one player or a non-losing
+    strategy for each player, with proofs. The type allows noncomputable strategies,
+    so a playable solution also needs executable strategy definitions. -/
 inductive SolutionFrom (s : GameState) : Type where
   | whiteWins
       (whiteStrategy : Strategy .white)
@@ -136,8 +138,8 @@ def SolutionFrom.outcome {s : GameState} : SolutionFrom s → Outcome
   | .draw _ _ _ _ => .draw
 
 /-- **A weak solution to chess** (from the standard starting position `initialState`):
-    - `whiteWins`: an explicit White strategy that forces checkmate against all Black play.
-    - `blackWins`: an explicit Black strategy that forces checkmate against all White play.
+    - `whiteWins`: a White strategy that forces checkmate against all Black play.
+    - `blackWins`: a Black strategy that forces checkmate against all White play.
     - `draw`: strategies for both White and Black, each guaranteeing at least a
       draw against every legal response by the opponent.
 
@@ -162,20 +164,19 @@ theorem SolutionFrom.hasValue {s : GameState} (sol : SolutionFrom s) :
   | blackWins b pb => exact ⟨b, pb⟩
   | draw w pw b pb => exact ⟨⟨w, pw⟩, ⟨b, pb⟩⟩
 
-/-- **An ultra-weak solution to chess**: determines and proves the game-theoretic outcome
-    from `initialState`, without needing to exhibit explicit strategies as data. -/
+/-- An opening outcome with a proof of its value. This can be noncomputable,
+    so the outcome need not reduce to a concrete result. -/
 structure UltraWeakSolution : Type where
   outcome : Outcome
   proof : HasValue initialState outcome
 
-/-- Every weak solution immediately yields an ultra-weak solution by forgetting the
-    explicit strategy data. -/
+/-- Forget the strategy data and retain the outcome and its proof. -/
 def WeakSolution.toUltraWeak (sol : WeakSolution) : UltraWeakSolution where
   outcome := sol.outcome
   proof := sol.hasValue
 
-/-- **A strong solution to chess**: provides a solution (outcome and optimal
-    strategies) from every game state legally reachable from `initialState`. -/
+/-- A solution at every reachable state. The assignment and the strategies
+    it supplies may be noncomputable. -/
 abbrev StrongSolution : Type :=
   (s : GameState) → ReachableState s → SolutionFrom s
 
@@ -448,36 +449,56 @@ theorem UltraWeakSolution.outcome_unique (sol₁ sol₂ : UltraWeakSolution) :
 
 section Determinacy
 
-/-- A strategy that chooses legal actions on its turns is legal from any
-    starting state. The proof uses a classical case split because the rules
-    define dead positions by reachability without a decision procedure. -/
-theorem IsLegalStrategy.of_local {c : Color} {strat : Strategy c}
-    (hlegal : ∀ t : GameState, Ongoing t → t.position.sideToMove = c →
-      IsLegalAction t (strat t)) (s : GameState) : IsLegalStrategy c strat s := by
+private theorem opponent_of_ne {a b : Color} (h : a ≠ b) : a = b.opponent := by
+  cases a <;> cases b <;> simp_all [Color.opponent]
+
+/-- Prove legality inside an invariant containing the starting state. On our
+    turns only the chosen move must preserve it. On opposing turns every legal
+    move must preserve it. Claims end play. The terminal case split uses
+    `Classical.choice` because we have no decision procedure for dead positions. -/
+theorem IsLegalStrategy.of_local {c : Color} {strat : Strategy c} {s : GameState}
+    (Inv : GameState → Prop) (hs : Inv s)
+    (hlegal : ∀ t, Inv t → Ongoing t → t.position.sideToMove = c → (strat t).ValidIn t)
+    (hstep : ∀ t m, Inv t → Ongoing t → IsLegalMove t.position m →
+      (t.position.sideToMove = c → strat t = .move m) → Inv (stepState t m)) :
+    IsLegalStrategy c strat s := by
   by_cases hterm : ∃ o, AutomaticOutcome s o
   · obtain ⟨_, h⟩ := hterm
     exact Guarantees.terminal h trivial
   have hong : Ongoing s := hterm
-  have next (m : Move) (_h : IsLegalMove s.position m) :
+  have next (m : Move) (h : IsLegalMove s.position m)
+      (follows : s.position.sideToMove = c → strat s = .move m) :
       IsLegalStrategy c strat (stepState s m) :=
-    IsLegalStrategy.of_local hlegal (stepState s m)
+    IsLegalStrategy.of_local Inv (hstep s m hs hong h follows) hlegal hstep
   by_cases hturn : s.position.sideToMove = c
-  · have h := (hlegal s hong hturn).2
+  · have h := hlegal s hs hong hturn
     cases ha : strat s with
     | move m =>
       rw [ha] at h
-      exact Guarantees.ownMove hong hturn ha h (next m h)
+      exact Guarantees.ownMove hong hturn ha h (next m h (fun _ => ha))
     | claimDrawNow =>
       rw [ha] at h
       exact Guarantees.ownDrawNow hong hturn ha h trivial
     | claimDrawWithMove m =>
       rw [ha] at h
       exact Guarantees.ownDrawWithMove hong hturn ha h.1 h.2 trivial
-  · have hopp : s.position.sideToMove = c.opponent := by
-      cases ht : s.position.sideToMove <;> cases c <;> simp_all [Color.opponent]
-    exact Guarantees.oppTurn hong hopp (fun _ => trivial) (fun _ _ _ => trivial) next
+  · exact Guarantees.oppTurn hong (opponent_of_ne hturn) (fun _ => trivial) (fun _ _ _ => trivial)
+      (fun m h => next m h (fun hc => (hturn hc).elim))
 termination_by stateMeasure s
-decreasing_by exact stateMeasure_lt_of_ongoing hong _h
+decreasing_by exact stateMeasure_lt_of_ongoing hong h
+
+/-- For games from a reachable state, it suffices to check reachable turns. -/
+theorem IsLegalStrategy.of_reachable {c : Color} {strat : Strategy c} {s : GameState}
+    (hs : ReachableState s)
+    (hlegal : ∀ t, ReachableState t → Ongoing t → t.position.sideToMove = c →
+      (strat t).ValidIn t) : IsLegalStrategy c strat s :=
+  .of_local ReachableState hs hlegal (fun _ m ht hong hm _ => .step m ht hong hm)
+
+/-- A strategy valid on every ongoing turn is legal from any starting state. -/
+theorem IsLegalStrategy.of_global {c : Color} {strat : Strategy c}
+    (hlegal : ∀ t, Ongoing t → t.position.sideToMove = c → (strat t).ValidIn t)
+    (s : GameState) : IsLegalStrategy c strat s :=
+  .of_local (fun _ => True) trivial (fun t _ => hlegal t) (by intros; trivial)
 
 open Classical in
 /-- Minimax game-theoretic value of every `GameState`, defined by well-founded
@@ -486,27 +507,15 @@ private noncomputable def gameValue (s : GameState) : Outcome :=
   if hterm : ∃ o : Outcome, AutomaticOutcome s o then
     Classical.choose hterm
   else
-    match s.position.sideToMove with
-    | .white =>
-      if ∃ m : { m : Move // IsLegalMove s.position m },
-          gameValue (stepState s m.1) = .whiteWins then
-        .whiteWins
-      else if CanClaimDrawNow s ∨
-          ∃ m : { m : Move // IsLegalMove s.position m },
-            CanClaimDrawAfter s m.1 ∨ gameValue (stepState s m.1) = .draw then
-        .draw
-      else
-        .blackWins
-    | .black =>
-      if ∃ m : { m : Move // IsLegalMove s.position m },
-          gameValue (stepState s m.1) = .blackWins then
-        .blackWins
-      else if CanClaimDrawNow s ∨
-          ∃ m : { m : Move // IsLegalMove s.position m },
-            CanClaimDrawAfter s m.1 ∨ gameValue (stepState s m.1) = .draw then
-        .draw
-      else
-        .whiteWins
+    if ∃ m : { m : Move // IsLegalMove s.position m },
+        gameValue (stepState s m.1) = winnerOf s.position.sideToMove then
+      winnerOf s.position.sideToMove
+    else if CanClaimDrawNow s ∨
+        ∃ m : { m : Move // IsLegalMove s.position m },
+          CanClaimDrawAfter s m.1 ∨ gameValue (stepState s m.1) = .draw then
+      .draw
+    else
+      winnerOf s.position.sideToMove.opponent
 termination_by stateMeasure s
 decreasing_by
   all_goals exact stateMeasure_lt_of_ongoing hterm m.2
@@ -535,255 +544,153 @@ private noncomputable def optimalStrategy (c : Color) : Strategy c := fun s =>
   else
     .claimDrawNow
 
-private noncomputable abbrev optimalWhite := optimalStrategy .white
-private noncomputable abbrev optimalBlack := optimalStrategy .black
-
 /-- The fallback is legal even on the losing side of a forced win. -/
 private theorem optimalStrategy_legal (c : Color) (s : GameState) :
     IsLegalStrategy c (optimalStrategy c) s := by
-  apply IsLegalStrategy.of_local
+  apply IsLegalStrategy.of_global
   intro t hong _
   unfold optimalStrategy
   split
   · rename_i hwin
-    exact ⟨hong, (Classical.choose_spec hwin).1⟩
+    exact (Classical.choose_spec hwin).1
   split
-  · exact ⟨hong, ‹CanClaimDrawNow t›⟩
+  · exact ‹CanClaimDrawNow t›
   split
   · rename_i hclaim
-    exact ⟨hong, Classical.choose_spec hclaim⟩
+    exact Classical.choose_spec hclaim
   split
   · rename_i hdraw
-    exact ⟨hong, (Classical.choose_spec hdraw).1⟩
+    exact (Classical.choose_spec hdraw).1
   rw [dif_pos hong.hasLegalMove]
-  exact ⟨hong, Classical.choose_spec hong.hasLegalMove⟩
+  exact Classical.choose_spec hong.hasLegalMove
+
+/-- Both players have a legal strategy, even on the losing side of a forced win.
+    The witness uses `Classical.choice`. -/
+theorem exists_legalStrategy (c : Color) (s : GameState) :
+    ∃ strat : Strategy c, IsLegalStrategy c strat s :=
+  ⟨optimalStrategy c, optimalStrategy_legal c s⟩
+
+/-- The optimal policy forces a win for the winner, or at least a draw
+    for each player when the value is a draw. -/
+private def OptimalAt (s : GameState) (o : Outcome) : Prop :=
+  (∀ c, o = winnerOf c → ForcesWin c (optimalStrategy c) s) ∧
+  (o = .draw → ∀ c, ForcesAtLeastDraw c (optimalStrategy c) s)
+
+private theorem OptimalAt.win {s : GameState} {c : Color}
+    (h : ForcesWin c (optimalStrategy c) s) : OptimalAt s (winnerOf c) := by
+  refine ⟨?_, fun hd => (winnerOf_ne_draw c hd).elim⟩
+  intro d heq
+  by_cases hcd : c = d
+  · subst d; exact h
+  · rw [opponent_of_ne hcd] at heq
+    exact (winnerOf_ne_opponent d heq.symm).elim
+
+private theorem OptimalAt.draw {s : GameState} {c : Color}
+    (own : ForcesAtLeastDraw c (optimalStrategy c) s)
+    (other : ForcesAtLeastDraw c.opponent (optimalStrategy c.opponent) s) :
+    OptimalAt s .draw := by
+  refine ⟨fun d h => (winnerOf_ne_draw d h.symm).elim, ?_⟩
+  intro _ d
+  by_cases h : d = c
+  · subst d; exact own
+  · rw [opponent_of_ne h]; exact other
+
+private theorem opponent_wins {o : Outcome} {c : Color}
+    (hn : o ≠ winnerOf c) (hd : o ≠ .draw) : o = winnerOf c.opponent := by
+  cases o <;> cases c <;> simp_all [winnerOf, Color.opponent]
 
 open Classical in
-/-- Soundness of `optimalWhite` and `optimalBlack` at every game state, proved by
-    strong induction on `stateMeasure s`. -/
-private theorem optimal_sound_aux : ∀ n : Nat, ∀ s : GameState, stateMeasure s = n →
-    (gameValue s = .whiteWins → ForcesWin .white optimalWhite s) ∧
-    (gameValue s = .blackWins → ForcesWin .black optimalBlack s) ∧
-    (gameValue s = .draw →
-      ForcesAtLeastDraw .white optimalWhite s ∧
-      ForcesAtLeastDraw .black optimalBlack s) := by
-  intro n
-  induction n using Nat.strongRecOn with
-  | ind n ih =>
-    intro s hmeas
-    by_cases hterm : ∃ o : Outcome, AutomaticOutcome s o
-    · rcases hterm with ⟨o, haut⟩
-      have hval : gameValue s = o := gameValue_terminal haut
-      refine ⟨?_, ?_, ?_⟩
-      · intro hw
-        rw [hval] at hw
-        subst hw
-        exact Guarantees.terminal haut rfl
-      · intro hb
-        rw [hval] at hb
-        subst hb
-        exact Guarantees.terminal haut rfl
-      · intro hd
-        rw [hval] at hd
-        subst hd
-        exact ⟨Guarantees.terminal haut (Or.inr rfl), Guarantees.terminal haut (Or.inr rfl)⟩
-    · have hong : Ongoing s := hterm
-      have child_ih : ∀ m : Move, IsLegalMove s.position m →
-          (gameValue (stepState s m) = .whiteWins →
-            ForcesWin .white optimalWhite (stepState s m)) ∧
-          (gameValue (stepState s m) = .blackWins →
-            ForcesWin .black optimalBlack (stepState s m)) ∧
-          (gameValue (stepState s m) = .draw →
-            ForcesAtLeastDraw .white optimalWhite (stepState s m) ∧
-            ForcesAtLeastDraw .black optimalBlack (stepState s m)) := by
-        intro m hleg
-        have hlt : stateMeasure (stepState s m) < n :=
-          hmeas ▸ stateMeasure_lt_of_ongoing hong hleg
-        exact ih (stateMeasure (stepState s m)) hlt (stepState s m) rfl
-      cases hside : s.position.sideToMove with
-      | white =>
-        have hval_eq : gameValue s =
-            if ∃ m : { m : Move // IsLegalMove s.position m },
-                gameValue (stepState s m.1) = .whiteWins then
-              Outcome.whiteWins
-            else if CanClaimDrawNow s ∨
-                ∃ m : { m : Move // IsLegalMove s.position m },
-                  CanClaimDrawAfter s m.1 ∨ gameValue (stepState s m.1) = .draw then
-              Outcome.draw
-            else
-              Outcome.blackWins := by
-          conv => lhs; rw [gameValue]
-          rw [dif_neg hterm, hside]
-        by_cases hwin : ∃ m : Move, IsLegalMove s.position m ∧ gameValue (stepState s m) = .whiteWins
-        · have hwin' : ∃ m : { m : Move // IsLegalMove s.position m },
-              gameValue (stepState s m.1) = .whiteWins :=
-            let ⟨m, hm, hv⟩ := hwin; ⟨⟨m, hm⟩, hv⟩
-          have hgv : gameValue s = .whiteWins := by rw [hval_eq, if_pos hwin']
-          refine ⟨?_, (fun h => by rw [hgv] at h; cases h), (fun h => by rw [hgv] at h; cases h)⟩
-          intro _
-          let m := Classical.choose hwin
-          have hm : IsLegalMove s.position m ∧ gameValue (stepState s m) = .whiteWins :=
-            Classical.choose_spec hwin
-          have hact : optimalWhite s = .move m := by
-            unfold optimalWhite optimalStrategy winnerOf
-            rw [dif_pos hwin]
-          exact Guarantees.ownMove hong hside hact hm.1 ((child_ih m hm.1).1 hm.2)
-        · have hwin' : ¬ ∃ m : { m : Move // IsLegalMove s.position m },
-              gameValue (stepState s m.1) = .whiteWins := fun ⟨⟨m, hm⟩, hv⟩ => hwin ⟨m, hm, hv⟩
-          by_cases hdrawCond : CanClaimDrawNow s ∨
-              ∃ m : { m : Move // IsLegalMove s.position m },
-                CanClaimDrawAfter s m.1 ∨ gameValue (stepState s m.1) = .draw
-          · have hgv : gameValue s = .draw := by rw [hval_eq, if_neg hwin', if_pos hdrawCond]
-            refine ⟨(fun h => by rw [hgv] at h; cases h), (fun h => by rw [hgv] at h; cases h), ?_⟩
-            intro _
-            constructor
-            · -- White forces at least a draw from `s`
-              by_cases hnow : CanClaimDrawNow s
-              · have hact : optimalWhite s = .claimDrawNow := by
-                  unfold optimalWhite optimalStrategy winnerOf
-                  rw [dif_neg hwin, if_pos hnow]
-                exact Guarantees.ownDrawNow hong hside hact hnow (Or.inr rfl)
-              · by_cases hcd : ∃ m : Move, IsLegalMove s.position m ∧ CanClaimDrawAfter s m
-                · let m := Classical.choose hcd
-                  have hm := Classical.choose_spec hcd
-                  have hact : optimalWhite s = .claimDrawWithMove m := by
-                    unfold optimalWhite optimalStrategy winnerOf
-                    rw [dif_neg hwin, if_neg hnow, dif_pos hcd]
-                  exact Guarantees.ownDrawWithMove hong hside hact hm.1 hm.2 (Or.inr rfl)
-                · have hdraw : ∃ m : Move, IsLegalMove s.position m ∧
-                      gameValue (stepState s m) = .draw := by
-                    rcases hdrawCond with hnow' | ⟨⟨m, hleg⟩, hcl | hdv⟩
-                    · exact absurd hnow' hnow
-                    · exact absurd ⟨m, hleg, hcl⟩ hcd
-                    · exact ⟨m, hleg, hdv⟩
-                  let m := Classical.choose hdraw
-                  have hm := Classical.choose_spec hdraw
-                  have hact : optimalWhite s = .move m := by
-                    unfold optimalWhite optimalStrategy winnerOf
-                    rw [dif_neg hwin, if_neg hnow, dif_neg hcd, dif_pos hdraw]
-                  exact Guarantees.ownMove hong hside hact hm.1 ((child_ih m hm.1).2.2 hm.2).1
-            · -- Black forces at least a draw against all White actions from `s`
-              refine Guarantees.oppTurn hong (by simp [hside, Color.opponent])
-                (fun _ => Or.inr rfl)
-                (fun _ _ _ => Or.inr rfl)
-                (fun m hleg => ?_)
-              cases hmv : gameValue (stepState s m) with
-              | whiteWins => exact absurd ⟨m, hleg, hmv⟩ hwin
-              | blackWins => exact ((child_ih m hleg).2.1 hmv).toForcesAtLeastDraw
-              | draw => exact ((child_ih m hleg).2.2 hmv).2
-          · -- Neither White win nor draw is available: Black forces a win!
-            have hgv : gameValue s = .blackWins := by rw [hval_eq, if_neg hwin', if_neg hdrawCond]
-            refine ⟨(fun h => by rw [hgv] at h; cases h), ?_, (fun h => by rw [hgv] at h; cases h)⟩
-            intro _
-            refine Guarantees.oppTurn hong (by simp [hside, Color.opponent])
-              (fun hnow => absurd (Or.inl hnow) hdrawCond)
-              (fun m hleg hcl => absurd (Or.inr ⟨⟨m, hleg⟩, Or.inl hcl⟩) hdrawCond)
-              (fun m hleg => ?_)
-            cases hmv : gameValue (stepState s m) with
-            | whiteWins => exact absurd ⟨m, hleg, hmv⟩ hwin
-            | draw => exact absurd (Or.inr ⟨⟨m, hleg⟩, Or.inr hmv⟩) hdrawCond
-            | blackWins => exact (child_ih m hleg).2.1 hmv
-      | black =>
-        have hval_eq : gameValue s =
-            if ∃ m : { m : Move // IsLegalMove s.position m },
-                gameValue (stepState s m.1) = .blackWins then
-              Outcome.blackWins
-            else if CanClaimDrawNow s ∨
-                ∃ m : { m : Move // IsLegalMove s.position m },
-                  CanClaimDrawAfter s m.1 ∨ gameValue (stepState s m.1) = .draw then
-              Outcome.draw
-            else
-              Outcome.whiteWins := by
-          conv => lhs; rw [gameValue]
-          rw [dif_neg hterm, hside]
-        by_cases hwin : ∃ m : Move, IsLegalMove s.position m ∧ gameValue (stepState s m) = .blackWins
-        · have hwin' : ∃ m : { m : Move // IsLegalMove s.position m },
-              gameValue (stepState s m.1) = .blackWins :=
-            let ⟨m, hm, hv⟩ := hwin; ⟨⟨m, hm⟩, hv⟩
-          have hgv : gameValue s = .blackWins := by rw [hval_eq, if_pos hwin']
-          refine ⟨(fun h => by rw [hgv] at h; cases h), ?_, (fun h => by rw [hgv] at h; cases h)⟩
-          intro _
-          let m := Classical.choose hwin
-          have hm : IsLegalMove s.position m ∧ gameValue (stepState s m) = .blackWins :=
-            Classical.choose_spec hwin
-          have hact : optimalBlack s = .move m := by
-            unfold optimalBlack optimalStrategy winnerOf
-            rw [dif_pos hwin]
-          exact Guarantees.ownMove hong hside hact hm.1 ((child_ih m hm.1).2.1 hm.2)
-        · have hwin' : ¬ ∃ m : { m : Move // IsLegalMove s.position m },
-              gameValue (stepState s m.1) = .blackWins := fun ⟨⟨m, hm⟩, hv⟩ => hwin ⟨m, hm, hv⟩
-          by_cases hdrawCond : CanClaimDrawNow s ∨
-              ∃ m : { m : Move // IsLegalMove s.position m },
-                CanClaimDrawAfter s m.1 ∨ gameValue (stepState s m.1) = .draw
-          · have hgv : gameValue s = .draw := by rw [hval_eq, if_neg hwin', if_pos hdrawCond]
-            refine ⟨(fun h => by rw [hgv] at h; cases h), (fun h => by rw [hgv] at h; cases h), ?_⟩
-            intro _
-            constructor
-            · -- White forces at least a draw against all Black actions from `s`
-              refine Guarantees.oppTurn hong (by simp [hside, Color.opponent])
-                (fun _ => Or.inr rfl)
-                (fun _ _ _ => Or.inr rfl)
-                (fun m hleg => ?_)
-              cases hmv : gameValue (stepState s m) with
-              | blackWins => exact absurd ⟨m, hleg, hmv⟩ hwin
-              | whiteWins => exact ((child_ih m hleg).1 hmv).toForcesAtLeastDraw
-              | draw => exact ((child_ih m hleg).2.2 hmv).1
-            · -- Black forces at least a draw from `s`
-              by_cases hnow : CanClaimDrawNow s
-              · have hact : optimalBlack s = .claimDrawNow := by
-                  unfold optimalBlack optimalStrategy winnerOf
-                  rw [dif_neg hwin, if_pos hnow]
-                exact Guarantees.ownDrawNow hong hside hact hnow (Or.inr rfl)
-              · by_cases hcd : ∃ m : Move, IsLegalMove s.position m ∧ CanClaimDrawAfter s m
-                · let m := Classical.choose hcd
-                  have hm := Classical.choose_spec hcd
-                  have hact : optimalBlack s = .claimDrawWithMove m := by
-                    unfold optimalBlack optimalStrategy winnerOf
-                    rw [dif_neg hwin, if_neg hnow, dif_pos hcd]
-                  exact Guarantees.ownDrawWithMove hong hside hact hm.1 hm.2 (Or.inr rfl)
-                · have hdraw : ∃ m : Move, IsLegalMove s.position m ∧
-                      gameValue (stepState s m) = .draw := by
-                    rcases hdrawCond with hnow' | ⟨⟨m, hleg⟩, hcl | hdv⟩
-                    · exact absurd hnow' hnow
-                    · exact absurd ⟨m, hleg, hcl⟩ hcd
-                    · exact ⟨m, hleg, hdv⟩
-                  let m := Classical.choose hdraw
-                  have hm := Classical.choose_spec hdraw
-                  have hact : optimalBlack s = .move m := by
-                    unfold optimalBlack optimalStrategy winnerOf
-                    rw [dif_neg hwin, if_neg hnow, dif_neg hcd, dif_pos hdraw]
-                  exact Guarantees.ownMove hong hside hact hm.1 ((child_ih m hm.1).2.2 hm.2).2
-          · -- Neither Black win nor draw is available: White forces a win!
-            have hgv : gameValue s = .whiteWins := by rw [hval_eq, if_neg hwin', if_neg hdrawCond]
-            refine ⟨?_, (fun h => by rw [hgv] at h; cases h), (fun h => by rw [hgv] at h; cases h)⟩
-            intro _
-            refine Guarantees.oppTurn hong (by simp [hside, Color.opponent])
-              (fun hnow => absurd (Or.inl hnow) hdrawCond)
-              (fun m hleg hcl => absurd (Or.inr ⟨⟨m, hleg⟩, Or.inl hcl⟩) hdrawCond)
-              (fun m hleg => ?_)
-            cases hmv : gameValue (stepState s m) with
-            | blackWins => exact absurd ⟨m, hleg, hmv⟩ hwin
-            | draw => exact absurd (Or.inr ⟨⟨m, hleg⟩, Or.inr hmv⟩) hdrawCond
-            | whiteWins => exact (child_ih m hleg).1 hmv
+/-- The same minimax argument works for either side to move. -/
+private theorem optimal_sound (s : GameState) : OptimalAt s (gameValue s) := by
+  by_cases hterm : ∃ o, AutomaticOutcome s o
+  · obtain ⟨o, haut⟩ := hterm
+    rw [gameValue_terminal haut]
+    exact ⟨fun _ hw => .terminal haut hw, fun hd _ => .terminal haut (.inr hd)⟩
+  have hong : Ongoing s := hterm
+  have child (m : Move) (hm : IsLegalMove s.position m) :
+      OptimalAt (stepState s m) (gameValue (stepState s m)) :=
+    optimal_sound (stepState s m)
+  let c := s.position.sideToMove
+  rw [gameValue, dif_neg hterm]
+  by_cases hwin : ∃ m : Move, IsLegalMove s.position m ∧ gameValue (stepState s m) = winnerOf c
+  · have hw : ∃ m : { m : Move // IsLegalMove s.position m },
+        gameValue (stepState s m.1) = winnerOf c := by
+      obtain ⟨m, hm, hv⟩ := hwin
+      exact ⟨⟨m, hm⟩, hv⟩
+    rw [if_pos hw]
+    have hm := Classical.choose_spec hwin
+    apply OptimalAt.win
+    exact .ownMove hong rfl (by unfold optimalStrategy; rw [dif_pos hwin]) hm.1
+      ((child _ hm.1).1 c hm.2)
+  have hw : ¬ ∃ m : { m : Move // IsLegalMove s.position m },
+      gameValue (stepState s m.1) = winnerOf c :=
+    fun ⟨⟨m, hm⟩, hv⟩ => hwin ⟨m, hm, hv⟩
+  rw [if_neg hw]
+  split
+  · rename_i hdraw
+    apply OptimalAt.draw (c := c)
+    · -- Claim if possible. Otherwise play a move that preserves the draw.
+      by_cases hnow : CanClaimDrawNow s
+      · exact .ownDrawNow hong rfl (by unfold optimalStrategy; rw [dif_neg hwin, if_pos hnow])
+          hnow (.inr rfl)
+      by_cases hclaim : ∃ m, IsLegalMove s.position m ∧ CanClaimDrawAfter s m
+      · have hm := Classical.choose_spec hclaim
+        exact .ownDrawWithMove hong rfl (by
+          unfold optimalStrategy
+          rw [dif_neg hwin, if_neg hnow, dif_pos hclaim]) hm.1 hm.2 (.inr rfl)
+      have hmove : ∃ m, IsLegalMove s.position m ∧ gameValue (stepState s m) = .draw := by
+        obtain ⟨⟨m, hm⟩, h⟩ := hdraw.resolve_left hnow
+        exact ⟨m, hm, h.resolve_left (fun hcl => hclaim ⟨m, hm, hcl⟩)⟩
+      have hm := Classical.choose_spec hmove
+      exact .ownMove hong rfl (by
+        unfold optimalStrategy
+        rw [dif_neg hwin, if_neg hnow, dif_neg hclaim, dif_pos hmove]) hm.1
+        ((child _ hm.1).2 hm.2 c)
+    · -- Against any move, the opponent can win or hold the draw.
+      refine .oppTurn hong (Color.opponent_opponent c).symm
+        (fun _ => .inr rfl) (fun _ _ _ => .inr rfl) ?_
+      intro m hm
+      by_cases hd : gameValue (stepState s m) = .draw
+      · exact (child m hm).2 hd c.opponent
+      have hv : gameValue (stepState s m) = winnerOf c.opponent := by
+        have hn : gameValue (stepState s m) ≠ winnerOf c := fun h => hwin ⟨m, hm, h⟩
+        exact opponent_wins hn hd
+      exact ((child m hm).1 c.opponent hv).toForcesAtLeastDraw
+  · -- With neither a winning move nor a draw, every move loses.
+    rename_i hdraw
+    apply OptimalAt.win
+    refine .oppTurn hong (Color.opponent_opponent c).symm
+      (fun h => (hdraw (.inl h)).elim)
+      (fun m hm h => (hdraw (.inr ⟨⟨m, hm⟩, .inl h⟩)).elim) ?_
+    intro m hm
+    apply (child m hm).1
+    have hn : gameValue (stepState s m) ≠ winnerOf c := fun h => hwin ⟨m, hm, h⟩
+    have hd : gameValue (stepState s m) ≠ .draw :=
+      fun h => hdraw (.inr ⟨⟨m, hm⟩, .inr h⟩)
+    exact opponent_wins hn hd
+termination_by stateMeasure s
+decreasing_by exact stateMeasure_lt_of_ongoing hong hm
 
 /-- Every game state admits a noncomputable minimax solution. -/
 private noncomputable def canonicalSolutionFrom (s : GameState) : SolutionFrom s :=
-  have h := optimal_sound_aux (stateMeasure s) s rfl
+  have h := optimal_sound s
   match hgv : gameValue s with
-  | .whiteWins => SolutionFrom.whiteWins optimalWhite (h.1 hgv)
-  | .blackWins => SolutionFrom.blackWins optimalBlack (h.2.1 hgv)
-  | .draw => SolutionFrom.draw optimalWhite (h.2.2 hgv).1 optimalBlack (h.2.2 hgv).2
+  | .whiteWins => .whiteWins (optimalStrategy .white) (h.1 .white hgv)
+  | .blackWins => .blackWins (optimalStrategy .black) (h.1 .black hgv)
+  | .draw => .draw (optimalStrategy .white) (h.2 hgv .white)
+      (optimalStrategy .black) (h.2 hgv .black)
 
-/-- **Zermelo's Determinacy Theorem for 2023 FIDE Chess**:
-    a weak solution to chess mathematically exists. -/
+/-- Zermelo's theorem for 2023 FIDE chess. Using `Classical.choice` proves
+    existence without identifying the opening result. -/
 theorem exists_weakSolution : Nonempty WeakSolution :=
   ⟨canonicalSolutionFrom initialState⟩
 
-/-- Strong determinacy: a strong solution to chess mathematically exists. -/
+/-- Strong determinacy via `Classical.choice`, without executable strategies. -/
 theorem exists_strongSolution : Nonempty StrongSolution :=
   ⟨fun s _ => canonicalSolutionFrom s⟩
 
-/-- Every game state has a unique game-theoretic value under perfect play. -/
+/-- Every state has a unique value under perfect play. The proof uses
+    `Classical.choice` and does not compute that value. -/
 theorem exists_unique_gameValue (s : GameState) :
     ∃ o : Outcome, HasValue s o ∧ ∀ o' : Outcome, HasValue s o' → o' = o := by
   let sol := canonicalSolutionFrom s

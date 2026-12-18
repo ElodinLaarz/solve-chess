@@ -50,24 +50,42 @@ what happens when the opponent plays something else.
 
 ## Lean 4 formalization
 
-Lean proves that chess has a definite result under perfect play.
-`exists_weakSolution` and `exists_strongSolution` use classical choice and
-leave the result of the opening unknown. The type `WeakSolution` also
-admits noncomputable strategies.
+Lean proves that chess has a unique result under perfect play.
+`exists_weakSolution`, `exists_strongSolution`, and
+`exists_unique_gameValue` use `Classical.choice` and leave the opening
+result unknown. `SolutionFrom`, `WeakSolution`, `UltraWeakSolution`, and
+`StrongSolution` all admit noncomputable values.
 
-**To solve chess**, exhibit a concrete result from `initialState` and
-publish executable strategies with proofs. A win needs a `ForcesWin`
-proof for the winning side. A draw needs a `ForcesAtLeastDraw` proof for
-each side. For a small worked example, `Examples.foolsSolution` proves
-that Black wins with `Qh4#` after `1. f3 e5 2. g4`.
+**A weak solution must identify the result from `initialState`.** A win
+needs an executable strategy and a `ForcesWin` proof for the winning
+side. A draw needs an executable strategy and a `ForcesAtLeastDraw`
+proof for each side. For a smaller example, `Examples.foolsSolution`
+proves that Black wins with `Qh4#` after `1. f3 e5 2. g4`.
+
+Check the executable data and the correctness proof separately.
+
+1. Define each strategy with `def`. Reject `noncomputable` strategies
+   and any strategy whose own `#print axioms` lists `Classical.choice`.
+   Use `#guard` to exercise the outcome and the prescribed actions.
+2. Have Lean's kernel check the proofs. Inspect `#print axioms` on the
+   complete solution and reject `sorryAx`, custom axioms, and proofs
+   that trust compiled code through tactics such as `native_decide`.
+   The complete solution may use `Classical.choice` in erased proofs,
+   which do not run when the strategy plays.
 
 ### Working with positions
 
 Use `replay` with a proof of `LegalLine initialState moves` to reconstruct
-the board, halfmove clock, and repetition history from a game. The result
-includes a `ReachableState` proof. A raw `GameState` can represent a test
-position with an arbitrary clock or history. Any result for such a state
-depends on those assumptions.
+the board, halfmove clock, and repetition history. The result includes
+a `ReachableState` proof. Continue from it with `replayFrom`.
+
+For test positions, build a board with `Board.empty.set` or wrap a
+lookup function with `Board.mk`. Read a square with `board sq`.
+
+A raw `GameState` can contain an illegal board, inconsistent castling or
+en passant flags, or an arbitrary clock or history. For example, a board
+can lack a king. A proof about such a state applies only under those
+assumptions.
 
 ### Modules
 
@@ -76,9 +94,9 @@ depends on those assumptions.
 | [Basic](SolveChess/Basic.lean) | Board, pieces, moves, castling rights, and initial position |
 | [Rules](SolveChess/Rules.lean) | Legal moves, proofs that each occurs exactly once, checkmate, stalemate, dead positions, and repetition identity |
 | [Game](SolveChess/Game.lean) | Game state, move history, automatic endings, draw claims, and certified replay |
-| [Termination](SolveChess/Termination.lean) | Proof that every move in an ongoing game decreases `stateMeasure`, so every game ends |
-| [Solution](SolveChess/Solution.lean) | Strategies, guarantees, the three solution types, uniqueness of the outcome, and determinacy |
-| [Examples](SolveChess/Examples.lean) | A verified mate in one, move counts, castling, en passant, promotions, stalemate, dead positions, and draw rules |
+| [Termination](SolveChess/Termination.lean) | Proof that every legal move in an ongoing game strictly decreases `stateMeasure`, so every game ends |
+| [Solution](SolveChess/Solution.lean) | Strategies, guarantees, solution types, uniqueness of the outcome, and determinacy |
+| [Examples](SolveChess/Examples.lean) | Verified mate and draw strategies, move counts, castling, en passant, promotions, stalemate, dead positions, and draw rules |
 
 Run the proofs and examples with the pinned Lean toolchain. The project
 has no external Lean dependencies.

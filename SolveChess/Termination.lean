@@ -94,131 +94,41 @@ private theorem squareWeight_nonPawn (sq : Square) (p : Piece) (h : p.kind ≠ .
 
 /-! ## Strict Decrease of `stateMeasure` on Every Legal Move -/
 
+/-- Moving the king and rook to two empty squares preserves their combined weight. -/
+private theorem castle_weight {b : Board} {c : Color} {ks kd rs rd : Square}
+    (hk : b ks = some ⟨c, .king⟩) (hr : b rs = some ⟨c, .rook⟩)
+    (hk' : b kd = none) (hr' : b rd = none)
+    (distinct : kd ≠ ks ∧ rs ≠ kd ∧ rs ≠ ks ∧ rd ≠ rs ∧ rd ≠ kd ∧ rd ≠ ks) :
+    boardPotential ((((b.set ks none).set kd (some ⟨c, .king⟩)).set rs none).set rd
+      (some ⟨c, .rook⟩)) = boardPotential b := by
+  obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆⟩ := distinct
+  have a := boardPotential_set b ks none
+  have d := boardPotential_set (b.set ks none) kd (some ⟨c, .king⟩)
+  have e := boardPotential_set ((b.set ks none).set kd (some ⟨c, .king⟩)) rs none
+  have f := boardPotential_set (((b.set ks none).set kd (some ⟨c, .king⟩)).set rs none)
+    rd (some ⟨c, .rook⟩)
+  simp only [Board.set_ne _ _ h₁, Board.set_ne _ _ h₂, Board.set_ne _ _ h₃,
+    Board.set_ne _ _ h₄, Board.set_ne _ _ h₅, Board.set_ne _ _ h₆,
+    hk, hr, hk', hr', squareWeight] at a d e f
+  omega
+
 /-- Castling preserves `boardPotential` and leaves the halfmove clock running. -/
 private theorem castle_potential_eq {pos : Position} {m : Move}
     (hc : IsCastleMove pos m) :
     boardPotential (applyBoard pos.board m) = boardPotential pos.board ∧
     resetsHalfMoveClock pos m = false := by
   rcases hc with ⟨_, hcases⟩
-  cases hside : pos.sideToMove <;> simp only [hside] at hcases
-  · -- White castling
+  cases hside : pos.sideToMove <;>
+    simp only [hside, effectiveCastling, decide_eq_true_eq] at hcases <;>
     rcases hcases with
-      ⟨_, hfrom, hto, he1, hh1, hf1, hg1, _, _, _⟩ |
-      ⟨_, hfrom, hto, he1, ha1, _, hc1, hd1, _, _, _⟩
-    · -- White kingside: e1→g1, h1→f1
-      have hboard : applyBoard pos.board m =
-          ((((pos.board.set Square.e1 none).set Square.g1 (some ⟨.white, .king⟩)).set
-            Square.h1 none).set Square.f1 (some ⟨.white, .rook⟩)) := by
-        rw [applyBoard, hfrom, hto, he1]
-        have hdiff : (Square.fileDiff Square.e1 Square.g1).natAbs = 2 := by decide
-        simp [hdiff]
-      have h1 := boardPotential_set pos.board Square.e1 none
-      have h2 := boardPotential_set (pos.board.set Square.e1 none) Square.g1 (some ⟨.white, .king⟩)
-      have h3 := boardPotential_set ((pos.board.set Square.e1 none).set Square.g1 (some ⟨.white, .king⟩))
-        Square.h1 none
-      have h4 := boardPotential_set
-        (((pos.board.set Square.e1 none).set Square.g1 (some ⟨.white, .king⟩)).set Square.h1 none)
-        Square.f1 (some ⟨.white, .rook⟩)
-      have hpot : boardPotential (applyBoard pos.board m) = boardPotential pos.board := by
-        rw [hboard]
-        simp only [Board.set_ne _ _ (show Square.g1 ≠ Square.e1 by decide),
-          Board.set_ne _ _ (show Square.h1 ≠ Square.g1 by decide),
-          Board.set_ne _ _ (show Square.h1 ≠ Square.e1 by decide),
-          Board.set_ne _ _ (show Square.f1 ≠ Square.h1 by decide),
-          Board.set_ne _ _ (show Square.f1 ≠ Square.g1 by decide),
-          Board.set_ne _ _ (show Square.f1 ≠ Square.e1 by decide),
-          he1, hh1, hf1, hg1, squareWeight] at h1 h2 h3 h4
-        omega
-      refine ⟨hpot, ?_⟩
-      simp [resetsHalfMoveClock, isPawnMove, isCapture, IsEnPassantMove, hfrom, hto, he1, hg1]
-    · -- White queenside: e1→c1, a1→d1
-      have hboard : applyBoard pos.board m =
-          ((((pos.board.set Square.e1 none).set Square.c1 (some ⟨.white, .king⟩)).set
-            Square.a1 none).set Square.d1 (some ⟨.white, .rook⟩)) := by
-        rw [applyBoard, hfrom, hto, he1]
-        have hdiff : (Square.fileDiff Square.e1 Square.c1).natAbs = 2 := by decide
-        have hne : Square.c1 ≠ Square.g1 := by decide
-        simp [hdiff, hne]
-      have h1 := boardPotential_set pos.board Square.e1 none
-      have h2 := boardPotential_set (pos.board.set Square.e1 none) Square.c1 (some ⟨.white, .king⟩)
-      have h3 := boardPotential_set ((pos.board.set Square.e1 none).set Square.c1 (some ⟨.white, .king⟩))
-        Square.a1 none
-      have h4 := boardPotential_set
-        (((pos.board.set Square.e1 none).set Square.c1 (some ⟨.white, .king⟩)).set Square.a1 none)
-        Square.d1 (some ⟨.white, .rook⟩)
-      have hpot : boardPotential (applyBoard pos.board m) = boardPotential pos.board := by
-        rw [hboard]
-        simp only [Board.set_ne _ _ (show Square.c1 ≠ Square.e1 by decide),
-          Board.set_ne _ _ (show Square.a1 ≠ Square.c1 by decide),
-          Board.set_ne _ _ (show Square.a1 ≠ Square.e1 by decide),
-          Board.set_ne _ _ (show Square.d1 ≠ Square.a1 by decide),
-          Board.set_ne _ _ (show Square.d1 ≠ Square.c1 by decide),
-          Board.set_ne _ _ (show Square.d1 ≠ Square.e1 by decide),
-          he1, ha1, hc1, hd1, squareWeight] at h1 h2 h3 h4
-        omega
-      refine ⟨hpot, ?_⟩
-      simp [resetsHalfMoveClock, isPawnMove, isCapture, IsEnPassantMove, hfrom, hto, he1, hc1]
-  · -- Black castling
-    rcases hcases with
-      ⟨_, hfrom, hto, he8, hh8, hf8, hg8, _, _, _⟩ |
-      ⟨_, hfrom, hto, he8, ha8, _, hc8, hd8, _, _, _⟩
-    · -- Black kingside: e8→g8, h8→f8
-      have hboard : applyBoard pos.board m =
-          ((((pos.board.set Square.e8 none).set Square.g8 (some ⟨.black, .king⟩)).set
-            Square.h8 none).set Square.f8 (some ⟨.black, .rook⟩)) := by
-        rw [applyBoard, hfrom, hto, he8]
-        have hdiff : (Square.fileDiff Square.e8 Square.g8).natAbs = 2 := by decide
-        have hne1 : Square.g8 ≠ Square.g1 := by decide
-        have hne2 : Square.g8 ≠ Square.c1 := by decide
-        simp [hdiff, hne1, hne2]
-      have h1 := boardPotential_set pos.board Square.e8 none
-      have h2 := boardPotential_set (pos.board.set Square.e8 none) Square.g8 (some ⟨.black, .king⟩)
-      have h3 := boardPotential_set ((pos.board.set Square.e8 none).set Square.g8 (some ⟨.black, .king⟩))
-        Square.h8 none
-      have h4 := boardPotential_set
-        (((pos.board.set Square.e8 none).set Square.g8 (some ⟨.black, .king⟩)).set Square.h8 none)
-        Square.f8 (some ⟨.black, .rook⟩)
-      have hpot : boardPotential (applyBoard pos.board m) = boardPotential pos.board := by
-        rw [hboard]
-        simp only [Board.set_ne _ _ (show Square.g8 ≠ Square.e8 by decide),
-          Board.set_ne _ _ (show Square.h8 ≠ Square.g8 by decide),
-          Board.set_ne _ _ (show Square.h8 ≠ Square.e8 by decide),
-          Board.set_ne _ _ (show Square.f8 ≠ Square.h8 by decide),
-          Board.set_ne _ _ (show Square.f8 ≠ Square.g8 by decide),
-          Board.set_ne _ _ (show Square.f8 ≠ Square.e8 by decide),
-          he8, hh8, hf8, hg8, squareWeight] at h1 h2 h3 h4
-        omega
-      refine ⟨hpot, ?_⟩
-      simp [resetsHalfMoveClock, isPawnMove, isCapture, IsEnPassantMove, hfrom, hto, he8, hg8]
-    · -- Black queenside: e8→c8, a8→d8
-      have hboard : applyBoard pos.board m =
-          ((((pos.board.set Square.e8 none).set Square.c8 (some ⟨.black, .king⟩)).set
-            Square.a8 none).set Square.d8 (some ⟨.black, .rook⟩)) := by
-        rw [applyBoard, hfrom, hto, he8]
-        have hdiff : (Square.fileDiff Square.e8 Square.c8).natAbs = 2 := by decide
-        have hne1 : Square.c8 ≠ Square.g1 := by decide
-        have hne2 : Square.c8 ≠ Square.c1 := by decide
-        have hne3 : Square.c8 ≠ Square.g8 := by decide
-        simp [hdiff, hne1, hne2, hne3]
-      have h1 := boardPotential_set pos.board Square.e8 none
-      have h2 := boardPotential_set (pos.board.set Square.e8 none) Square.c8 (some ⟨.black, .king⟩)
-      have h3 := boardPotential_set ((pos.board.set Square.e8 none).set Square.c8 (some ⟨.black, .king⟩))
-        Square.a8 none
-      have h4 := boardPotential_set
-        (((pos.board.set Square.e8 none).set Square.c8 (some ⟨.black, .king⟩)).set Square.a8 none)
-        Square.d8 (some ⟨.black, .rook⟩)
-      have hpot : boardPotential (applyBoard pos.board m) = boardPotential pos.board := by
-        rw [hboard]
-        simp only [Board.set_ne _ _ (show Square.c8 ≠ Square.e8 by decide),
-          Board.set_ne _ _ (show Square.a8 ≠ Square.c8 by decide),
-          Board.set_ne _ _ (show Square.a8 ≠ Square.e8 by decide),
-          Board.set_ne _ _ (show Square.d8 ≠ Square.a8 by decide),
-          Board.set_ne _ _ (show Square.d8 ≠ Square.c8 by decide),
-          Board.set_ne _ _ (show Square.d8 ≠ Square.e8 by decide),
-          he8, ha8, hc8, hd8, squareWeight] at h1 h2 h3 h4
-        omega
-      refine ⟨hpot, ?_⟩
-      simp [resetsHalfMoveClock, isPawnMove, isCapture, IsEnPassantMove, hfrom, hto, he8, hc8]
+      ⟨⟨_, hk, hr⟩, hfrom, hto, hr', hk', _⟩ |
+      ⟨⟨_, hk, hr⟩, hfrom, hto, _, hk', hr', _⟩
+  all_goals
+    refine ⟨?_, ?_⟩
+    · rw [applyBoard, hfrom, hto, hk]
+      simp +decide
+      exact castle_weight hk hr hk' hr' (by decide)
+    · simp [resetsHalfMoveClock, isPawnMove, isCapture, IsEnPassantMove, hfrom, hto, hk, hk']
 
 /-- Every pawn move strictly decreases `boardPotential` and resets the halfmove clock. -/
 private theorem pawn_potential_lt {pos : Position} {m : Move}
@@ -287,7 +197,7 @@ private theorem pawn_potential_lt {pos : Position} {m : Move}
       have hpos := squareWeight_pos m.toSq target
       omega
   · -- En passant capture
-    rcases hep with ⟨_, hdf, hdr, htoNone, _, hcapSq, hpromNone⟩
+    rcases hep with ⟨_, hdf, hdr, htoNone, _, hcapSq, _, hpromNone⟩
     let capSq : Square := ⟨m.toSq.file, m.fromSq.rank⟩
     have hcap_ne_from : capSq ≠ m.fromSq := by
       intro heq

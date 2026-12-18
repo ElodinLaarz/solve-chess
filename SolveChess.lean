@@ -25,7 +25,8 @@ tournament procedures):
 - `SolveChess.Solution`: `Strategy`, `Guarantees`, `WeakSolution`, `UltraWeakSolution`,
   `StrongSolution`, head-to-head soundness (`guarantees_vs_guarantees`), uniqueness of
   the solved outcome (`WeakSolution.outcome_unique`), and Zermelo's determinacy theorem
-  for 2023 FIDE chess (`exists_weakSolution`, `exists_strongSolution`).
-- `SolveChess.Examples`: An executable mate in one with a proof of its guarantee,
+  for 2023 FIDE chess. `exists_weakSolution`, `exists_strongSolution` and
+  `exists_unique_gameValue` use `Classical.choice` and leave the opening result unknown.
+- `SolveChess.Examples`: Executable strategies with proofs for a mate in one and a draw,
   plus checks for special moves, automatic endings, and draw claims.
 -/
