@@ -50,32 +50,39 @@ what happens when the opponent plays something else.
 
 ## Lean 4 formalization
 
-This repository includes a self-contained Lean 4 formalization of these rules
-and solution notions (zero external dependencies):
+Lean proves that chess has a definite result under perfect play.
+`exists_weakSolution` and `exists_strongSolution` use classical choice and
+leave the result of the opening unknown. The type `WeakSolution` also
+admits noncomputable strategies.
 
-- [`SolveChess/Basic.lean`](SolveChess/Basic.lean): board, pieces, squares,
-  castling rights, positions, moves, and the starting position.
-- [`SolveChess/Rules.lean`](SolveChess/Rules.lean): 2023 FIDE move legality
-  (castling, en passant, promotion, check), checkmate, stalemate, dead
-  positions (Art. 5.2.2), and repetition identity (Art. 9.2.3).
-- [`SolveChess/Game.lean`](SolveChess/Game.lean): `GameState` with half-move
-  clock and repetition history, automatic endings (fivefold repetition,
-  75-move rule with checkmate precedence), and draw claims with or without a
-  declared move.
-- [`SolveChess/Termination.lean`](SolveChess/Termination.lean): proof that
-  every legal move from an ongoing state strictly decreases `stateMeasure`,
-  establishing finite termination.
-- [`SolveChess/Solution.lean`](SolveChess/Solution.lean): `Strategy`,
-  `Guarantees`, `WeakSolution`, `UltraWeakSolution`, `StrongSolution`,
-  head-to-head soundness, uniqueness of the solved outcome, and Zermelo's
-  determinacy theorem (`exists_weakSolution`).
-- [`SolveChess/Examples.lean`](SolveChess/Examples.lean): kernel-verified
-  checks (20 legal opening moves and replies, Fool's Mate, `Ongoing initialState`,
-  pinned en passant, castling through check, threefold repetition claims, and
-  King vs. King as a dead position).
+**To solve chess**, exhibit a concrete result from `initialState` and
+publish executable strategies with proofs. A win needs a `ForcesWin`
+proof for the winning side. A draw needs a `ForcesAtLeastDraw` proof for
+each side. For a small worked example, `Examples.foolsSolution` proves
+that Black wins with `Qh4#` after `1. f3 e5 2. g4`.
 
-Check the formalization with:
+### Working with positions
+
+Use `replay` with a proof of `LegalLine initialState moves` to reconstruct
+the board, halfmove clock, and repetition history from a game. The result
+includes a `ReachableState` proof. A raw `GameState` can represent a test
+position with an arbitrary clock or history. Any result for such a state
+depends on those assumptions.
+
+### Modules
+
+| Module | What it covers |
+| --- | --- |
+| [Basic](SolveChess/Basic.lean) | Board, pieces, moves, castling rights, and initial position |
+| [Rules](SolveChess/Rules.lean) | Legal moves, proofs that each occurs exactly once, checkmate, stalemate, dead positions, and repetition identity |
+| [Game](SolveChess/Game.lean) | Game state, move history, automatic endings, draw claims, and certified replay |
+| [Termination](SolveChess/Termination.lean) | Proof that every move in an ongoing game decreases `stateMeasure`, so every game ends |
+| [Solution](SolveChess/Solution.lean) | Strategies, guarantees, the three solution types, uniqueness of the outcome, and determinacy |
+| [Examples](SolveChess/Examples.lean) | A verified mate in one, move counts, castling, en passant, promotions, stalemate, dead positions, and draw rules |
+
+Run the proofs and examples with the pinned Lean toolchain. The project
+has no external Lean dependencies.
 
 ```sh
-lake build
+lake build --wfail
 ```

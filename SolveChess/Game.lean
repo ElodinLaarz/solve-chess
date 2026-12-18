@@ -15,8 +15,9 @@ This module formalizes the stateful part of the 2023 FIDE Laws of Chess:
 
 namespace SolveChess
 
-/-- The full state of a chess game in progress, including the 50/75-move half-move
-    clock and the history of position keys for repetition rules. -/
+/-- Raw game state, including the halfmove clock and repetition history.
+    Use `ReachableState` for claims about actual play from the initial position.
+    Constructing this record alone does not validate its fields. -/
 structure GameState where
   position : Position
   /-- Half-moves (plies) elapsed since the last pawn move or capture.
@@ -45,14 +46,15 @@ def isCapture (pos : Position) (m : Move) : Bool :=
   (pos.board m.toSq).isSome || decide (IsEnPassantMove pos m)
 
 /-- Whether `m` resets the 50/75-move half-move clock (pawn move or capture). -/
-def isIrreversibleMove (pos : Position) (m : Move) : Bool :=
+def resetsHalfMoveClock (pos : Position) (m : Move) : Bool :=
   isPawnMove pos m || isCapture pos m
 
-/-- Advance the `GameState` by executing move `m`. -/
+/-- Apply a move without checking legality or whether the game is over.
+    Use `replay` to build a reachable state from a certified move list. -/
 def stepState (s : GameState) (m : Move) : GameState :=
   let nextPos := applyMove s.position m
   { position := nextPos
-    halfMoveClock := if isIrreversibleMove s.position m then 0 else s.halfMoveClock + 1
+    halfMoveClock := if resetsHalfMoveClock s.position m then 0 else s.halfMoveClock + 1
     history := positionKey nextPos :: s.history }
 
 /-- Number of times the current position (in the FIDE Art. 9.2.3 sense) has appeared
@@ -225,5 +227,25 @@ inductive ReachableState : GameState → Prop where
       Ongoing s →
       IsLegalMove s.position m →
       ReachableState (stepState s m)
+
+/-- A line is legal only if each move is made before the game ends. -/
+def LegalLine : GameState → List Move → Prop
+  | _, [] => True
+  | s, m :: ms => IsLegalAction s (.move m) ∧ LegalLine (stepState s m) ms
+
+theorem ReachableState.replay {s : GameState} {ms : List Move}
+    (hs : ReachableState s) (h : LegalLine s ms) :
+    ReachableState (ms.foldl stepState s) := by
+  induction ms generalizing s with
+  | nil => exact hs
+  | cons m ms ih =>
+    obtain ⟨⟨hong, hleg⟩, rest⟩ := h
+    exact ih (.step m hs hong hleg) rest
+
+/-- Reconstruct a state from a certified line. The board, clock, and history
+    come from the moves, so callers cannot supply inconsistent fields. -/
+def replay (ms : List Move) (h : LegalLine initialState ms) :
+    {s : GameState // ReachableState s} :=
+  ⟨ms.foldl stepState initialState, ReachableState.initial.replay h⟩
 
 end SolveChess

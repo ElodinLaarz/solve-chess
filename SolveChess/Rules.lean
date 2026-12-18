@@ -4,7 +4,7 @@ import SolveChess.Basic
 # 2023 FIDE Laws of Chess: Legal Moves, Check, Checkmate, Stalemate, Dead Positions, and Repetition Identity
 
 This module formalizes:
-- Piece attacks and check (FIDE Art. 3.1–3.9)
+- Piece attacks and check (FIDE Art. 3.1-3.9)
 - Castling, en passant, and pawn promotion (FIDE Art. 3.7, 3.8)
 - Move execution and move legality (`IsLegalMove`)
 - Finite legal move enumeration (`legalMoves`) with proved soundness and completeness
@@ -424,24 +424,25 @@ theorem mem_legalMovesBetween_iff (pos : Position) (fromSq toSq : Square) (m : M
       simp only [hfrom] at hpiece
       exact hcol hpiece.1
 
+private def legalMovesFrom (pos : Position) (fromSq : Square) : List Move :=
+  match pos.board fromSq with
+  | some piece =>
+    if piece.color = pos.sideToMove then
+      Square.allCoords.flatMap fun r =>
+      Square.allCoords.flatMap fun f =>
+        legalMovesBetween pos fromSq ⟨f, r⟩
+    else []
+  | none => []
+
 /-- The finite list of all legal moves in `pos`, factored by `Fin 8 × Fin 8`
     so kernel reduction stays shallow. -/
 def legalMoves (pos : Position) : List Move :=
-  Square.allCoords.flatMap fun r₁ =>
-  Square.allCoords.flatMap fun f₁ =>
-    let fromSq : Square := ⟨f₁, r₁⟩
-    match pos.board fromSq with
-    | some piece =>
-      if piece.color = pos.sideToMove then
-        Square.allCoords.flatMap fun r₂ =>
-        Square.allCoords.flatMap fun f₂ =>
-          legalMovesBetween pos fromSq ⟨f₂, r₂⟩
-      else []
-    | none => []
+  Square.allCoords.flatMap fun r =>
+  Square.allCoords.flatMap fun f => legalMovesFrom pos ⟨f, r⟩
 
 theorem mem_legalMoves_iff (pos : Position) (m : Move) :
     m ∈ legalMoves pos ↔ IsLegalMove pos m := by
-  unfold legalMoves
+  unfold legalMoves legalMovesFrom
   constructor
   · intro hmem
     rw [List.mem_flatMap] at hmem
@@ -478,6 +479,68 @@ theorem mem_legalMoves_iff (pos : Position) (m : Move) :
       have hsq2 : (⟨m.toSq.file, m.toSq.rank⟩ : Square) = m.toSq := rfl
       rw [hsq2, mem_legalMovesBetween_iff]
       exact ⟨rfl, rfl, hleg⟩
+
+private theorem nodup_legalMovesBetween (pos : Position) (src dst : Square) :
+    (legalMovesBetween pos src dst).Nodup := by
+  unfold legalMovesBetween
+  dsimp only
+  split <;> try exact List.nodup_nil
+  split <;> try exact List.nodup_nil
+  split
+  · split
+    · have h : PromotionPiece.all.Nodup := by decide
+      apply List.pairwise_filterMap.mpr
+      refine List.Pairwise.imp ?_ h
+      intro a b hne x hx y hy heq
+      subst y
+      split at hx <;> split at hy <;> simp only [Option.some.injEq, reduceCtorEq] at hx hy
+      · exact hne (Option.some.inj (congrArg Move.promotion (hx.trans hy.symm)))
+      all_goals contradiction
+    · split <;> simp
+  · split <;> simp
+
+/-- Lists indexed by distinct squares are disjoint when each move carries
+    its indexing square as its origin or destination. -/
+private theorem nodup_by_square (key : Move → Square) (f : Square → List Move)
+    (h : ∀ sq, (f sq).Nodup) (hk : ∀ sq m, m ∈ f sq → key m = sq) :
+    (Square.allCoords.flatMap fun r =>
+      Square.allCoords.flatMap fun c => f ⟨c, r⟩).Nodup := by
+  apply List.pairwise_flatMap.mpr
+  constructor
+  · intro r _
+    apply List.pairwise_flatMap.mpr
+    refine ⟨fun c _ => h ⟨c, r⟩, List.Pairwise.imp ?_ Square.nodup_allCoords⟩
+    intro a b hne x hx y hy heq
+    subst y
+    exact hne (congrArg Square.file ((hk _ _ hx).symm.trans (hk _ _ hy)))
+  · refine List.Pairwise.imp ?_ Square.nodup_allCoords
+    intro a b hne x hx y hy heq
+    subst y
+    obtain ⟨_, _, h₁⟩ := List.mem_flatMap.mp hx
+    obtain ⟨_, _, h₂⟩ := List.mem_flatMap.mp hy
+    exact hne (congrArg Square.rank ((hk _ _ h₁).symm.trans (hk _ _ h₂)))
+
+/-- Each legal move occurs exactly once, including each promotion choice. -/
+theorem nodup_legalMoves (pos : Position) : (legalMoves pos).Nodup := by
+  refine nodup_by_square Move.fromSq (legalMovesFrom pos) ?_ ?_
+  · intro src
+    unfold legalMovesFrom
+    split
+    · split
+      · exact nodup_by_square Move.toSq (legalMovesBetween pos src)
+          (nodup_legalMovesBetween pos src)
+          (fun dst m hm => ((mem_legalMovesBetween_iff pos src dst m).mp hm).2.1)
+      · simp
+    · simp
+  · intro src m hm
+    unfold legalMovesFrom at hm
+    split at hm
+    · split at hm
+      · simp only [List.mem_flatMap, mem_legalMovesBetween_iff] at hm
+        obtain ⟨_, _, _, _, heq, _⟩ := hm
+        exact heq
+      · contradiction
+    · contradiction
 
 /-! ## Checkmate, Stalemate, and Dead Positions (FIDE Art. 5) -/
 
@@ -570,7 +633,8 @@ private theorem mem_enPassantCandidates_of_isEnPassant {pos : Position} {m : Mov
     unfold Square.ofInt?
     have hf := m.fromSq.file.isLt
     have hr := m.fromSq.rank.isLt
-    rw [dif_pos (by omega), dif_pos (by omega)]
+    rw [dif_pos ⟨Int.natCast_nonneg _, Int.ofNat_lt.mpr hf⟩,
+        dif_pos ⟨Int.natCast_nonneg _, Int.ofNat_lt.mpr hr⟩]
     rfl
   rcases hfile with hleft | hright
   · refine ⟨some m.fromSq, Or.inl ?_, ?_⟩

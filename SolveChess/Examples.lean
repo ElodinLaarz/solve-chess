@@ -6,12 +6,13 @@ import SolveChess.Solution
 This module verifies key properties of our 2023 FIDE Laws of Chess formalization
 directly inside Lean's kernel:
 - White has 20 legal opening moves, and Black has 20 legal replies after `1. e4`
-- Fool's mate (`1. f3 e5 2. g4 Qh4#`) is a valid checkmate, proving `initialState` is `Ongoing`
+- After `1. f3 e5 2. g4`, Black can force mate with `Qh4#`
 - Castling works when unattacked and is forbidden when moving through check
 - En passant capture works, and a horizontally pinned en passant capture is illegal
   with `effectiveEnPassant = none` (FIDE Art. 9.2.3.1)
 - Threefold repetition enables both declared-move (Art. 9.2.1) and immediate (Art. 9.2.2) claims
 - King vs. King is a provable dead position (FIDE Art. 5.2.2)
+- Queenside castling, rook captures, all promotions, stalemate, and the 50/75-move rules
 -/
 
 namespace SolveChess.Examples
@@ -81,10 +82,85 @@ theorem initialState_ongoing : Ongoing initialState := by
     have : initialState.halfMoveClock = 0 := rfl
     omega
 
+/-! ## A verified strategy after 1. f3 e5 2. g4 -/
+
+-- A legal move to a position where mate remains possible rules out
+-- stalemate, checkmate, and a dead position at its source.
+private theorem ongoingBefore {s : GameState} {m : Move}
+    (hm : IsLegalMove s.position m) (hlive : ¬ IsDeadPosition (stepState s m).position)
+    (hrep : repetitionCount s < 5) (hclock : s.halfMoveClock < 150) : Ongoing s := by
+  rintro ⟨_, h⟩
+  cases h with
+  | checkmate h => exact h.2 ⟨m, hm⟩
+  | stalemate h => exact h.2 ⟨m, hm⟩
+  | deadPosition h =>
+    apply hlive
+    rintro ⟨q, hpath, hmate⟩
+    exact h ⟨q, .step m hm hpath, hmate⟩
+  | fivefoldRepetition _ h => exact Nat.not_le_of_lt hrep h
+  | seventyFiveMoveRule _ h => exact Nat.not_le_of_lt hclock h
+
+def foolsState3 := stepState (stepState (stepState initialState move_f3) move_e5) move_g4
+
+theorem foolsState3_ongoing : Ongoing foolsState3 :=
+  ongoingBefore (m := move_Qh4) fools_step4
+    (fun hd => not_checkmate_of_deadPosition hd foolsMate_is_checkmate)
+    (Nat.lt_of_le_of_lt List.count_le_length (by decide)) (by decide)
+
+theorem foolsOpening_legal : LegalLine initialState [move_f3, move_e5, move_g4] := by
+  have h2 : Ongoing (stepState (stepState initialState move_f3) move_e5) :=
+    ongoingBefore (m := move_g4) fools_step3 foolsState3_ongoing.not_deadPosition
+      (Nat.lt_of_le_of_lt List.count_le_length (by decide)) (by decide)
+  have h1 : Ongoing (stepState initialState move_f3) :=
+    ongoingBefore (m := move_e5) fools_step2 h2.not_deadPosition
+      (Nat.lt_of_le_of_lt List.count_le_length (by decide)) (by decide)
+  exact ⟨⟨initialState_ongoing, fools_step1⟩, ⟨h1, fools_step2⟩, ⟨h2, fools_step3⟩, trivial⟩
+
+theorem foolsState3_reachable : ReachableState foolsState3 :=
+  (replay _ foolsOpening_legal).property
+
+example : ¬ LegalLine initialState [⟨Square.e2, Square.e5, none⟩] := by
+  intro h
+  exact (by decide : ¬ IsLegalMove initialPosition ⟨Square.e2, Square.e5, none⟩) h.1.2
+
+theorem no_move_after_mate (m : Move) : ¬ LegalLine foolsState4 [m] := by
+  intro h
+  exact h.1.1 ⟨_, foolsMate_blackWins⟩
+
+/-- Only Black's first move is needed from this state. -/
+def mateInOne : Strategy .black := fun _ => .move move_Qh4
+
+theorem mateInOne_wins : ForcesWin .black mateInOne foolsState3 :=
+  Guarantees.ownMove foolsState3_ongoing rfl rfl fools_step4
+    (Guarantees.terminal foolsMate_blackWins rfl)
+
+def foolsSolution : SolutionFrom foolsState3 :=
+  .blackWins mateInOne mateInOne_wins
+
+example : foolsSolution.outcome = .blackWins := rfl
+
+-- Exercise the data as well as checking its proof.
+#guard foolsSolution.outcome == .blackWins
+#guard mateInOne foolsState3 == .move move_Qh4
+
+-- Detect accidental dependencies on classical choice in the specification,
+-- the termination argument, and the concrete strategy proof.
+/-- info: 'SolveChess.WeakSolution' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms WeakSolution
+
+/-- info: 'SolveChess.stateMeasure_lt_of_ongoing' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms stateMeasure_lt_of_ongoing
+
+/-- info: 'SolveChess.Examples.foolsSolution' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms foolsSolution
+
 /-! ## En Passant and Horizontal Pin (FIDE Art. 9.2.3.1) -/
 
 /-- Position with White king on a5, White pawn on d5, Black pawn on e5, Black king on e8,
-    and `enPassant = some e6` — unpinned en passant is legal. -/
+    and `enPassant = some e6`. Unpinned en passant is legal. -/
 def unpinnedEPPos : Position where
   board :=
     (((Board.empty.set Square.a5 (some ⟨.white, .king⟩)).set
@@ -328,5 +404,100 @@ theorem kingVsKing_is_deadPosition : IsDeadPosition kingVsKingPos := by
   cases hs : q.sideToMove
   · rw [hs] at hchk; exact hnw hchk
   · rw [hs] at hchk; exact hnb hchk
+
+/-! ## Queenside castling and promotion -/
+
+open Square in
+private def queenside : Position where
+  board := ((Board.empty.set e1 (some ⟨.white, .king⟩)).set
+    a1 (some ⟨.white, .rook⟩)).set e8 (some ⟨.black, .king⟩)
+  sideToMove := .white
+  castling := { CastlingRights.none with whiteQueenSide := true }
+  enPassant := none
+
+private def castleLong : Move := ⟨Square.e1, Square.c1, none⟩
+
+-- The rook must pass through b1, but the king never does.
+open Square in
+example : ¬ IsLegalMove
+    { queenside with board := queenside.board.set b1 (some ⟨.white, .knight⟩) }
+    castleLong := by decide
+
+open Square in
+example : IsLegalMove
+    { queenside with board := queenside.board.set b8 (some ⟨.black, .rook⟩) }
+    castleLong := by decide
+
+-- Rxa1+ forfeits both queenside rights and preserves White's kingside right.
+open Square in
+example :
+    let p := { castleClearPos with
+      board := (castleClearPos.board.set a1 (some ⟨.white, .rook⟩)).set a8 (some ⟨.black, .rook⟩)
+      sideToMove := Color.black
+      castling := { CastlingRights.all with blackKingSide := false } }
+    let m : Move := ⟨a8, a1, none⟩
+    IsLegalMove p m ∧ (applyMove p m).castling = castleClearPos.castling ∧
+      resetsHalfMoveClock p m = true := by decide
+
+open Square in
+private def promotionPos : Position :=
+  { kingVsKingPos with board := kingVsKingPos.board.set b7 (some ⟨.white, .pawn⟩) }
+
+open Square in
+example : ¬ IsLegalMove promotionPos ⟨b7, b8, none⟩ := by decide
+
+open Square in
+theorem promotion_choices (pk : PromotionPiece) :
+    let m : Move := ⟨b7, b8, some pk⟩
+    IsLegalMove promotionPos m ∧ resetsHalfMoveClock promotionPos m = true ∧
+      (applyMove promotionPos m).board b8 = some ⟨.white, pk.toPieceKind⟩ := by
+  cases pk <;> decide
+
+/-! ## Draw boundaries in isolated positions -/
+
+-- These synthetic clock values test the rules independently of reachability.
+private def castleState (clock : Nat) : GameState :=
+  ⟨queenside, clock, [positionKey queenside]⟩
+
+theorem castle_declared_draw :
+    IsLegalMove queenside castleLong ∧
+    ¬ CanClaimDrawAfter (castleState 98) castleLong ∧
+    ¬ CanClaimDrawNow (castleState 99) ∧
+    CanClaimDrawAfter (castleState 99) castleLong ∧
+    CanClaimDrawNow (stepState (castleState 99) castleLong) := by decide
+
+theorem castle_automatic_draw :
+    AutomaticOutcome (stepState (castleState 149) castleLong) .draw := by
+  apply AutomaticOutcome.seventyFiveMoveRule <;> decide
+
+open Square in
+private def queenEnding (q : Square) (turn : Color) : Position where
+  board := ((Board.empty.set c6 (some ⟨.white, .king⟩)).set
+    q (some ⟨.white, .queen⟩)).set a8 (some ⟨.black, .king⟩)
+  sideToMove := turn
+  castling := CastlingRights.none
+  enPassant := none
+
+open Square in
+theorem queen_stalemate : IsStalemate (queenEnding b6 .black) := by decide
+
+open Square in
+private def beforeLimit : GameState :=
+  let p := queenEnding c7 .white
+  ⟨p, 149, [positionKey p]⟩
+
+private def mateAtLimit := stepState beforeLimit ⟨Square.c7, Square.b7, none⟩
+
+open Square in
+theorem checkmate_precedes_automatic_draw :
+    IsLegalAction beforeLimit (.move ⟨c7, b7, none⟩) ∧
+    mateAtLimit.halfMoveClock = 150 ∧
+    AutomaticOutcome mateAtLimit .whiteWins ∧ ¬ AutomaticOutcome mateAtLimit .draw := by
+  have hm : IsLegalMove beforeLimit.position ⟨c7, b7, none⟩ := by decide
+  have hmate : IsCheckmate mateAtLimit.position := by decide
+  have hong : Ongoing beforeLimit := ongoingBefore hm
+    (fun hd => not_checkmate_of_deadPosition hd hmate) (by decide) (by decide)
+  have hw : AutomaticOutcome mateAtLimit .whiteWins := .checkmate hmate
+  exact ⟨⟨hong, hm⟩, by decide, hw, fun hd => by cases hw.unique hd⟩
 
 end SolveChess.Examples

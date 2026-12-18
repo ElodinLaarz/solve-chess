@@ -113,7 +113,7 @@ theorem ForcesWin.toIsLegalStrategy {c : Color} {strat : Strategy c} {s : GameSt
 
 /-! ## Weak, Ultra-Weak, and Strong Solutions -/
 
-/-- A constructive game-theoretic solution from a given game state `s`:
+/-- A game-theoretic solution from a given game state `s`:
     identifies the outcome under perfect play and provides the explicit winning or
     drawing strategy (or strategies) together with correctness proofs. -/
 inductive SolutionFrom (s : GameState) : Type where
@@ -138,8 +138,12 @@ def SolutionFrom.outcome {s : GameState} : SolutionFrom s → Outcome
 /-- **A weak solution to chess** (from the standard starting position `initialState`):
     - `whiteWins`: an explicit White strategy that forces checkmate against all Black play.
     - `blackWins`: an explicit Black strategy that forces checkmate against all White play.
-    - `draw`: explicit strategies for both White and Black, each guaranteeing at least a
-      draw against every legal response by the opponent. -/
+    - `draw`: strategies for both White and Black, each guaranteeing at least a
+      draw against every legal response by the opponent.
+
+    This type also admits noncomputable inhabitants. To solve chess,
+    exhibit a specific constructor with executable strategies and prove its
+    `ForcesWin` or both `ForcesAtLeastDraw` obligations. -/
 abbrev WeakSolution : Type := SolutionFrom initialState
 
 /-- Propositional statement that game state `s` has game-theoretic value `o`
@@ -170,7 +174,7 @@ def WeakSolution.toUltraWeak (sol : WeakSolution) : UltraWeakSolution where
   outcome := sol.outcome
   proof := sol.hasValue
 
-/-- **A strong solution to chess**: provides a constructive solution (outcome and optimal
+/-- **A strong solution to chess**: provides a solution (outcome and optimal
     strategies) from every game state legally reachable from `initialState`. -/
 abbrev StrongSolution : Type :=
   (s : GameState) → ReachableState s → SolutionFrom s
@@ -444,10 +448,41 @@ theorem UltraWeakSolution.outcome_unique (sol₁ sol₂ : UltraWeakSolution) :
 
 section Determinacy
 
+/-- A strategy that chooses legal actions on its turns is legal from any
+    starting state. The proof uses a classical case split because the rules
+    define dead positions by reachability without a decision procedure. -/
+theorem IsLegalStrategy.of_local {c : Color} {strat : Strategy c}
+    (hlegal : ∀ t : GameState, Ongoing t → t.position.sideToMove = c →
+      IsLegalAction t (strat t)) (s : GameState) : IsLegalStrategy c strat s := by
+  by_cases hterm : ∃ o, AutomaticOutcome s o
+  · obtain ⟨_, h⟩ := hterm
+    exact Guarantees.terminal h trivial
+  have hong : Ongoing s := hterm
+  have next (m : Move) (_h : IsLegalMove s.position m) :
+      IsLegalStrategy c strat (stepState s m) :=
+    IsLegalStrategy.of_local hlegal (stepState s m)
+  by_cases hturn : s.position.sideToMove = c
+  · have h := (hlegal s hong hturn).2
+    cases ha : strat s with
+    | move m =>
+      rw [ha] at h
+      exact Guarantees.ownMove hong hturn ha h (next m h)
+    | claimDrawNow =>
+      rw [ha] at h
+      exact Guarantees.ownDrawNow hong hturn ha h trivial
+    | claimDrawWithMove m =>
+      rw [ha] at h
+      exact Guarantees.ownDrawWithMove hong hturn ha h.1 h.2 trivial
+  · have hopp : s.position.sideToMove = c.opponent := by
+      cases ht : s.position.sideToMove <;> cases c <;> simp_all [Color.opponent]
+    exact Guarantees.oppTurn hong hopp (fun _ => trivial) (fun _ _ _ => trivial) next
+termination_by stateMeasure s
+decreasing_by exact stateMeasure_lt_of_ongoing hong _h
+
 open Classical in
 /-- Minimax game-theoretic value of every `GameState`, defined by well-founded
     recursion on `stateMeasure`. -/
-noncomputable def gameValue (s : GameState) : Outcome :=
+private noncomputable def gameValue (s : GameState) : Outcome :=
   if hterm : ∃ o : Outcome, AutomaticOutcome s o then
     Classical.choose hterm
   else
@@ -484,9 +519,10 @@ private theorem gameValue_terminal {s : GameState} {o : Outcome}
   exact (Classical.choose_spec hterm).unique haut
 
 open Classical in
-/-- Canonical minimax-optimal White strategy across all game states. -/
-noncomputable def optimalWhite : Strategy .white := fun s =>
-  if hwin : ∃ m : Move, IsLegalMove s.position m ∧ gameValue (stepState s m) = .whiteWins then
+/-- A minimax policy for the determinacy proof. If defeat is forced, play
+    any legal move. The final default is unreachable during play. -/
+private noncomputable def optimalStrategy (c : Color) : Strategy c := fun s =>
+  if hwin : ∃ m : Move, IsLegalMove s.position m ∧ gameValue (stepState s m) = winnerOf c then
     .move (Classical.choose hwin)
   else if CanClaimDrawNow s then
     .claimDrawNow
@@ -494,22 +530,33 @@ noncomputable def optimalWhite : Strategy .white := fun s =>
     .claimDrawWithMove (Classical.choose hcd)
   else if hdraw : ∃ m : Move, IsLegalMove s.position m ∧ gameValue (stepState s m) = .draw then
     .move (Classical.choose hdraw)
+  else if hmove : HasLegalMove s.position then
+    .move (Classical.choose hmove)
   else
     .claimDrawNow
 
-open Classical in
-/-- Canonical minimax-optimal Black strategy across all game states. -/
-noncomputable def optimalBlack : Strategy .black := fun s =>
-  if hwin : ∃ m : Move, IsLegalMove s.position m ∧ gameValue (stepState s m) = .blackWins then
-    .move (Classical.choose hwin)
-  else if CanClaimDrawNow s then
-    .claimDrawNow
-  else if hcd : ∃ m : Move, IsLegalMove s.position m ∧ CanClaimDrawAfter s m then
-    .claimDrawWithMove (Classical.choose hcd)
-  else if hdraw : ∃ m : Move, IsLegalMove s.position m ∧ gameValue (stepState s m) = .draw then
-    .move (Classical.choose hdraw)
-  else
-    .claimDrawNow
+private noncomputable abbrev optimalWhite := optimalStrategy .white
+private noncomputable abbrev optimalBlack := optimalStrategy .black
+
+/-- The fallback is legal even on the losing side of a forced win. -/
+private theorem optimalStrategy_legal (c : Color) (s : GameState) :
+    IsLegalStrategy c (optimalStrategy c) s := by
+  apply IsLegalStrategy.of_local
+  intro t hong _
+  unfold optimalStrategy
+  split
+  · rename_i hwin
+    exact ⟨hong, (Classical.choose_spec hwin).1⟩
+  split
+  · exact ⟨hong, ‹CanClaimDrawNow t›⟩
+  split
+  · rename_i hclaim
+    exact ⟨hong, Classical.choose_spec hclaim⟩
+  split
+  · rename_i hdraw
+    exact ⟨hong, (Classical.choose_spec hdraw).1⟩
+  rw [dif_pos hong.hasLegalMove]
+  exact ⟨hong, Classical.choose_spec hong.hasLegalMove⟩
 
 open Classical in
 /-- Soundness of `optimalWhite` and `optimalBlack` at every game state, proved by
@@ -578,7 +625,7 @@ private theorem optimal_sound_aux : ∀ n : Nat, ∀ s : GameState, stateMeasure
           have hm : IsLegalMove s.position m ∧ gameValue (stepState s m) = .whiteWins :=
             Classical.choose_spec hwin
           have hact : optimalWhite s = .move m := by
-            unfold optimalWhite
+            unfold optimalWhite optimalStrategy winnerOf
             rw [dif_pos hwin]
           exact Guarantees.ownMove hong hside hact hm.1 ((child_ih m hm.1).1 hm.2)
         · have hwin' : ¬ ∃ m : { m : Move // IsLegalMove s.position m },
@@ -593,14 +640,14 @@ private theorem optimal_sound_aux : ∀ n : Nat, ∀ s : GameState, stateMeasure
             · -- White forces at least a draw from `s`
               by_cases hnow : CanClaimDrawNow s
               · have hact : optimalWhite s = .claimDrawNow := by
-                  unfold optimalWhite
+                  unfold optimalWhite optimalStrategy winnerOf
                   rw [dif_neg hwin, if_pos hnow]
                 exact Guarantees.ownDrawNow hong hside hact hnow (Or.inr rfl)
               · by_cases hcd : ∃ m : Move, IsLegalMove s.position m ∧ CanClaimDrawAfter s m
                 · let m := Classical.choose hcd
                   have hm := Classical.choose_spec hcd
                   have hact : optimalWhite s = .claimDrawWithMove m := by
-                    unfold optimalWhite
+                    unfold optimalWhite optimalStrategy winnerOf
                     rw [dif_neg hwin, if_neg hnow, dif_pos hcd]
                   exact Guarantees.ownDrawWithMove hong hside hact hm.1 hm.2 (Or.inr rfl)
                 · have hdraw : ∃ m : Move, IsLegalMove s.position m ∧
@@ -612,7 +659,7 @@ private theorem optimal_sound_aux : ∀ n : Nat, ∀ s : GameState, stateMeasure
                   let m := Classical.choose hdraw
                   have hm := Classical.choose_spec hdraw
                   have hact : optimalWhite s = .move m := by
-                    unfold optimalWhite
+                    unfold optimalWhite optimalStrategy winnerOf
                     rw [dif_neg hwin, if_neg hnow, dif_neg hcd, dif_pos hdraw]
                   exact Guarantees.ownMove hong hside hact hm.1 ((child_ih m hm.1).2.2 hm.2).1
             · -- Black forces at least a draw against all White actions from `s`
@@ -660,7 +707,7 @@ private theorem optimal_sound_aux : ∀ n : Nat, ∀ s : GameState, stateMeasure
           have hm : IsLegalMove s.position m ∧ gameValue (stepState s m) = .blackWins :=
             Classical.choose_spec hwin
           have hact : optimalBlack s = .move m := by
-            unfold optimalBlack
+            unfold optimalBlack optimalStrategy winnerOf
             rw [dif_pos hwin]
           exact Guarantees.ownMove hong hside hact hm.1 ((child_ih m hm.1).2.1 hm.2)
         · have hwin' : ¬ ∃ m : { m : Move // IsLegalMove s.position m },
@@ -684,14 +731,14 @@ private theorem optimal_sound_aux : ∀ n : Nat, ∀ s : GameState, stateMeasure
             · -- Black forces at least a draw from `s`
               by_cases hnow : CanClaimDrawNow s
               · have hact : optimalBlack s = .claimDrawNow := by
-                  unfold optimalBlack
+                  unfold optimalBlack optimalStrategy winnerOf
                   rw [dif_neg hwin, if_pos hnow]
                 exact Guarantees.ownDrawNow hong hside hact hnow (Or.inr rfl)
               · by_cases hcd : ∃ m : Move, IsLegalMove s.position m ∧ CanClaimDrawAfter s m
                 · let m := Classical.choose hcd
                   have hm := Classical.choose_spec hcd
                   have hact : optimalBlack s = .claimDrawWithMove m := by
-                    unfold optimalBlack
+                    unfold optimalBlack optimalStrategy winnerOf
                     rw [dif_neg hwin, if_neg hnow, dif_pos hcd]
                   exact Guarantees.ownDrawWithMove hong hside hact hm.1 hm.2 (Or.inr rfl)
                 · have hdraw : ∃ m : Move, IsLegalMove s.position m ∧
@@ -703,7 +750,7 @@ private theorem optimal_sound_aux : ∀ n : Nat, ∀ s : GameState, stateMeasure
                   let m := Classical.choose hdraw
                   have hm := Classical.choose_spec hdraw
                   have hact : optimalBlack s = .move m := by
-                    unfold optimalBlack
+                    unfold optimalBlack optimalStrategy winnerOf
                     rw [dif_neg hwin, if_neg hnow, dif_neg hcd, dif_pos hdraw]
                   exact Guarantees.ownMove hong hside hact hm.1 ((child_ih m hm.1).2.2 hm.2).2
           · -- Neither Black win nor draw is available: White forces a win!
@@ -720,7 +767,7 @@ private theorem optimal_sound_aux : ∀ n : Nat, ∀ s : GameState, stateMeasure
             | whiteWins => exact (child_ih m hleg).1 hmv
 
 /-- Every game state admits a noncomputable minimax solution. -/
-noncomputable def canonicalSolutionFrom (s : GameState) : SolutionFrom s :=
+private noncomputable def canonicalSolutionFrom (s : GameState) : SolutionFrom s :=
   have h := optimal_sound_aux (stateMeasure s) s rfl
   match hgv : gameValue s with
   | .whiteWins => SolutionFrom.whiteWins optimalWhite (h.1 hgv)
