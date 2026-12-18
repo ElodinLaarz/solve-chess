@@ -1,6 +1,7 @@
 import SolveChess.Corner
 import SolveChess.ClockProfile
 import SolveChess.BoundExamples
+import SolveChess.DrawExamples
 
 /-! Executable regression checks for PLAN.md. These do not add axioms to the library. -/
 
@@ -182,6 +183,26 @@ def checkBounds : IO Unit := do
     check (drawingReply next (defend next)) s!"Invalid table defense after {repr a}"
   let elapsed := (← IO.monoMsNow) - begin
   IO.println s!"Bound tables: 4 and 28 entries accepted, 3 corrupted tables rejected, play checked in {elapsed} ms"
+
+/-! ## Rules beside tables. Play the queen draw from both sides. -/
+
+def checkRules : IO Unit := do
+  let empty : Frozen.Blocked := fun _ => false
+  let s := fresh BoundExamples.root 98
+  check (Bounds.loneKing .black BoundExamples.root == 0 &&
+    Bounds.loneKing .white BoundExamples.root == 150) "Expected a bound only for the lone king"
+  -- White faces a lone king, so any legal move keeps the draw.
+  let white := Bounds.defend empty .black (Bounds.loneKing .black) (Frozen.claimLimit s)
+  let .move first := white s | throw (IO.userError "Expected White to move at halfmove 98")
+  check (decide (IsLegalMove s.position first)) "White's move is illegal"
+  let t := stepState s first
+  let black := Bounds.defend empty .white BoundExamples.drawTable.upper (Frozen.claimLimit s)
+  check (drawingReply t (black t)) "Black did not secure the draw"
+  -- The rule bounds every position of a full game fixture, not just this ending.
+  let lone := (legalMoves BoundExamples.root).all fun m =>
+    Bounds.loneKing .black (applyMove BoundExamples.root m) == 0
+  check lone "A White move gave Black a second piece"
+  IO.println "Rules: the lone-king bound and the 28-entry table give both sides of the draw at 98."
 
 /-! ## Corner defense. Enumerate boards and turns, ignoring draw counters. -/
 
@@ -371,5 +392,6 @@ def main (args : List String) : IO Unit := do
   PlanChecks.check (args == [] || args == ["--deep"]) "Usage: lake exe planChecks [--deep|--games]"
   PlanChecks.checkQueen
   PlanChecks.checkBounds
+  PlanChecks.checkRules
   PlanChecks.checkCorner
   PlanChecks.referenceCounts (args == ["--deep"])
