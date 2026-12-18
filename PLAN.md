@@ -107,6 +107,12 @@ rule without settling the enlarged ending.
 
 ## When does history change the answer?
 
+[The history reduction](HISTORY.md) proves which data suffice to recover
+perfect-play value. At the opening the fixed set is empty. For other
+starts, keep the keys seen at least twice and check root claims separately.
+The recursive search never updates that set. The following tests exercise
+positions where the incoming set matters.
+
 ### One board, three histories
 
 Set White's king on c6, queen on h2 and Black's king on a7, White to move.
@@ -125,6 +131,12 @@ clock 91. Play `Qh2 Ka7 Qc7+ Ka8 Qh2 Ka7`. Now after `Qc7+`, Black can
 declare `Ka8` for a third occurrence. The shuffle starts from an isolated
 fixture. The last row deliberately constructs a raw history. Both are tests of
 the rules. Neither asserts reachability from the standard opening.
+
+The [compiled search](PlanChecks.lean) recovers a last winning clock of
+97 for the first two histories. It finds a draw at 97 for the third.
+[Lean also classifies a different queen ending](SolveChess/ClockExamples.lean)
+for every history and clock. The following two goals would give direct
+proofs for the 27-move fixture.
 
 **Prove a reusable win.** For this position at clock at most 97, require
 fewer than five occurrences of the root and at most one previous
@@ -153,14 +165,12 @@ so a stalemate cannot pass vacuously. The path rules out a dead position.
 Check the automatic draw limits and give mate precedence. No separate
 mating witness is needed. In a non-losing proof, a terminal draw suffices.
 
-Keep immediate and declared claims in the specification. Before building
-a simpler search, try proving that at **unclaimable roots**, automatic
-draws at three occurrences or 100 plies, with mate taking precedence,
-preserve the value. A mover could claim instead of entering a claimable
-child, and the opponent could claim on arrival. Prove both strategy
-translations, including automatic endings, or retain the full rules.
-[`claimOrMate`](checks/Kernel.lean) shows why the root restriction matters.
-After `Qc7+ Ka8` from 98, White can claim immediately or win with `Qb7#`.
+[`Frozen.test_iff`](SolveChess/FrozenPlay.lean) proves the value reduction
+with both immediate and declared claims. A move that first reaches a
+claimable boundary must mate to preserve a forced win. At the root a
+player may decline a claim. [`claimOrMate`](checks/Kernel.lean) illustrates
+the difference. After `Qc7+ Ka8` from 98, White can claim immediately
+or win with `Qb7#`.
 
 Reject the winning tree if `Ka6` is missing, an action is illegal, or
 Black can claim. Report the first failing line and reason. An unsupported
@@ -169,9 +179,11 @@ case stays unknown.
 ### When can two lines share a proof?
 
 [`stepState`](SolveChess/Game.lean) stores the whole ordered key history.
-Different move orders normally produce different records. Equal
-`PositionKey` values preserve legal moves and successor positions,
-but omit both draw counters. Prove the following before sharing results.
+[`Frozen.value_congr`](SolveChess/ClockProfile.lean) gives sufficient
+conditions for reusing an outcome. Equal position keys, clocks, fixed
+sets and root repetition thresholds suffice. Within a fixed set,
+[`one_byte`](SolveChess/ClockProfile.lean) covers all clocks. The byte
+excludes the index, proof and strategy data.
 
 1. **Bound the history.** For reachable states, a capture or pawn move
    strictly lowers `boardPotential` and no legal move increases it. Use
@@ -179,16 +191,15 @@ but omit both draw counters. Prove the following before sharing results.
    that keys older than the most recent `halfMoveClock + 1` entries
    cannot recur. This needs a legal prefix, since arbitrary raw histories
    have no such guarantee.
-2. **Transfer wins.** At the same position, prove that a win survives a
-   smaller clock and no larger occurrence count for any relevant key.
-   Transport the strategy along corresponding moves. A function of
-   `GameState` may inspect the history and change its move, so blindly
-   reusing that function is unsound.
-3. **Check the projection.** Index shared proofs by position key, clock
-   and occurrence counts in the retained window. Prove that actions,
-   claims, automatic outcomes and updates respect this projection.
-   Use [`replay` and `replayFrom`](SolveChess/Game.lean) to discharge
-   reachability obligations for real games.
+2. **Check shared proofs locally.** The [boundary checker](SolveChess/ClockProfile.lean)
+   uses at most two root searches per byte. Each search still explores
+   continuations recursively. Replace those calls with lookups in a
+   proposed table. Prove that local checks on successor bytes suffice
+   even when the position graph has cycles.
+3. **Measure reuse.** Compare a cache indexed by the full game state
+   with one using the proved reduction on the same search. Count keys,
+   bytes, cache hits, evaluation time and verification time. Use
+   [`replay` and `replayFrom`](SolveChess/Game.lean) for real prefixes.
 
 A capture or pawn move gives a natural entry point for checking an ending
 at clock zero. [Syzygy's win/draw/loss probe](https://python-chess.readthedocs.io/en/stable/syzygy.html)

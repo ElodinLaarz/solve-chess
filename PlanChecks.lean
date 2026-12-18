@@ -1,4 +1,5 @@
 import SolveChess.Corner
+import SolveChess.ClockProfile
 
 /-! Executable regression checks for PLAN.md. These do not add axioms to the library. -/
 
@@ -92,6 +93,31 @@ def checkQueen : IO Unit := do
     "Expected three repetition defenses"
   checkMates seeded []
   IO.println "Queen: 3, 2 and 0 mate-in-two moves at 97. All 27 moves allow a declaration at 98."
+
+  -- Check a proposed byte at its two boundary clocks. The same root has
+  -- a different value if the existing history blocks all three wins.
+  let begin ← IO.monoMsNow
+  for s in [start, shuffled] do
+    let b := Frozen.freeze s
+    check (Frozen.probe b root == 98) "Search did not recover the clock cutoff"
+    check (Frozen.check b root 98 && !Frozen.check b root 99) "Expected cutoff 97"
+    check (Frozen.value s == .whiteWins) "Expected a win at halfmove 97"
+    let .move m := Frozen.attack b .white s | throw (IO.userError "Expected an attacking move")
+    check (wins.contains m && (s == start || m != qc7)) "Unexpected winning move"
+    let draw := { s with halfMoveClock := 98 }
+    check ((Frozen.solve draw).outcome == .draw) "Expected a draw at halfmove 98"
+    for a in moves do
+      let next := stepState draw a
+      let .claimDrawWithMove reply := Frozen.defend b .white (Frozen.claimLimit draw) next
+        | throw (IO.userError "Expected a declared claim")
+      check (decide (IsLegalMove next.position reply ∧ CanClaimDrawAfter next reply))
+        "Invalid declared claim"
+  check (Frozen.value seeded == .draw) "Expected a draw when all wins are blocked"
+  let mateInOne := stepState (stepState (fresh root 98) qc7) ka8
+  check (Frozen.value mateInOne == .whiteWins) "A claim at 100 is optional"
+  check (Frozen.check (Frozen.freeze mateInOne) mateInOne.position 150) "Expected cutoff 149"
+  let elapsed := (← IO.monoMsNow) - begin
+  IO.println s!"Frozen search: queen outcomes, actions and cutoff bytes passed in {elapsed} ms"
 
 /-! ## Corner defense. Enumerate boards and turns, ignoring draw counters. -/
 
