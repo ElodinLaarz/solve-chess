@@ -12,14 +12,14 @@ namespace SolveChess.Frozen
 
 variable {b : Blocked} {c : Color} {s : GameState} {m : Move}
 
-private theorem other {a : Color} (ne : a ≠ c) : a = c.opponent := by
+theorem other {a : Color} (ne : a ≠ c) : a = c.opponent := by
   cases a <;> cases c <;> first | rfl | contradiction
 
-private theorem mate_end (h : Mate c s.position) (strat : Strategy c) :
+theorem mate_end (h : Mate c s.position) (strat : Strategy c) :
     ForcesWin c strat s :=
   .terminal (.checkmate h.1) (congrArg winnerOf h.2)
 
-private theorem no_mate_after (side : s.position.sideToMove ≠ c) :
+theorem no_mate_after (side : s.position.sideToMove ≠ c) :
     ¬ Mate c (applyMove s.position m) := by
   intro h
   exact side (by simpa only [applyMove, Color.opponent_opponent] using h.2)
@@ -122,13 +122,13 @@ theorem attack_wins (yes : test s c = true) : ForcesWin c (attack (freeze s) c) 
   · exact mate_end (of_decide_eq_true yes) _
 
 /-- A blocked destination stays claimable along every legal continuation. -/
-private def Included (b : Blocked) (s : GameState) : Prop :=
+def Included (b : Blocked) (s : GameState) : Prop :=
   ∀ x, b x = true → 2 ≤ s.history.count x
 
-private theorem included_step (h : Included b s) (a : Move) : Included b (stepState s a) :=
+theorem included_step (h : Included b s) (a : Move) : Included b (stepState s a) :=
   fun x hx => Nat.le_trans (h x hx) List.count_le_count_cons
 
-private theorem request_step {limit : Nat} (inc : Included b s) (a : Move)
+theorem request_step {limit : Nat} (inc : Included b s) (a : Move)
     (req : Request b limit (stepState s a)) : CanClaimDrawAfter s a := by
   rcases req with clock | ⟨blocked, _⟩
   · exact .inr clock

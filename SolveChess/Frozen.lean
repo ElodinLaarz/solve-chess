@@ -110,7 +110,7 @@ theorem wins_spec {b : Blocked} {c : Color} {p : Position} {k : Nat} :
     simp [Mate, IsCheckmate, hasLegalMove_iff_nonempty]
 
 /-- En passant is a pawn move, so the raw target cannot affect the clock. -/
-private theorem reset_eq (p : Position) (m : Move) :
+theorem reset_eq (p : Position) (m : Move) :
     resetsHalfMoveClock p m = (isPawnMove p m || (p.board m.toSq).isSome) := by
   by_cases h : IsEnPassantMove p m
   · simp [resetsHalfMoveClock, isPawnMove, h.1]
