@@ -1,0 +1,577 @@
+import SolveChess.Rules
+
+/-!
+# A faster legal move generator, proved against `IsLegalMove`
+
+`legalMoves` tries all 64 destinations for every piece and decides
+`IsLegalMove` for each. `fastLegalMoves` lists only the squares a piece can
+reach by its geometry and keeps the legal ones.
+
+Facts about lines on the empty board do not mention a position, so the
+kernel checks them by enumerating squares.
+-/
+
+namespace SolveChess
+namespace Fast
+
+/-! ## Squares reached by an offset -/
+
+/-- The square with file `f - 2` and rank `r - 2`, if it is on the board.
+    The bias of two keeps every offset used below a natural number. -/
+def mk? (f r : Nat) : Option Square :=
+  if h : (Nat.ble 2 f && Nat.ble f 9 && Nat.ble 2 r && Nat.ble r 9) = true then
+    some ⟨⟨f - 2, by simp only [Bool.and_eq_true, Nat.ble_eq] at h; omega⟩,
+      ⟨r - 2, by simp only [Bool.and_eq_true, Nat.ble_eq] at h; omega⟩⟩
+  else none
+
+theorem mk?_eq_some {f r : Nat} {sq : Square} :
+    mk? f r = some sq ↔ f = sq.file.val + 2 ∧ r = sq.rank.val + 2 := by
+  rcases sq with ⟨⟨x, hx⟩, ⟨y, hy⟩⟩
+  unfold mk?
+  split
+  · next h =>
+    simp only [Bool.and_eq_true, Nat.ble_eq] at h
+    simp only [Option.some.injEq, Square.mk.injEq, Fin.mk.injEq]
+    omega
+  · next h =>
+    simp only [Bool.and_eq_true, Nat.ble_eq] at h
+    simp only [reduceCtorEq, false_iff]
+    omega
+
+/-- The square `d.1 - 2` files and `d.2 - 2` ranks away from `sq`. -/
+def shift (sq : Square) (d : Nat × Nat) : Option Square :=
+  mk? (sq.file.val + d.1) (sq.rank.val + d.2)
+
+theorem shift_eq_some {a b : Square} {d : Nat × Nat} :
+    shift a d = some b ↔
+      a.file.val + d.1 = b.file.val + 2 ∧ a.rank.val + d.2 = b.rank.val + 2 :=
+  mk?_eq_some
+
+def kingSteps : List (Nat × Nat) :=
+  [(1, 1), (1, 2), (1, 3), (2, 1), (2, 3), (3, 1), (3, 2), (3, 3)]
+
+def knightSteps : List (Nat × Nat) :=
+  [(0, 1), (0, 3), (1, 0), (1, 4), (3, 0), (3, 4), (4, 1), (4, 3)]
+
+/-- Rook directions, each coordinate biased by two. -/
+def orthoDirs : List (Nat × Nat) := [(3, 2), (1, 2), (2, 3), (2, 1)]
+
+/-- Bishop directions, each coordinate biased by two. -/
+def diagDirs : List (Nat × Nat) := [(3, 3), (3, 1), (1, 3), (1, 1)]
+
+def kingSquares (sq : Square) : List Square := kingSteps.filterMap (shift sq)
+
+def knightSquares (sq : Square) : List Square := knightSteps.filterMap (shift sq)
+
+/-- Walk from biased coordinates `f`, `r` in direction `d` until the edge. -/
+def rayGo (d : Nat × Nat) : Nat → Nat → Nat → List Square
+  | 0, _, _ => []
+  | n + 1, f, r =>
+    match mk? (f + d.1 - 2) (r + d.2 - 2) with
+    | some sq => sq :: rayGo d n (f + d.1 - 2) (r + d.2 - 2)
+    | none => []
+
+/-- The squares from `sq` to the edge in direction `d`, nearest first. -/
+def ray (sq : Square) (d : Nat × Nat) : List Square :=
+  rayGo d 7 (sq.file.val + 2) (sq.rank.val + 2)
+
+/-- Biased rank offset of one pawn step. -/
+def fwd : Color → Nat
+  | .white => 3
+  | .black => 1
+
+/-- Biased rank offset of a double pawn step. -/
+def fwd2 : Color → Nat
+  | .white => 4
+  | .black => 0
+
+/-- Destinations of pushes and captures by a pawn of color `c`. -/
+def pawnDests (c : Color) (sq : Square) : List Square :=
+  [(2, fwd c), (2, fwd2 c), (1, fwd c), (3, fwd c)].filterMap (shift sq)
+
+/-- Squares from which a pawn of color `c` attacks `target`. -/
+def pawnSources (c : Color) (target : Square) : List Square :=
+  [(1, fwd c.opponent), (3, fwd c.opponent)].filterMap (shift target)
+
+def castleDests (src : Square) : List Square :=
+  if src = Square.e1 then [Square.g1, Square.c1]
+  else if src = Square.e8 then [Square.g8, Square.c8]
+  else []
+
+/-! ## Steps of kings, knights and pawns -/
+
+theorem square_ne_iff {a b : Square} :
+    a ≠ b ↔ a.file.val ≠ b.file.val ∨ a.rank.val ≠ b.rank.val := by
+  rcases a with ⟨⟨_, _⟩, ⟨_, _⟩⟩
+  rcases b with ⟨⟨_, _⟩, ⟨_, _⟩⟩
+  simp only [ne_eq, Square.mk.injEq, Fin.mk.injEq]
+  omega
+
+theorem mem_kingSquares {a b : Square} :
+    b ∈ kingSquares a ↔
+      a ≠ b ∧ (Square.fileDiff a b).natAbs ≤ 1 ∧ (Square.rankDiff a b).natAbs ≤ 1 := by
+  simp only [kingSquares, kingSteps, List.mem_filterMap, shift_eq_some, List.mem_cons,
+    List.not_mem_nil, or_false, exists_eq_or_imp, exists_eq_left, square_ne_iff,
+    Square.fileDiff, Square.rankDiff]
+  omega
+
+theorem mem_knightSquares {a b : Square} :
+    b ∈ knightSquares a ↔
+      a ≠ b ∧ (((Square.fileDiff a b).natAbs = 1 ∧ (Square.rankDiff a b).natAbs = 2) ∨
+        ((Square.fileDiff a b).natAbs = 2 ∧ (Square.rankDiff a b).natAbs = 1)) := by
+  simp only [knightSquares, knightSteps, List.mem_filterMap, shift_eq_some, List.mem_cons,
+    List.not_mem_nil, or_false, exists_eq_or_imp, exists_eq_left, square_ne_iff,
+    Square.fileDiff, Square.rankDiff]
+  omega
+
+theorem mem_pawnSources {c : Color} {a b : Square} :
+    a ∈ pawnSources c b ↔
+      a ≠ b ∧ (Square.fileDiff a b).natAbs = 1 ∧ Square.rankDiff a b = pawnDir c := by
+  cases c <;>
+  · simp only [pawnSources, fwd, Color.opponent, pawnDir, List.mem_filterMap, shift_eq_some,
+      List.mem_cons, List.not_mem_nil, or_false, exists_eq_or_imp, exists_eq_left,
+      square_ne_iff, Square.fileDiff, Square.rankDiff]
+    omega
+
+theorem mem_pawnDests {c : Color} {a b : Square}
+    (h : (Square.fileDiff a b = 0 ∧ Square.rankDiff a b = pawnDir c) ∨
+      (Square.fileDiff a b = 0 ∧ Square.rankDiff a b = 2 * pawnDir c) ∨
+      ((Square.fileDiff a b).natAbs = 1 ∧ Square.rankDiff a b = pawnDir c)) :
+    b ∈ pawnDests c a := by
+  revert h
+  cases c <;>
+  · simp only [pawnDests, fwd, fwd2, pawnDir, List.mem_filterMap, shift_eq_some,
+      List.mem_cons, List.not_mem_nil, or_false, exists_eq_or_imp, exists_eq_left,
+      Square.fileDiff, Square.rankDiff]
+    omega
+
+/-! ## The squares that `PathClear` inspects -/
+
+/-- The squares strictly between `a` and `b` in the sense of `PathClear`. -/
+def between (a b : Square) : List Square :=
+  (List.range (max (Square.fileDiff a b).natAbs (Square.rankDiff a b).natAbs)).filterMap
+    fun k => if 1 ≤ k then raySquare? a b k else none
+
+theorem pathClear_iff (board : Board) (a b : Square) :
+    PathClear board a b ↔ ∀ sq ∈ between a b, board sq = none := by
+  unfold PathClear between
+  simp only [List.mem_filterMap, List.mem_range]
+  constructor
+  · rintro h sq ⟨k, hk, hsq⟩
+    split at hsq
+    · next h1 =>
+      have := h ⟨k, hk⟩ h1
+      rw [hsq] at this
+      exact this
+    · contradiction
+  · intro h k hk
+    cases hsq : raySquare? a b k.val with
+    | none => trivial
+    | some sq => exact h sq ⟨k.val, k.isLt, by simp [hk, hsq]⟩
+
+/-- Biased direction from coordinate `x` to coordinate `y`. -/
+def sgn (x y : Nat) : Nat := if x < y then 3 else if y < x then 1 else 2
+
+theorem ofInt?_eq_some {f r : Int} {sq : Square} :
+    Square.ofInt? f r = some sq ↔ f = sq.file.val ∧ r = sq.rank.val := by
+  rcases sq with ⟨⟨x, hx⟩, ⟨y, hy⟩⟩
+  unfold Square.ofInt?
+  split
+  · split
+    · simp only [Option.some.injEq, Square.mk.injEq, Fin.mk.injEq]
+      omega
+    · simp only [reduceCtorEq, false_iff]
+      omega
+  · simp only [reduceCtorEq, false_iff]
+    omega
+
+/-- `raySquare?` without integers, which the kernel evaluates much faster. -/
+theorem raySquare?_eq (a b : Square) (k : Nat) :
+    raySquare? a b k = mk? (a.file.val + 2 + k * sgn a.file.val b.file.val - 2 * k)
+      (a.rank.val + 2 + k * sgn a.rank.val b.rank.val - 2 * k) := by
+  apply Option.ext
+  intro sq
+  simp only [raySquare?, ofInt?_eq_some, mk?_eq_some, stepSign, sgn, Square.fileDiff,
+    Square.rankDiff]
+  repeat' split
+  all_goals omega
+
+/-- `between` without integers. -/
+def betweenN (a b : Square) : List Square :=
+  (List.range (max (a.file.val - b.file.val + (b.file.val - a.file.val))
+    (a.rank.val - b.rank.val + (b.rank.val - a.rank.val)))).filterMap
+    fun k => if 1 ≤ k then
+      mk? (a.file.val + 2 + k * sgn a.file.val b.file.val - 2 * k)
+        (a.rank.val + 2 + k * sgn a.rank.val b.rank.val - 2 * k)
+      else none
+
+theorem between_eq (a b : Square) : between a b = betweenN a b := by
+  unfold between betweenN
+  have h : max (Square.fileDiff a b).natAbs (Square.rankDiff a b).natAbs =
+      max (a.file.val - b.file.val + (b.file.val - a.file.val))
+        (a.rank.val - b.rank.val + (b.rank.val - a.rank.val)) := by
+    simp only [Square.fileDiff, Square.rankDiff]
+    omega
+  rw [h]
+  simp only [raySquare?_eq]
+
+/-! ## Lines on the empty board, checked by enumeration
+
+The checks are Boolean functions so that the kernel evaluates them without
+building proof terms. -/
+
+theorem beq_true_iff {a b : Nat} : Nat.beq a b = true ↔ a = b :=
+  ⟨Nat.eq_of_beq_eq_true, fun h => h ▸ Nat.beq_refl a⟩
+
+theorem beq_false_iff {a b : Nat} : Nat.beq a b = false ↔ a ≠ b := by
+  cases h : Nat.beq a b
+  · simpa using Nat.ne_of_beq_eq_false h
+  · simpa using Nat.eq_of_beq_eq_true h
+
+def sqEq (a b : Square) : Bool :=
+  Nat.beq a.file.val b.file.val && Nat.beq a.rank.val b.rank.val
+
+theorem sqEq_iff {a b : Square} : sqEq a b = true ↔ a = b := by
+  rcases a with ⟨⟨_, _⟩, ⟨_, _⟩⟩
+  rcases b with ⟨⟨_, _⟩, ⟨_, _⟩⟩
+  simp [sqEq]
+
+def listEq : List Square → List Square → Bool
+  | [], [] => true
+  | a :: as, b :: bs => sqEq a b && listEq as bs
+  | _, _ => false
+
+theorem listEq_iff {l₁ l₂ : List Square} : listEq l₁ l₂ = true ↔ l₁ = l₂ := by
+  induction l₁ generalizing l₂ with
+  | nil => cases l₂ <;> simp [listEq]
+  | cons a as ih => cases l₂ <;> simp [listEq, sqEq_iff, ih]
+
+def elemSq (x : Square) : List Square → Bool
+  | [] => false
+  | y :: ys => sqEq x y || elemSq x ys
+
+theorem elemSq_iff {x : Square} {l : List Square} : elemSq x l = true ↔ x ∈ l := by
+  induction l with
+  | nil => simp [elemSq]
+  | cons y ys ih => simp [elemSq, sqEq_iff, ih]
+
+/-- Distinct squares on a common file or rank. -/
+def orthoLine (t x : Square) : Bool :=
+  (!Nat.beq t.file.val x.file.val || !Nat.beq t.rank.val x.rank.val) &&
+    (Nat.beq t.file.val x.file.val || Nat.beq t.rank.val x.rank.val)
+
+/-- Distinct squares on a common diagonal. -/
+def diagLine (t x : Square) : Bool :=
+  !Nat.beq t.file.val x.file.val &&
+    Nat.beq (t.file.val - x.file.val + (x.file.val - t.file.val))
+      (t.rank.val - x.rank.val + (x.rank.val - t.rank.val))
+
+theorem orthoLine_iff {t x : Square} : orthoLine t x = true ↔
+    t ≠ x ∧ (Square.fileDiff t x = 0 ∨ Square.rankDiff t x = 0) := by
+  simp only [orthoLine, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', beq_true_iff,
+    beq_false_iff, square_ne_iff, Square.fileDiff, Square.rankDiff]
+  omega
+
+theorem orthoLine_iff' {t x : Square} : orthoLine t x = true ↔
+    x ≠ t ∧ (Square.fileDiff x t = 0 ∨ Square.rankDiff x t = 0) := by
+  simp only [orthoLine, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', beq_true_iff,
+    beq_false_iff, square_ne_iff, Square.fileDiff, Square.rankDiff]
+  omega
+
+theorem diagLine_iff {t x : Square} : diagLine t x = true ↔
+    t ≠ x ∧ (Square.fileDiff t x).natAbs = (Square.rankDiff t x).natAbs := by
+  simp only [diagLine, Bool.and_eq_true, Bool.not_eq_true', beq_true_iff,
+    beq_false_iff, square_ne_iff, Square.fileDiff, Square.rankDiff]
+  omega
+
+theorem diagLine_iff' {t x : Square} : diagLine t x = true ↔
+    x ≠ t ∧ (Square.fileDiff x t).natAbs = (Square.rankDiff x t).natAbs := by
+  simp only [diagLine, Bool.and_eq_true, Bool.not_eq_true', beq_true_iff,
+    beq_false_iff, square_ne_iff, Square.fileDiff, Square.rankDiff]
+  omega
+
+/-- Walk a ray from `t`. `rev` holds the squares already passed, nearest last.
+    Each square must lie on the given kind of line, with exactly the passed
+    squares between it and `t`. -/
+def rayOK (line : Square → Square → Bool) (t : Square) : List Square → List Square → Bool
+  | _, [] => true
+  | rev, x :: rest =>
+    line t x && listEq (betweenN t x) rev.reverse && listEq (betweenN x t) rev &&
+      rayOK line t (x :: rev) rest
+
+theorem rayOK_split {line : Square → Square → Bool} {t : Square} {l rev : List Square}
+    (h : rayOK line t rev l = true) {pre post : List Square} {x : Square}
+    (hl : l = pre ++ x :: post) :
+    line t x = true ∧ between t x = rev.reverse ++ pre ∧ between x t = pre.reverse ++ rev := by
+  induction l generalizing rev pre with
+  | nil => simp at hl
+  | cons y ys ih =>
+    simp only [rayOK, Bool.and_eq_true, listEq_iff] at h
+    obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
+    cases pre with
+    | nil =>
+      simp only [List.nil_append, List.cons.injEq] at hl
+      obtain ⟨rfl, -⟩ := hl
+      simp [between_eq, h1, h2, h3]
+    | cons z pre' =>
+      simp only [List.cons_append, List.cons.injEq] at hl
+      obtain ⟨rfl, hys⟩ := hl
+      have := ih h4 hys
+      simpa using this
+
+def raysOK (line : Square → Square → Bool) (dirs : List (Nat × Nat)) : Bool :=
+  Square.all.all fun t => dirs.all fun d => rayOK line t [] (ray t d)
+
+/-- Every square on the given kind of line from `t` is on one of the rays. -/
+def raysCover (line : Square → Square → Bool) (dirs : List (Nat × Nat)) : Bool :=
+  Square.all.all fun t => Square.all.all fun x =>
+    !line t x || dirs.any fun d => elemSq x (ray t d)
+
+theorem orthoOK : raysOK orthoLine orthoDirs = true := by decide +kernel
+theorem diagOK : raysOK diagLine diagDirs = true := by decide +kernel
+theorem orthoCover : raysCover orthoLine orthoDirs = true := by decide +kernel
+theorem diagCover : raysCover diagLine diagDirs = true := by decide +kernel
+
+theorem ray_split {line : Square → Square → Bool} {dirs : List (Nat × Nat)}
+    (h : raysOK line dirs = true) {t : Square} {d : Nat × Nat} (hd : d ∈ dirs)
+    {pre post : List Square} {x : Square} (hl : ray t d = pre ++ x :: post) :
+    line t x = true ∧ between t x = pre ∧ between x t = pre.reverse := by
+  simp only [raysOK, List.all_eq_true] at h
+  simpa using rayOK_split (h t (Square.mem_all t) d hd) hl
+
+theorem ray_cover {line : Square → Square → Bool} {dirs : List (Nat × Nat)}
+    (h : raysCover line dirs = true) {t x : Square} (hx : line t x = true) :
+    ∃ d ∈ dirs, x ∈ ray t d := by
+  simp only [raysCover, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true', List.any_eq_true,
+    elemSq_iff] at h
+  rcases h t (Square.mem_all t) x (Square.mem_all x) with h | h
+  · rw [hx] at h; contradiction
+  · exact h
+
+/-! ## Sliding along a ray -/
+
+/-- The squares of a ray up to and including the first occupied one. -/
+def slide (board : Board) : List Square → List Square
+  | [] => []
+  | sq :: rest => if (board sq).isSome then [sq] else sq :: slide board rest
+
+theorem mem_slide {board : Board} {l : List Square} {x : Square} :
+    x ∈ slide board l ↔ ∃ pre post, l = pre ++ x :: post ∧ ∀ y ∈ pre, board y = none := by
+  induction l with
+  | nil => simp [slide]
+  | cons sq rest ih =>
+    unfold slide
+    split
+    · next hocc =>
+      simp only [List.mem_singleton]
+      constructor
+      · rintro rfl
+        exact ⟨[], rest, rfl, by simp⟩
+      · rintro ⟨pre, post, hl, hpre⟩
+        cases pre with
+        | nil =>
+          simp only [List.nil_append, List.cons.injEq] at hl
+          exact hl.1.symm
+        | cons y pre' =>
+          simp only [List.cons_append, List.cons.injEq] at hl
+          have := hpre y (by simp)
+          rw [← hl.1] at this
+          simp [this] at hocc
+    · next hemp =>
+      have hnone : board sq = none := by simpa using hemp
+      simp only [List.mem_cons, ih]
+      constructor
+      · rintro (rfl | ⟨pre, post, rfl, hpre⟩)
+        · exact ⟨[], rest, rfl, by simp⟩
+        · exact ⟨sq :: pre, post, rfl, by simpa [hnone] using hpre⟩
+      · rintro ⟨pre, post, hl, hpre⟩
+        cases pre with
+        | nil =>
+          simp only [List.nil_append, List.cons.injEq] at hl
+          exact Or.inl hl.1.symm
+        | cons y pre' =>
+          simp only [List.cons_append, List.cons.injEq] at hl
+          exact Or.inr ⟨pre', post, hl.2, fun z hz => hpre z (by simp [hz])⟩
+
+/-- A slider's destination with a clear path is reached by sliding along a ray. -/
+theorem mem_slide_of_pathClear {line : Square → Square → Bool} {dirs : List (Nat × Nat)}
+    (hok : raysOK line dirs = true) (hcover : raysCover line dirs = true)
+    {board : Board} {src dst : Square} (hline : line src dst = true)
+    (hclear : PathClear board src dst) :
+    dst ∈ dirs.flatMap fun d => slide board (ray src d) := by
+  obtain ⟨d, hd, hmem⟩ := ray_cover hcover hline
+  obtain ⟨pre, post, hl⟩ := List.append_of_mem hmem
+  refine List.mem_flatMap.mpr ⟨d, hd, mem_slide.mpr ⟨pre, post, hl, ?_⟩⟩
+  have := (ray_split hok hd hl).2.1
+  rw [pathClear_iff, this] at hclear
+  exact hclear
+
+/-! ## Candidate moves -/
+
+/-- Squares that the piece on `src` may move to, before any test of legality.
+    Sliders stop at the first occupied square. -/
+def dests (board : Board) (src : Square) (piece : Piece) : List Square :=
+  match piece.kind with
+  | .king => kingSquares src ++ castleDests src
+  | .knight => knightSquares src
+  | .rook => orthoDirs.flatMap fun d => slide board (ray src d)
+  | .bishop => diagDirs.flatMap fun d => slide board (ray src d)
+  | .queen => (orthoDirs ++ diagDirs).flatMap fun d => slide board (ray src d)
+  | .pawn => pawnDests piece.color src
+
+/-- Candidate moves of the piece on `src`, with every promotion choice. -/
+def candidates (board : Board) (src : Square) (piece : Piece) : List Move :=
+  if piece.kind = .pawn then
+    (dests board src piece).flatMap fun dst =>
+      if dst.rank = pawnPromoRank piece.color then
+        PromotionPiece.all.map fun pk => ⟨src, dst, some pk⟩
+      else [⟨src, dst, none⟩]
+  else (dests board src piece).map fun dst => ⟨src, dst, none⟩
+
+theorem castle_dest {pos : Position} {m : Move} (h : IsCastleMove pos m) :
+    m.toSq ∈ castleDests m.fromSq := by
+  obtain ⟨-, h⟩ := h
+  cases hc : pos.sideToMove <;> simp only [hc] at h <;>
+    rcases h with ⟨-, hf, ht, -⟩ | ⟨-, hf, ht, -⟩ <;> simp [castleDests, hf, ht] <;> decide
+
+/-- Every pseudo-legal move is among the candidates of its piece. -/
+theorem mem_candidates {pos : Position} {m : Move} {piece : Piece}
+    (h : IsPseudoLegalMove pos m) (hp : pos.board m.fromSq = some piece) :
+    m ∈ candidates pos.board m.fromSq piece := by
+  obtain ⟨hne, -, hfrom⟩ := h
+  simp only [hp] at hfrom
+  obtain ⟨hcol, hk⟩ := hfrom
+  have plain : m.promotion = none → m.toSq ∈ dests pos.board m.fromSq piece →
+      piece.kind ≠ .pawn → m ∈ candidates pos.board m.fromSq piece := by
+    intro hprom hmem hkind
+    simp only [candidates, hkind, ↓reduceIte, List.mem_map]
+    refine ⟨m.toSq, hmem, ?_⟩
+    cases m
+    simp_all
+  cases hpk : piece.kind with
+  | king =>
+    simp only [hpk] at hk
+    rcases hk with ⟨hprom, hatt⟩ | hcastle
+    · refine plain hprom ?_ (by simp [hpk])
+      simp only [dests, hpk, List.mem_append]
+      exact Or.inl (mem_kingSquares.mpr (by simpa [PieceAttacks, hpk] using hatt))
+    · refine plain hcastle.1 ?_ (by simp [hpk])
+      simp only [dests, hpk, List.mem_append]
+      exact Or.inr (castle_dest hcastle)
+  | knight =>
+    simp only [hpk] at hk
+    refine plain hk.1 ?_ (by simp [hpk])
+    simp only [dests, hpk]
+    exact mem_knightSquares.mpr (by simpa [PieceAttacks, hpk] using hk.2)
+  | rook =>
+    simp only [hpk] at hk
+    refine plain hk.1 ?_ (by simp [hpk])
+    have hatt := hk.2
+    simp only [PieceAttacks, hpk] at hatt
+    simp only [dests, hpk]
+    exact mem_slide_of_pathClear orthoOK orthoCover (orthoLine_iff.mpr ⟨hne, hatt.2.1⟩) hatt.2.2
+  | bishop =>
+    simp only [hpk] at hk
+    refine plain hk.1 ?_ (by simp [hpk])
+    have hatt := hk.2
+    simp only [PieceAttacks, hpk] at hatt
+    simp only [dests, hpk]
+    exact mem_slide_of_pathClear diagOK diagCover (diagLine_iff.mpr ⟨hne, hatt.2.1⟩) hatt.2.2
+  | queen =>
+    simp only [hpk] at hk
+    refine plain hk.1 ?_ (by simp [hpk])
+    have hatt := hk.2
+    simp only [PieceAttacks, hpk] at hatt
+    simp only [dests, hpk, List.flatMap_append, List.mem_append]
+    rcases hatt.2.1 with h0 | h0 | h0
+    · exact Or.inl (mem_slide_of_pathClear orthoOK orthoCover
+        (orthoLine_iff.mpr ⟨hne, Or.inl h0⟩) hatt.2.2)
+    · exact Or.inl (mem_slide_of_pathClear orthoOK orthoCover
+        (orthoLine_iff.mpr ⟨hne, Or.inr h0⟩) hatt.2.2)
+    · exact Or.inr (mem_slide_of_pathClear diagOK diagCover
+        (diagLine_iff.mpr ⟨hne, h0⟩) hatt.2.2)
+  | pawn =>
+    simp only [hpk] at hk
+    obtain ⟨-, hpromo, hmove⟩ := hk
+    have hdest : m.toSq ∈ pawnDests piece.color m.fromSq := by
+      rw [hcol]
+      apply mem_pawnDests
+      rcases hmove with ⟨h1, h2, -⟩ | ⟨h1, h2, -⟩ | ⟨h1, h2, -⟩ | hep
+      · exact Or.inl ⟨h1, h2⟩
+      · exact Or.inr (Or.inl ⟨h1, h2⟩)
+      · exact Or.inr (Or.inr ⟨h1, h2⟩)
+      · exact Or.inr (Or.inr ⟨hep.2.1, hep.2.2.1⟩)
+    simp only [candidates, hpk, ↓reduceIte, List.mem_flatMap, dests]
+    refine ⟨m.toSq, hdest, ?_⟩
+    rw [hcol]
+    by_cases hrank : m.toSq.rank = pawnPromoRank pos.sideToMove
+    · simp only [hrank, ↓reduceIte, List.mem_map]
+      have hsome := hpromo.mp hrank
+      cases hprom : m.promotion with
+      | none => simp [hprom] at hsome
+      | some pk =>
+        refine ⟨pk, PromotionPiece.mem_all pk, ?_⟩
+        cases m
+        simp_all
+    · simp only [hrank, ↓reduceIte, List.mem_singleton]
+      have hnone : ¬ m.promotion.isSome = true := fun hs => hrank (hpromo.mpr hs)
+      cases hprom : m.promotion with
+      | none =>
+        cases m
+        simp_all
+      | some pk => simp [hprom] at hnone
+
+/-- Legal moves of the piece, if any, that the side to move has on `src`. -/
+def movesFrom (pos : Position) (src : Square) : List Move :=
+  match pos.board src with
+  | some piece =>
+    if piece.color = pos.sideToMove then
+      (candidates pos.board src piece).filter fun m => decide (IsLegalMove pos m)
+    else []
+  | none => []
+
+end Fast
+
+/-- The legal moves of `pos`. Each piece only tries the squares it can reach. -/
+def fastLegalMoves (pos : Position) : List Move :=
+  Square.all.flatMap (Fast.movesFrom pos)
+
+theorem mem_fastLegalMoves_iff (pos : Position) (m : Move) :
+    m ∈ fastLegalMoves pos ↔ IsLegalMove pos m := by
+  simp only [fastLegalMoves, List.mem_flatMap, Fast.movesFrom]
+  constructor
+  · rintro ⟨src, -, hmem⟩
+    split at hmem
+    · split at hmem
+      · exact of_decide_eq_true (List.mem_filter.mp hmem).2
+      · simp at hmem
+    · simp at hmem
+  · intro hlegal
+    refine ⟨m.fromSq, Square.mem_all _, ?_⟩
+    have hpseudo := hlegal.1
+    obtain ⟨-, -, hfrom⟩ := hlegal.1
+    cases hp : pos.board m.fromSq with
+    | none => simp [hp] at hfrom
+    | some piece =>
+      simp only [hp] at hfrom
+      simp only [hfrom.1, ↓reduceIte, List.mem_filter, decide_eq_true_eq]
+      exact ⟨Fast.mem_candidates hpseudo hp, hlegal⟩
+
+
+/-! ## Checks on small examples -/
+
+namespace Fast
+
+/-- Whether both generators return the same moves, each exactly once. -/
+def agrees (pos : Position) : Bool :=
+  let slow := legalMoves pos
+  let fast := fastLegalMoves pos
+  fast.length == slow.length && slow.all fast.contains
+
+end Fast
+
+#guard (fastLegalMoves initialPosition).length == 20
+#guard Fast.agrees initialPosition
+#guard Fast.agrees (applyMove initialPosition ⟨Square.e2, Square.e4, none⟩)
+
+end SolveChess

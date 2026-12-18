@@ -25,6 +25,7 @@ theorem safe {c : Color} (inside : Position → Prop) (choose : Position → Mov
 -- Measure these separately. The first two check identical propositions.
 theorem countDefault : (legalMoves root).length = 27 := by decide
 theorem countKernel : (legalMoves root).length = 27 := by decide +kernel
+theorem countFastKernel : (fastLegalMoves root).length = 27 := by decide +kernel
 
 set_option maxHeartbeats 2000000 in
 theorem declarationsKernel :
