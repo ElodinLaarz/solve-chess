@@ -282,6 +282,19 @@ The kernel gap is the main obstacle to certifying a large table.
    with exact counts, stop scaling the explicit tables and test symbolic
    rules. Treat this as a decision rule. Small starts cannot establish a
    scaling law for chess.
+   **First measurements.** Two three-piece starts give exact counts
+   from [`lake exe endings P --start`](BOUNDS.md#from-a-start-to-a-certificate).
+
+   | Start | Result | N | C | log C / log N |
+   | --- | --- | ---: | ---: | ---: |
+   | Ke1 and Pd2 against Ke8, White to move | White wins below clock 92 | 1,449,714 | 5,658 | 0.61 |
+   | Ke1 and Pa4 against Ka8, Black to move | Draw | 1,436,454 | 251 | 0.39 |
+
+   Each `C` is an upper bound on the smallest certificate, since the
+   holder plays the first accepted move. In the draw, White's defense
+   is the lone-king rule and adds no entries. Both ratios are far above
+   0.20. The decision rule compares successive starts, so it needs a
+   four-piece start before it applies.
 3. **Test coverage.** Freeze two samples before tuning rules. Use 100
    unsolved leaves from opening searches and 100 positions with 8-10
    pieces. Publish the legal prefixes, goals and baseline search limits.
