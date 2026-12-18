@@ -19,6 +19,8 @@ import SolveChess.BoundExamples
 import SolveChess.LoneKing
 import SolveChess.BoundRules
 import SolveChess.DrawExamples
+import SolveChess.Exact
+import SolveChess.TableIndex
 
 /-!
 # SolveChess: A Lean 4 Formalization of Weakly Solving Chess
@@ -59,6 +61,8 @@ tournament procedures):
 - `SolveChess.LoneKing` proves that a side with only a king never wins.
 - `SolveChess.BoundRules` combines rules, tables and the earlier defense tables.
 - `SolveChess.DrawExamples` gives complete draws for the queen ending and the corner defense.
+- `SolveChess.Exact` checks exact tables with one move list and one lookup per move.
+- `SolveChess.TableIndex` indexes a table by a hash that needs no proof.
 - `SolveChess.Examples`: Executable strategies with proofs for a mate in one and a draw,
   plus checks for special moves, automatic endings, and draw claims.
 -/

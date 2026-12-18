@@ -8,3 +8,7 @@ name = "SolveChess"
 [[lean_exe]]
 name = "planChecks"
 root = "PlanChecks"
+
+[[lean_exe]]
+name = "endings"
+root = "Endings"
