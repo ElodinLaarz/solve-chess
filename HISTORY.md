@@ -38,8 +38,9 @@ $$
 B = \{x : \operatorname{count}_H(x) \ge 2\}.
 $$
 
-For each side, [`Frozen.wins`](SolveChess/Frozen.lean) asks whether that
-side can force checkmate. On its turn one winning move suffices. On the
+For each side, [`Frozen.test`](SolveChess/Frozen.lean) checks the root's
+repetition count. It delegates the clock checks and recursive search to
+`Frozen.wins`. On the attacking side's turn one winning move suffices. On the
 opponent's turn at least one legal move must exist and every legal reply
 must preserve the win. Checkmate takes precedence. There are two different
 places to handle claims.
@@ -111,16 +112,30 @@ encoding works for every clock and every history inducing `B`.
 | Byte | Meaning before the root repetition checks |
 | ---: | --- |
 | 0 | Draw at every clock |
-| 1-150 | Player to move wins through clock `byte - 1` |
+| 1-99 | Player to move wins through clock `byte - 1` |
+| 150 | Player to move wins through clock 149 |
 | 151-250 | Opponent wins through clock `byte - 151` |
 | 251 | Checkmate, regardless of clock and history |
 
-The decoder also reads the turn and the current key's occurrence count.
-Only the thresholds three and five matter. Codes 252-255 are invalid.
-A proposed cutoff needs a win at the cutoff and a failed test one ply
-later. A draw needs both tests to fail at zero. `check_iff` proves that
-the verifier accepts exactly the canonical byte. `probe_eq` proves that
-trying short wins first returns the same result.
+**Why the gap?** At clocks 99 through 149 every move either resets
+the clock to zero or reaches at least 100. In the second case only
+immediate mate can preserve a forced win. The player to move therefore
+has the same win test throughout that interval. [`wins_ge_99`](SolveChess/Frozen.lean)
+proves this, so after a failed test at 149 the search jumps to 98.
+
+`decode` returns `none` for the impossible codes 100-149 and the reserved
+codes 252-255. For an assigned code it returns `some outcome` using the
+turn, clock and repetition thresholds three and five. To check that the
+byte belongs to a particular position and fixed set, use `check`.
+It tests a proposed win at the cutoff and one ply later. A draw needs
+both tests to fail at zero. `check_iff` proves that the verifier accepts
+exactly the canonical byte.
+
+Use `encode` for an unknown position. It settles a draw with just the
+two clock-zero searches. For a suspected short win, `probe` takes a
+clock hint. If either side wins there, it computes that side's cutoff.
+Otherwise it falls back to `encode`. [`probe_eq`](SolveChess/ClockProfile.lean)
+proves that every hint gives the same answer.
 
 The byte stores the outcome profile. It excludes the key, fixed set,
 index, moves and proof. Each of the two boundary searches may still be

@@ -63,38 +63,62 @@ private theorem exclusive {b : Blocked} {p : Position} {k : Nat}
 termination_by stateMeasure ⟨p, k, []⟩
 decreasing_by exact stateMeasure_lt_of_legalMove (s := ⟨p, k, []⟩) lt hm
 
-private theorem latest_le (b : Blocked) (c : Color) (p : Position) (n : Nat) :
-    latest b c p n ≤ n := by
-  induction n with
-  | zero => exact Nat.le_refl _
-  | succ n ih =>
-    rw [latest]
-    split
-    · exact Nat.le_refl _
-    · exact Nat.le_succ_of_le ih
-
-/-- Codes 1 through 150 are wins for the player to move. Codes 151 through
-    250 are wins for the opponent. Code 0 means draw and 251 means mate. -/
-def encode (b : Blocked) (p : Position) : UInt8 :=
+/-- If either side wins at the sampled clock, compute its full cutoff.
+    Zero only rules out a win at that clock. -/
+private def sample (b : Blocked) (p : Position) (k : Nat) : UInt8 :=
   if IsCheckmate p then 251
-  else if wins b p.sideToMove p 0 then
+  else if wins b p.sideToMove p k then
     UInt8.ofNatLT (latest b p.sideToMove p 149 + 1) (by
       have := latest_le b p.sideToMove p 149
       change _ < 256
       omega)
-  else if wins b p.sideToMove.opponent p 0 then
+  else if wins b p.sideToMove.opponent p k then
     UInt8.ofNatLT (latest b p.sideToMove.opponent p 99 + 151) (by
       have := latest_le b p.sideToMove.opponent p 99
       change _ < 256
       omega)
   else 0
 
-def decode (byte : UInt8) (turn : Color) (clock reps : Nat) : Outcome :=
+/-- Two failed searches at clock zero settle a draw for all clocks. -/
+def encode (b : Blocked) (p : Position) : UInt8 := sample b p 0
+
+/-- Codes 100-149 are impossible by wins_ge_99. Codes 252-255 are unused. -/
+def validByte (byte : UInt8) : Bool :=
+  decide (byte.toNat ≤ 99 ∨ 150 ≤ byte.toNat ∧ byte.toNat ≤ 251)
+
+theorem encode_valid (b : Blocked) (p : Position) : validByte (encode b p) = true := by
+  have own := latest_range b p
+  have opp := latest_le b p.sideToMove.opponent p 99
+  unfold encode sample
+  split
+  · decide
+  split
+  · simp only [validByte, UInt8.toNat_ofNatLT, decide_eq_true_eq]
+    omega
+  split
+  · simp only [validByte, UInt8.toNat_ofNatLT, decide_eq_true_eq]
+    omega
+  · decide
+
+private def readCode (byte : UInt8) (turn : Color) (clock reps : Nat) : Outcome :=
   let n := byte.toNat
   if n = 251 then winnerOf turn.opponent
   else if n ≤ 150 then
     if clock < n ∧ reps < 5 then winnerOf turn else .draw
   else if clock + 150 < n ∧ reps < 3 then winnerOf turn.opponent else .draw
+
+/-- Reject unassigned codes. Use check to validate a code against a position. -/
+def decode (byte : UInt8) (turn : Color) (clock reps : Nat) : Option Outcome :=
+  if validByte byte then some (readCode byte turn clock reps) else none
+
+@[simp] theorem decode_zero (turn : Color) (clock reps : Nat) :
+    decode 0 turn clock reps = some .draw := by
+  simp [decode, validByte, readCode]
+
+/-- An invalid byte cannot witness the game value. -/
+def DecodedValue (s : GameState) : Option Outcome → Prop
+  | some o => HasValue s o
+  | none => False
 
 theorem encode_congr {b : Blocked} {p q : Position} (eq : positionKey p = positionKey q) :
     encode b p = encode b q := by
@@ -102,7 +126,7 @@ theorem encode_congr {b : Blocked} {p q : Position} (eq : positionKey p = positi
   have side : p.sideToMove = q.sideToMove := congrArg PositionKey.sideToMove eq
   have mate : IsCheckmate p ↔ IsCheckmate q := by
     simp only [IsCheckmate, HasLegalMove, board, side, isLegalMove_iff_of_positionKey_eq eq]
-  simp only [encode, mate, side, wins_congr eq, latest_congr eq]
+  simp only [encode, sample, mate, side, wins_congr eq, latest_congr eq]
 
 private theorem cutoff {b : Blocked} {p : Position} {c : Color} {n : Nat}
     (win : wins b c p 0 = true) (limit : ∀ k, wins b c p k = true → k ≤ n)
@@ -153,8 +177,8 @@ private theorem nonmate {s : GameState} (nm : ¬ IsCheckmate s.position) :
 
 /-- One byte suffices for all clock values, even at the claim and
     automatic-draw boundaries. The set used to build the byte is fixed. -/
-theorem decode_eq (s : GameState) :
-    decode (encode (freeze s) s.position) s.position.sideToMove s.halfMoveClock
+private theorem readCode_eq (s : GameState) :
+    readCode (encode (freeze s) s.position) s.position.sideToMove s.halfMoveClock
       (repetitionCount s) = value s := by
   by_cases mate : IsCheckmate s.position
   · have win : test s s.position.sideToMove.opponent = true := by
@@ -170,9 +194,9 @@ theorem decode_eq (s : GameState) :
         · exact away _ h.2
         · exact mate.2 moves
       · simp [Mate]
-    rw [by_turn, if_neg lost, if_pos win, encode, if_pos mate]
+    rw [by_turn, if_neg lost, if_pos win, encode, sample, if_pos mate]
     rfl
-  rw [nonmate mate, encode, if_neg mate]
+  rw [nonmate mate, encode, sample, if_neg mate]
   let b := freeze s
   let p := s.position
   let t := p.sideToMove
@@ -187,7 +211,7 @@ theorem decode_eq (s : GameState) :
     rw [if_neg (not_and_of_not_right (repetitionCount s < 3) no)]
     dsimp only [b, t, p] at *
     simp only [cutoff own bound s.halfMoveClock]
-    simp only [decode, UInt8.toNat_ofNatLT]
+    simp only [readCode, UInt8.toNat_ofNatLT]
     rw [if_neg (by omega), if_pos (by omega)]
     simp only [Nat.lt_succ_iff, and_comm]
   rw [if_neg own, if_neg (not_and_of_not_right (repetitionCount s < 5) (no_win own s.halfMoveClock))]
@@ -201,16 +225,21 @@ theorem decode_eq (s : GameState) :
     have limit := latest_le b t.opponent p 99
     dsimp only [b, t, p] at *
     simp only [cutoff opp bound s.halfMoveClock]
-    simp only [decode, UInt8.toNat_ofNatLT]
+    simp only [readCode, UInt8.toNat_ofNatLT]
     rw [if_neg (by omega), if_neg (by omega)]
     congr 1
     apply propext
     omega
   rw [if_neg opp, if_neg (not_and_of_not_right (repetitionCount s < 3) (no_win opp s.halfMoveClock))]
-  simp [decode]
+  simp [readCode]
+
+theorem decode_eq (s : GameState) :
+    decode (encode (freeze s) s.position) s.position.sideToMove s.halfMoveClock
+      (repetitionCount s) = some (value s) := by
+  rw [decode, if_pos (encode_valid _ _), readCode_eq]
 
 theorem decode_correct (s : GameState) :
-    HasValue s (decode (encode (freeze s) s.position) s.position.sideToMove
+    DecodedValue s (decode (encode (freeze s) s.position) s.position.sideToMove
       s.halfMoveClock (repetitionCount s)) := by
   rw [decode_eq]
   exact correct s
@@ -219,7 +248,8 @@ theorem decode_correct (s : GameState) :
     Each individual search can still be large. -/
 def check (b : Blocked) (p : Position) (byte : UInt8) : Bool :=
   let n := byte.toNat
-  if IsCheckmate p then n == 251
+  if !validByte byte then false
+  else if IsCheckmate p then n == 251
   else if n = 0 then !wins b p.sideToMove p 0 && !wins b p.sideToMove.opponent p 0
   else if n ≤ 150 then wins b p.sideToMove p (n-1) && !wins b p.sideToMove p n
   else if n ≤ 250 then
@@ -240,7 +270,9 @@ theorem check_sound {b : Blocked} {p : Position} {byte : UInt8}
   apply UInt8.toNat_inj.mp
   unfold check at ok
   dsimp only at ok
-  rw [encode]
+  split at ok
+  · contradiction
+  rw [encode, sample]
   split at ok <;> rename_i mate
   · rw [if_pos mate]
     exact (beq_iff_eq.mp ok).symm
@@ -266,22 +298,23 @@ theorem check_sound {b : Blocked} {p : Position} {byte : UInt8}
 theorem checked_value {b : Blocked} {p : Position} {byte : UInt8}
     (ok : check b p byte = true) (s : GameState)
     (key : positionKey s.position = positionKey p) (eq : freeze s = b) :
-    HasValue s (decode byte s.position.sideToMove s.halfMoveClock (repetitionCount s)) := by
+    DecodedValue s (decode byte s.position.sideToMove s.halfMoveClock (repetitionCount s)) := by
   rw [← check_sound ok, ← eq, ← encode_congr key]
   exact decode_correct s
 
 /-- Every canonical byte passes the boundary test. -/
 theorem check_encode (b : Blocked) (p : Position) : check b p (encode b p) = true := by
-  rw [encode]
+  simp only [check, encode_valid, Bool.not_true, Bool.false_eq_true, if_false]
+  rw [encode, sample]
   by_cases mate : IsCheckmate p
-  · simp [check, mate]
+  · simp [mate]
   have boundary_ok (c : Color) (n : Nat) (w : wins b c p 0 = true)
       (bound : ∀ k, wins b c p k = true → k ≤ n) :
       wins b c p (latest b c p n) = true ∧ wins b c p (latest b c p n + 1) = false := by
     refine ⟨(latest_spec w (Nat.zero_le n)).2, Bool.eq_false_iff.mpr ?_⟩
     intro next
     exact Nat.not_succ_le_self _ ((cutoff w bound _).mp next)
-  simp only [if_neg mate, check]
+  simp only [if_neg mate]
   split
   · rename_i w
     have ok := boundary_ok p.sideToMove 149 w (by
@@ -315,7 +348,7 @@ theorem check_iff {b : Blocked} {p : Position} {byte : UInt8} :
     for all histories inducing that set and for every halfmove clock. -/
 theorem one_byte (b : Blocked) (p : Position) :
     ∃ byte : UInt8, ∀ s : GameState, positionKey s.position = positionKey p → freeze s = b →
-      HasValue s (decode byte s.position.sideToMove s.halfMoveClock (repetitionCount s)) :=
+      DecodedValue s (decode byte s.position.sideToMove s.halfMoveClock (repetitionCount s)) :=
   ⟨encode b p, checked_value (check_encode b p)⟩
 
 /-- The order of the input history, all singleton keys and counts above
@@ -327,58 +360,40 @@ theorem value_congr {s t : GameState}
     (five : repetitionCount s < 5 ↔ repetitionCount t < 5) :
     value s = value t := by
   have side : s.position.sideToMove = t.position.sideToMove := congrArg PositionKey.sideToMove key
-  rw [← decode_eq, ← decode_eq t, set, encode_congr key, clock, side]
-  simp only [decode, three, five]
+  rw [← readCode_eq, ← readCode_eq t, set, encode_congr key, clock, side]
+  simp only [readCode, three, five]
 
-/-- Try short wins for either side first. The code for mate is special.
-    This order can avoid a search from clock zero in a short forced win. -/
-def candidates : List UInt8 :=
-  251 :: (List.range 150).reverse.flatMap fun k =>
-    if k < 100 then [UInt8.ofNat (k+1), UInt8.ofNat (k+151)]
-    else [UInt8.ofNat (k+1)]
+/-- Start at a caller-supplied clock, for example 97 for a short win.
+    If neither side wins there, fall back to clock zero. Use encode directly
+    for an unknown position. No scan of candidate bytes is needed. -/
+def probe (b : Blocked) (p : Position) (clock : Nat) : UInt8 :=
+  if clock = 0 then encode b p
+  else
+    let byte := sample b p clock
+    if byte = 0 then encode b p else byte
 
-private theorem mem_candidates {n : Nat} (pos : 0 < n) (hi : n ≤ 251) :
-    UInt8.ofNat n ∈ candidates := by
-  rw [candidates, List.mem_cons, List.mem_flatMap]
-  by_cases mate : n = 251
-  · left
-    rw [mate]
-    rfl
-  right
-  by_cases own : n ≤ 150
-  · refine ⟨n-1, by rw [List.mem_reverse, List.mem_range]; omega, ?_⟩
-    split <;> simp [Nat.sub_add_cancel pos]
-  · refine ⟨n-151, by rw [List.mem_reverse, List.mem_range]; omega, ?_⟩
-    rw [if_pos (by omega)]
-    exact List.mem_cons_of_mem _ (List.mem_singleton.mpr (by rw [Nat.sub_add_cancel (by omega)]))
-
-/-- Returning draw on exhaustion is sound because every nonzero result
-    has a passing candidate. There is no depth or time cutoff. -/
-def probe (b : Blocked) (p : Position) : UInt8 :=
-  (candidates.find? (check b p)).getD 0
-
-theorem probe_eq (b : Blocked) (p : Position) : probe b p = encode b p := by
+theorem probe_eq (b : Blocked) (p : Position) (clock : Nat) :
+    probe b p clock = encode b p := by
+  have agree : sample b p clock = 0 ∨ sample b p clock = encode b p := by
+    unfold encode sample
+    split
+    · exact .inr rfl
+    by_cases own : wins b p.sideToMove p clock = true
+    · rw [if_pos own, if_pos (wins_mono own (Nat.zero_le _) (fun _ h => h))]
+      exact .inr rfl
+    rw [if_neg own]
+    split
+    · rename_i opp
+      have win := wins_mono opp (Nat.zero_le _) (fun _ h => h)
+      rw [if_neg (fun h => exclusive h win), if_pos win]
+      exact .inr rfl
+    · exact .inl rfl
   unfold probe
-  cases h : candidates.find? (check b p) with
-  | some byte => exact (check_sound (List.find?_some h)).symm
-  | none =>
-    have hi : (encode b p).toNat ≤ 251 := by
-      have own := latest_le b p.sideToMove p 149
-      have opp := latest_le b p.sideToMove.opponent p 99
-      unfold encode
-      split
-      · decide
-      split
-      · rw [UInt8.toNat_ofNatLT]; omega
-      split
-      · rw [UInt8.toNat_ofNatLT]; omega
-      · decide
-    by_cases positive : 0 < (encode b p).toNat
-    · have mem := mem_candidates positive hi
-      rw [UInt8.ofNat_toNat] at mem
-      exact absurd (check_encode b p) (List.find?_eq_none.mp h _ mem)
-    apply UInt8.toNat_inj.mp
-    change 0 = _
-    omega
+  split
+  · rfl
+  dsimp only
+  split
+  · rfl
+  · exact agree.resolve_left ‹_›
 
 end SolveChess.Frozen

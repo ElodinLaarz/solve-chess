@@ -113,11 +113,16 @@ through halfmove 98, then Black can draw.
 import SolveChess
 open SolveChess
 
-#guard Frozen.probe (fun _ => false) Examples.claimState.position == 249
-#guard Frozen.decode 249 .black 98 1 == .whiteWins
-#guard Frozen.decode 249 .black 99 1 == .draw
-#guard Frozen.decode 249 .black 98 3 == .draw
+#guard Frozen.probe (fun _ => false) Examples.claimState.position 98 == 249
+#guard Frozen.decode 249 .black 98 1 == some .whiteWins
+#guard Frozen.decode 249 .black 99 1 == some .draw
+#guard Frozen.decode 249 .black 98 3 == some .draw
+#guard Frozen.decode 255 .black 98 1 == none
 ```
+
+Use `Frozen.encode` for an unknown position. Here `Frozen.probe` tries
+clock 98 first because we expect a short win. Both produce the same
+[clock profile](HISTORY.md#one-byte-for-all-clocks).
 
 ### Defensive certificates
 

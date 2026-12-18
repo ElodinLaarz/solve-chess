@@ -36,7 +36,7 @@ private theorem queen_byte (b : Blocked) :
         · exact branch _ step
       obtain ⟨_, free, _⟩ := (good_iff.mp good).resolve_left (no_mate c)
       exact Bool.noConfusion (blocked.symm.trans free)
-    simp [Frozen.check, blocked, live, fail]
+    simp [Frozen.check, validByte, blocked, live, fail]
   have w : wins b .white claimState.position 98 = true := by
     refine wins_spec.mpr (.inr ⟨by decide, .inr (by decide), ⟨_, step⟩, by decide, ?_⟩)
     rw [if_neg (by decide)]
@@ -51,7 +51,7 @@ private theorem queen_byte (b : Blocked) :
     rw [if_neg (by decide)] at branch
     have good := (good_iff.mp (branch _ step)).resolve_left (no_mate _)
     exact absurd good.1 (by decide)
-  rw [if_neg blocked, Frozen.check, if_neg live]
+  rw [if_neg blocked, Frozen.check, if_neg (by decide), if_neg live]
   change (wins b .white claimState.position 98 && !wins b .white claimState.position 99) = true
   simp [w, fail]
 
@@ -67,7 +67,8 @@ theorem queen_all_histories (clock : Nat) (past : List PositionKey) :
   by_cases block : 2 ≤ past.count (positionKey afterKa7)
   · rw [if_neg (by omega)]
     rw [if_pos (show freeze s (positionKey afterKa7) = true from decide_eq_true block)] at h
-    simpa [decode] using h
+    rw [decode_zero] at h
+    exact h
   · rw [if_neg (show freeze s (positionKey afterKa7) ≠ true from
       fun eq => block (of_decide_eq_true eq))] at h
     change HasValue s (if clock + 150 < 249 ∧ past.count (positionKey claimState.position) < 3
@@ -112,12 +113,27 @@ private def blockedReply : GameState :=
   history := List.replicate 5 (positionKey mateAtLimit.position) } == .whiteWins
 #guard encode (freeze mateAtLimit) mateAtLimit.position == 251
 #guard Frozen.check (freeze claimState) claimState.position 249
-#guard probe (freeze claimState) claimState.position == 249
-#guard probe (freeze mateAtLimit) mateAtLimit.position == 251
-#guard probe (fun _ => false) kingVsKingPos == 0
+#guard probe (freeze claimState) claimState.position 98 == 249
+#guard probe (freeze mateAtLimit) mateAtLimit.position 150 == 251
+#guard probe (fun _ => false) kingVsKingPos 0 == 0
+#guard probe (fun _ => false) kingVsKingPos 97 == 0
 #guard !Frozen.check (freeze claimState) claimState.position 250
 #guard Frozen.value ⟨queenEnding b6 .black, 0, []⟩ == .draw
 #guard Frozen.value ⟨kingVsKingPos, 0, []⟩ == .draw
+
+-- The unused gap and the four reserved bytes are rejected for any position.
+#guard (List.range 256).all fun n =>
+  let byte := UInt8.ofNat n
+  if 100 ≤ n ∧ n ≤ 149 ∨ 252 ≤ n then
+    (decode byte .white 100 1).isNone && !Frozen.check (fun _ => false) initialPosition byte
+  else (decode byte .white 100 1).isSome
+#guard decode 99 .white 98 1 == some .whiteWins
+#guard decode 99 .white 99 1 == some .draw
+#guard decode 150 .white 149 1 == some .whiteWins
+#guard decode 150 .white 150 1 == some .draw
+#guard decode 250 .white 99 1 == some .blackWins
+#guard decode 250 .white 100 1 == some .draw
+#guard decode 251 .white 150 5 == some .blackWins
 
 -- Audit the search, strategies and erased proofs separately.
 /-- info: 'SolveChess.Frozen.test' depends on axioms: [propext, Quot.sound] -/
@@ -143,6 +159,10 @@ private def blockedReply : GameState :=
 /-- info: 'SolveChess.Frozen.check' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Frozen.check
+
+/-- info: 'SolveChess.Frozen.decode' does not depend on any axioms -/
+#guard_msgs in
+#print axioms Frozen.decode
 
 /-- info: 'SolveChess.Frozen.probe' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
