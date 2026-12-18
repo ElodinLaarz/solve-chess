@@ -4,22 +4,24 @@ import SolveChess.Rules
 # Full Chess Game State, Automatic Endings, and Draw Claims
 
 This module formalizes the stateful part of the 2023 FIDE Laws of Chess:
-- `GameState`: position, half-move clock (50/75-move rules), and repetition history
+- `GameState`: position, halfmove clock (50/75-move rules), and repetition history
 - `AutomaticOutcome`: checkmate (Art. 5.1.1), stalemate (Art. 5.2.1), dead position
   (Art. 5.2.2), fivefold repetition (Art. 9.6.1), and 75-move rule (Art. 9.6.2),
   with checkmate taking precedence
 - `Action`: playing a legal move, claiming a draw immediately (Art. 9.2.2 / 9.3.2),
   or claiming a draw via a declared legal move (Art. 9.2.1 / 9.3.1)
 - `ReachableState`: game states legally reachable from `initialState`
+- `LegalLine`, `replay` and `replayFrom` reconstruct states from certified move lists
 -/
 
 namespace SolveChess
 
-/-- The full state of a chess game in progress, including the 50/75-move half-move
-    clock and the history of position keys for repetition rules. -/
+/-- Raw game state, including the halfmove clock and repetition history.
+    Use `ReachableState` for claims about actual play from the initial position.
+    Constructing this record alone does not validate its fields. -/
 structure GameState where
   position : Position
-  /-- Half-moves (plies) elapsed since the last pawn move or capture.
+  /-- Halfmoves (plies) elapsed since the last pawn move or capture.
       `100` corresponds to 50 full moves by each side; `150` to 75 full moves. -/
   halfMoveClock : Nat
   /-- All `PositionKey`s that have occurred in the game so far, including the current
@@ -44,15 +46,16 @@ def isPawnMove (pos : Position) (m : Move) : Bool :=
 def isCapture (pos : Position) (m : Move) : Bool :=
   (pos.board m.toSq).isSome || decide (IsEnPassantMove pos m)
 
-/-- Whether `m` resets the 50/75-move half-move clock (pawn move or capture). -/
-def isIrreversibleMove (pos : Position) (m : Move) : Bool :=
+/-- Whether `m` resets the 50/75-move halfmove clock (pawn move or capture). -/
+def resetsHalfMoveClock (pos : Position) (m : Move) : Bool :=
   isPawnMove pos m || isCapture pos m
 
-/-- Advance the `GameState` by executing move `m`. -/
+/-- Apply a move without checking legality or whether the game is over.
+    Use `replay` to build a reachable state from a certified move list. -/
 def stepState (s : GameState) (m : Move) : GameState :=
   let nextPos := applyMove s.position m
   { position := nextPos
-    halfMoveClock := if isIrreversibleMove s.position m then 0 else s.halfMoveClock + 1
+    halfMoveClock := if resetsHalfMoveClock s.position m then 0 else s.halfMoveClock + 1
     history := positionKey nextPos :: s.history }
 
 /-- Number of times the current position (in the FIDE Art. 9.2.3 sense) has appeared
@@ -172,6 +175,22 @@ theorem Ongoing.halfMoveClock_lt {s : GameState} (h : Ongoing s) : s.halfMoveClo
   · exact hlt
   · exact absurd ⟨_, AutomaticOutcome.seventyFiveMoveRule h.not_checkmate (Nat.le_of_not_lt hlt)⟩ h
 
+/-- A legal continuation where mate remains possible rules out mate, stalemate
+    and a dead position at the source. The two bounds exclude automatic draws. -/
+theorem Ongoing.of_legalMove {s : GameState} {m : Move}
+    (hm : IsLegalMove s.position m) (hlive : ¬ IsDeadPosition (stepState s m).position)
+    (hrep : repetitionCount s < 5) (hclock : s.halfMoveClock < 150) : Ongoing s := by
+  rintro ⟨_, h⟩
+  cases h with
+  | checkmate h => exact h.2 ⟨m, hm⟩
+  | stalemate h => exact h.2 ⟨m, hm⟩
+  | deadPosition h =>
+    apply hlive
+    rintro ⟨q, hpath, hmate⟩
+    exact h ⟨q, .step m hm hpath, hmate⟩
+  | fivefoldRepetition _ h => exact Nat.not_le_of_lt hrep h
+  | seventyFiveMoveRule _ h => exact Nat.not_le_of_lt hclock h
+
 /-! ## Player Actions and Claimable Draws (FIDE Art. 9.2 & 9.3) -/
 
 /-- Whether the player to move may immediately claim a draw (FIDE Art. 9.2.2 or 9.3.2):
@@ -209,13 +228,16 @@ inductive Action where
   | claimDrawWithMove (m : Move)
   deriving DecidableEq, Repr
 
-/-- Legality of an action `a` in game state `s`. -/
-def IsLegalAction (s : GameState) (a : Action) : Prop :=
-  Ongoing s ∧
+/-- Conditions on the move or claim itself, assuming play is ongoing. -/
+def Action.ValidIn (a : Action) (s : GameState) : Prop :=
   match a with
   | .move m => IsLegalMove s.position m
   | .claimDrawNow => CanClaimDrawNow s
   | .claimDrawWithMove m => IsLegalMove s.position m ∧ CanClaimDrawAfter s m
+
+/-- An action is legal if play is ongoing and the move or claim is valid. -/
+def IsLegalAction (s : GameState) (a : Action) : Prop :=
+  Ongoing s ∧ a.ValidIn s
 
 /-- Game states reachable from `initialState` by legal moves while the game is ongoing. -/
 inductive ReachableState : GameState → Prop where
@@ -225,5 +247,53 @@ inductive ReachableState : GameState → Prop where
       Ongoing s →
       IsLegalMove s.position m →
       ReachableState (stepState s m)
+
+/-- A line is legal from `s` iff each move is legal in the ongoing state where it is played. -/
+def LegalLine : GameState → List Move → Prop
+  | _, [] => True
+  | s, m :: ms => IsLegalAction s (.move m) ∧ LegalLine (stepState s m) ms
+
+theorem ReachableState.replay {s : GameState} {ms : List Move}
+    (hs : ReachableState s) (h : LegalLine s ms) :
+    ReachableState (ms.foldl stepState s) := by
+  induction ms generalizing s with
+  | nil => exact hs
+  | cons m ms ih =>
+    obtain ⟨⟨hong, hleg⟩, rest⟩ := h
+    exact ih (.step m hs hong hleg) rest
+
+theorem LegalLine.append {s : GameState} {xs ys : List Move}
+    (hx : LegalLine s xs) (hy : LegalLine (xs.foldl stepState s) ys) :
+    LegalLine s (xs ++ ys) := by
+  induction xs generalizing s with
+  | nil => exact hy
+  | cons m ms ih => exact ⟨hx.1, ih hx.2 hy⟩
+
+/-- Every reachable state can be reconstructed by replaying a legal line. -/
+theorem ReachableState.exists_legalLine {s : GameState} (hs : ReachableState s) :
+    ∃ ms, LegalLine initialState ms ∧ ms.foldl stepState initialState = s := by
+  induction hs with
+  | initial => exact ⟨[], trivial, rfl⟩
+  | step m _ hong hm ih =>
+    obtain ⟨ms, hms, rfl⟩ := ih
+    exact ⟨ms ++ [m], hms.append (ys := [m]) ⟨⟨hong, hm⟩, trivial⟩, by simp⟩
+
+/-- Continue a certified game from any reachable state. -/
+def replayFrom (s : {t : GameState // ReachableState t}) (ms : List Move)
+    (h : LegalLine s.val ms) : {t : GameState // ReachableState t} :=
+  ⟨ms.foldl stepState s.val, s.property.replay h⟩
+
+@[simp] theorem replayFrom_val (s : {t : GameState // ReachableState t})
+    (ms : List Move) (h : LegalLine s.val ms) :
+    (replayFrom s ms h).val = ms.foldl stepState s.val := rfl
+
+/-- Reconstruct a state from a certified line. The board, clock, and history
+    come from the moves, so callers cannot supply inconsistent fields. -/
+def replay (ms : List Move) (h : LegalLine initialState ms) :
+    {s : GameState // ReachableState s} :=
+  replayFrom ⟨initialState, .initial⟩ ms h
+
+@[simp] theorem replay_val (ms : List Move) (h : LegalLine initialState ms) :
+    (replay ms h).val = ms.foldl stepState initialState := rfl
 
 end SolveChess
