@@ -1,0 +1,269 @@
+import SolveChess.Game
+
+/-! Executable regression checks for PLAN.md. These do not add axioms to the library. -/
+
+open SolveChess SolveChess.Square
+
+namespace PlanChecks
+
+def check (ok : Bool) (message : String) : IO Unit := do
+  unless ok do throw (IO.userError message)
+
+/-! ## Queen ending. Enumerate mate-in-two moves and test draw claims separately. -/
+
+def queenPosition (q bk : Square) : Position :=
+  ⟨((Board.empty.set c6 (some ⟨.white, .king⟩)).set q (some ⟨.white, .queen⟩)).set
+    bk (some ⟨.black, .king⟩), .white, .none, none⟩
+
+def fresh (p : Position) (clock : Nat) : GameState := ⟨p, clock, [positionKey p]⟩
+
+def root := queenPosition h2 a7
+def qc7 : Move := ⟨h2, c7, none⟩
+def ka8 : Move := ⟨a7, a8, none⟩
+def ka6 : Move := ⟨a7, a6, none⟩
+def qb2 : Move := ⟨h2, b2, none⟩
+def qh8 : Move := ⟨h2, h8, none⟩
+
+def declaration (s : GameState) : Bool :=
+  (legalMoves s.position).any fun m => decide (CanClaimDrawAfter s m)
+
+-- Specialized to the clock-97 fixtures below. The first two plies cannot
+-- reach 150 or a fifth occurrence. Checkmate on the third ply ends play.
+def matesInTwo (s : GameState) : List Move :=
+  (legalMoves s.position).filter fun m =>
+    let t := stepState s m
+    let replies := legalMoves t.position
+    !replies.isEmpty && !decide (CanClaimDrawNow t) && replies.all fun reply =>
+      let u := stepState t reply
+      !decide (CanClaimDrawAfter t reply) && (legalMoves u.position).any fun finish =>
+        decide (IsCheckmate (applyMove u.position finish))
+
+def checkMates (s : GameState) (expected : List Move) : IO Unit := do
+  let actual := matesInTwo s
+  check (actual.length == expected.length && expected.all actual.contains)
+    s!"Expected {repr expected}, found {repr actual}"
+
+def checkQueen : IO Unit := do
+  let moves := legalMoves root
+  check (moves.length == 27 && moves.all fun m => !decide (IsCheckmate (applyMove root m)))
+    "Expected 27 choices and no mate in one"
+  let start := fresh root 97
+  let t := stepState start qc7
+  let replies := legalMoves t.position
+  check (replies.length == 2 && replies.contains ka8 && replies.contains ka6)
+    "Unexpected reply to Qc7+"
+  for (reply, dst) in [(ka8, b7), (ka6, b6)] do
+    let u := stepState t reply
+    let finish : Move := ⟨c7, dst, none⟩
+    let v := stepState u finish
+    check (decide (IsLegalMove u.position finish ∧ IsCheckmate v.position) &&
+      v.halfMoveClock == 100) "Expected checkmate at 100"
+  let wins := [qb2, qc7, qh8]
+  checkMates start wins
+  for m in moves do
+    let next := stepState (fresh root 98) m
+    check (!decide (CanClaimDrawNow next) && declaration next)
+      s!"Expected a declared claim after {repr m}"
+
+  -- Return to the same position and clock by six legal moves.
+  let qh2 : Move := ⟨c7, h2, none⟩
+  let ka7 : Move := ⟨a8, a7, none⟩
+  let mut shuffled := fresh (queenPosition c7 a8) 91
+  for m in [qh2, ka7, qc7, ka8, qh2, ka7] do
+    check (decide (IsLegalMove shuffled.position m ∧ ¬ CanClaimDrawNow shuffled) &&
+      !declaration shuffled) s!"Illegal shuffle or premature claim at {repr m}"
+    shuffled := stepState shuffled m
+  check (shuffled.position == root && shuffled.halfMoveClock == 97 &&
+    repetitionCount shuffled == 2 && !decide (CanClaimDrawNow shuffled)) "Bad shuffle"
+  let repeated := stepState shuffled qc7
+  check (!decide (CanClaimDrawNow repeated) && decide (CanClaimDrawAfter repeated ka8) &&
+    repetitionCount (stepState repeated ka8) == 3) "Expected a claim by declaring Ka8"
+  checkMates shuffled [qb2, qh8]
+
+  -- Synthetic counterexample only. Seed two copies of a reply key per candidate.
+  let mut history := []
+  for m in wins do
+    let p := applyMove root m
+    let some r := (legalMoves p).head? | throw (IO.userError "Missing reply")
+    let k := positionKey (applyMove p r)
+    history := k :: k :: history
+  let seeded := { start with history := positionKey root :: history }
+  check (repetitionCount seeded == 1 && wins.all fun m => declaration (stepState seeded m))
+    "Expected three repetition defenses"
+  checkMates seeded []
+  IO.println "Queen: 3, 2 and 0 mate-in-two moves at 97. All 27 moves allow a declaration at 98."
+
+/-! ## Corner defense. Enumerate boards and turns, ignoring draw counters. -/
+
+def boardFor (wk bk pawn : Square) : Board :=
+  ((Board.empty.set wk (some ⟨.white, .king⟩)).set bk (some ⟨.black, .king⟩)).set
+    pawn (some ⟨.white, .pawn⟩)
+
+def corner : List Square := [a7, a8, b8]
+def fileA : List Square := [a2, a3, a4, a5, a6, a7]
+
+def inFamily (p : Position) : Bool :=
+  let wk := Square.all.filter fun sq => p.board sq == some ⟨.white, .king⟩
+  let bk := Square.all.filter fun sq => p.board sq == some ⟨.black, .king⟩
+  let pawns := Square.all.filter fun sq => p.board sq == some ⟨.white, .pawn⟩
+  match wk, bk, pawns with
+  | [w], [b], [a] =>
+    corner.contains b && fileA.contains a && p.board == boardFor w b a &&
+      !decide (InCheck p.board p.sideToMove.opponent)
+  | _, _, _ => false
+
+def checkCorner : IO Unit := do
+  let mut positions := 0
+  let mut whiteTurns := 0
+  let mut moves := 0
+  let mut defenses := 0
+  let mut stalemates := 0
+  let mut captures := 0
+  for pawn in fileA do
+    for bk in corner do
+      for wk in Square.all do
+        if wk == bk || wk == pawn || bk == pawn then continue
+        for turn in [Color.white, Color.black] do
+          let p : Position := ⟨boardFor wk bk pawn, turn, .none, none⟩
+          if decide (InCheck p.board turn.opponent) then continue
+          positions := positions + 1
+          if turn == .white then whiteTurns := whiteTurns + 1
+          let choices := legalMoves p
+          if choices.isEmpty then
+            check (turn == .black && decide (IsStalemate p)) "Unexpected mate or White stalemate"
+            stalemates := stalemates + 1
+          else if turn == .white then
+            for m in choices do
+              check (inFamily (applyMove p m)) s!"White escaped with {repr m}"
+              moves := moves + 1
+          else
+            let dst := if bk != a8 then a8 else if choices.contains ⟨bk, b8, none⟩ then b8 else a7
+            let m : Move := ⟨bk, dst, none⟩
+            check (choices.contains m) "Invalid defense"
+            let q := applyMove p m
+            if dst == pawn then
+              let bare := (Board.empty.set wk (some ⟨.white, .king⟩)).set dst (some ⟨.black, .king⟩)
+              check (q.board == bare && !decide (InCheck q.board .black)) "Not bare kings"
+              captures := captures + 1
+            else
+              check (inFamily q) "Black left the corner"
+            defenses := defenses + 1
+  IO.println s!"Corner: {positions} boards and turns, {moves} White moves, {defenses} defenses, {captures} captures, {stalemates} stalemates"
+  check (positions == 1910 && whiteTurns == 926 && moves == 6916 && defenses == 982 &&
+    captures == 58 && stalemates == 2) "Corner counts changed"
+  let p : Position := ⟨(boardFor d5 a8 a7).set b6 (some ⟨.white, .bishop⟩), .black, .none, none⟩
+  check (legalMoves p == [⟨a8, b7, none⟩]) "Bishop counterexample failed"
+  IO.println "With the bishop on b6 the only legal reply is Kb7."
+
+/-! ## Reference move counts -/
+
+-- The five additional fixtures all have White to move and no en passant target.
+-- Only the board layout needs decoding. Reject malformed ranks and piece names.
+def fixture (layout : String) (rights : CastlingRights) : IO Position := do
+  let mut cells := #[]
+  let rows := layout.splitOn "/"
+  check (rows.length == 8) "Expected eight ranks"
+  for row in rows.reverse do
+    let start := cells.size
+    for ch in row.toList do
+      if '1' ≤ ch && ch ≤ '8' then
+        cells := cells ++ Array.replicate (ch.toNat - '0'.toNat) none
+      else
+        let kind : PieceKind ← match ch.toLower with
+          | 'k' => pure .king
+          | 'q' => pure .queen
+          | 'r' => pure .rook
+          | 'b' => pure .bishop
+          | 'n' => pure .knight
+          | 'p' => pure .pawn
+          | _ => throw (IO.userError s!"Unknown piece {ch}")
+        cells := cells.push (some (Piece.mk (if ch.isUpper then .white else .black) kind))
+    check (cells.size == start + 8) s!"Invalid rank {row}"
+  return ⟨Board.mk (fun sq => cells[sq.rank.val * 8 + sq.file.val]!), .white, rights, none⟩
+
+def perft (p : Position) : Nat → Nat
+  | 0 => 1
+  | 1 => (legalMoves p).length
+  | n + 2 => (legalMoves p).foldl (fun acc m => acc + perft (applyMove p m) (n + 1)) 0
+
+def checkPerft (name : String) (p : Position) (counts : List Nat) : IO Unit := do
+  for (expected, depth) in counts.zipIdx 1 do
+    let start ← IO.monoMsNow
+    let leaves := perft p depth
+    check (leaves == expected) s!"{name} depth {depth} expected {expected}, got {leaves}"
+    IO.println s!"{name} depth {depth}  {leaves} leaves  {(← IO.monoMsNow) - start} ms"
+    (← IO.getStdout).flush
+
+def referenceCounts (deep : Bool) : IO Unit := do
+  checkPerft "Start" initialPosition ([20, 400, 8902] ++ if deep then [197281, 4865609] else [])
+  checkPerft "Kiwipete" (← fixture
+    "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R" .all) [48, 2039, 97862]
+  checkPerft "Position 3" (← fixture
+    "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8" .none) [14, 191, 2812, 43238]
+  checkPerft "Position 4" (← fixture
+    "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1"
+    ⟨false, false, true, true⟩) [6, 264, 9467]
+  checkPerft "Position 5" (← fixture
+    "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R" ⟨true, true, false, false⟩)
+    [44, 1486, 62379]
+  checkPerft "Position 6" (← fixture
+    "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1" .none)
+    [46, 2079, 89890]
+
+/-! ## Optional comparison with python-chess (checks/compare.py) -/
+
+def squareName (s : Square) : String :=
+  String.singleton (Char.ofNat (97 + s.file.val)) ++ toString (s.rank.val + 1)
+
+def moveName (m : Move) : String :=
+  squareName m.fromSq ++ squareName m.toSq ++
+    match m.promotion with
+    | none => ""
+    | some .queen => "q"
+    | some .rook => "r"
+    | some .bishop => "b"
+    | some .knight => "n"
+
+def describe (s : GameState) : String :=
+  let p := s.position
+  let k := positionKey p
+  let cr := k.castling
+  let rights := (if cr.whiteKingSide then "K" else "") ++ (if cr.whiteQueenSide then "Q" else "") ++
+    (if cr.blackKingSide then "k" else "") ++ (if cr.blackQueenSide then "q" else "")
+  let ep := fun (sq : Option Square) => (sq.map squareName).getD "-"
+  String.intercalate " " [if p.sideToMove == .white then "w" else "b",
+    if rights.isEmpty then "-" else rights, ep p.enPassant, ep k.effectiveEnPassant,
+    toString s.halfMoveClock, toString (repetitionCount s), toString (decide (CanClaimDrawNow s)),
+    toString (decide (InCheck p.board p.sideToMove)), toString (decide (IsCheckmate p)),
+    toString (decide (IsStalemate p))]
+
+def compareGames : IO Unit := do
+  let input ← IO.getStdin
+  let mut state := initialState
+  let mut count := 0
+  repeat
+    let line ← input.getLine
+    if line.isEmpty then break
+    if line.trimAscii.isEmpty then
+      state := initialState
+      continue
+    let [uci, layout, expected] := line.trimAscii.toString.splitOn "|" |
+      throw (IO.userError "Expected move, layout and state")
+    let some m := (legalMoves state.position).find? (fun m => moveName m == uci) |
+      throw (IO.userError s!"Unexpected move {uci} at transition {count}")
+    state := stepState state m
+    let reference ← fixture layout .none
+    check (state.position.board == reference.board && describe state == expected)
+      s!"Mismatch at transition {count} after {uci}. Expected {layout} {expected}, got {describe state}"
+    count := count + 1
+  check (count > 0) "No game data"
+  IO.println s!"Matched {count} transitions against python-chess."
+
+end PlanChecks
+
+def main (args : List String) : IO Unit := do
+  if args == ["--games"] then return ← PlanChecks.compareGames
+  PlanChecks.check (args == [] || args == ["--deep"]) "Usage: lake exe planChecks [--deep|--games]"
+  PlanChecks.checkQueen
+  PlanChecks.checkCorner
+  PlanChecks.referenceCounts (args == ["--deep"])
