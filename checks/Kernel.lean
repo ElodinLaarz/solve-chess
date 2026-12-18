@@ -1,4 +1,4 @@
-import SolveChess.Solution
+import SolveChess.Defense
 import PlanChecks
 
 /-! Proof experiments for PLAN.md. Run after `lake build planChecks` and `lake build`.
@@ -15,29 +15,12 @@ theorem safe {c : Color} (inside : Position → Prop) (choose : Position → Mov
       IsLegalMove p (choose p) ∧ inside (applyMove p (choose p)))
     (other : ∀ p, inside p → p.sideToMove ≠ c → ∀ m, IsLegalMove p m → inside (applyMove p m))
     (s : GameState) (hs : inside s.position) :
-    ForcesAtLeastDraw c (fun t => .move (choose t.position)) s := by
-  by_cases terminal : ∃ o, AutomaticOutcome s o
-  · obtain ⟨o, ho⟩ := terminal
-    refine .terminal ho ?_
-    cases ho with
-    | checkmate mate =>
-      have h : s.position.sideToMove ≠ c := fun side => safeKing _ hs side mate
-      have eq : s.position.sideToMove.opponent = c := by
-        cases he : s.position.sideToMove <;> cases c <;> simp_all [Color.opponent]
-      exact .inl (congrArg winnerOf eq)
-    | _ => exact .inr rfl
-  have live : Ongoing s := terminal
-  have step (m : Move) (hm : IsLegalMove s.position m) (next : inside (applyMove s.position m)) :=
-    safe inside choose safeKing own other (stepState s m) next
-  by_cases turn : s.position.sideToMove = c
-  · obtain ⟨hm, next⟩ := own _ hs turn live.hasLegalMove
-    exact .ownMove live turn rfl hm (step _ hm next)
-  · have side : s.position.sideToMove = c.opponent := by
-      cases he : s.position.sideToMove <;> cases c <;> simp_all [Color.opponent]
-    exact .oppTurn live side (fun _ => .inr rfl) (fun _ _ _ => .inr rfl)
-      (fun m hm => step m hm (other _ hs turn m hm))
-termination_by stateMeasure s
-decreasing_by exact stateMeasure_lt_of_ongoing live hm
+    ForcesAtLeastDraw c (fun t => .move (choose t.position)) s :=
+  .of_invariant inside choose safeKing
+    (fun p hp turn live =>
+      let h := own p hp turn live
+      ⟨h.1, .inl h.2⟩)
+    (fun p hp turn m hm => .inl (other p hp turn m hm)) s hs
 
 -- Measure these separately. The first two check identical propositions.
 theorem countDefault : (legalMoves root).length = 27 := by decide

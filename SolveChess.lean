@@ -3,6 +3,10 @@ import SolveChess.Rules
 import SolveChess.Game
 import SolveChess.Termination
 import SolveChess.Solution
+import SolveChess.BareKings
+import SolveChess.Defense
+import SolveChess.DefenseSearch
+import SolveChess.Corner
 import SolveChess.Examples
 
 /-!
@@ -27,6 +31,10 @@ tournament procedures):
   the solved outcome (`WeakSolution.outcome_unique`), and Zermelo's determinacy theorem
   for 2023 FIDE chess. `exists_weakSolution`, `exists_strongSolution` and
   `exists_unique_gameValue` use `Classical.choice` and leave the opening result unknown.
+- `SolveChess.BareKings` proves that nonadjacent kings alone are a dead position.
+- `SolveChess.Defense` checks finite tables and proves a non-losing guarantee.
+- `SolveChess.DefenseSearch` finds the greatest certifiable region within a seed.
+- `SolveChess.Corner` verifies Black's defense against a white a-pawn.
 - `SolveChess.Examples`: Executable strategies with proofs for a mate in one and a draw,
   plus checks for special moves, automatic endings, and draw claims.
 -/
