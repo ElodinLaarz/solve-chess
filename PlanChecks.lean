@@ -2,6 +2,7 @@ import SolveChess.Corner
 import SolveChess.ClockProfile
 import SolveChess.BoundExamples
 import SolveChess.DrawExamples
+import SolveChess.FastMoves
 
 /-! Executable regression checks for PLAN.md. These do not add axioms to the library. -/
 
@@ -385,6 +386,43 @@ def compareGames : IO Unit := do
   check (count > 0) "No game data"
   IO.println s!"Matched {count} transitions against python-chess."
 
+/-! ## The fast generator: same counts, same moves, and timings -/
+
+def fastPerft (p : Position) : Nat → Nat
+  | 0 => 1
+  | 1 => (fastLegalMoves p).length
+  | n + 2 => (fastLegalMoves p).foldl (fun acc m => acc + fastPerft (applyMove p m) (n + 1)) 0
+
+/-- Compare both generators at `p` and at every position within `depth` plies. -/
+def agreesTo (p : Position) : Nat → Bool
+  | 0 => Fast.agrees p
+  | n + 1 => Fast.agrees p && (legalMoves p).all fun m => agreesTo (applyMove p m) n
+
+def checkFastPerft (name : String) (p : Position) (counts : List Nat) : IO Unit := do
+  check (agreesTo p 1) s!"{name}: the generators disagree within one ply"
+  for (expected, depth) in counts.zipIdx 1 do
+    let start ← IO.monoMsNow
+    let leaves := fastPerft p depth
+    check (leaves == expected) s!"{name} depth {depth} expected {expected}, got {leaves} (fast)"
+    IO.println s!"{name} depth {depth}  {leaves} leaves  {(← IO.monoMsNow) - start} ms (fast)"
+    (← IO.getStdout).flush
+
+def fastReferenceCounts (deep : Bool) : IO Unit := do
+  checkFastPerft "Start" initialPosition ([20, 400, 8902] ++ if deep then [197281, 4865609] else [])
+  checkFastPerft "Kiwipete" (← fixture
+    "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R" .all) [48, 2039, 97862]
+  checkFastPerft "Position 3" (← fixture
+    "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8" .none) [14, 191, 2812, 43238]
+  checkFastPerft "Position 4" (← fixture
+    "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1"
+    ⟨false, false, true, true⟩) [6, 264, 9467]
+  checkFastPerft "Position 5" (← fixture
+    "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R" ⟨true, true, false, false⟩)
+    [44, 1486, 62379]
+  checkFastPerft "Position 6" (← fixture
+    "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1" .none)
+    [46, 2079, 89890]
+
 end PlanChecks
 
 def main (args : List String) : IO Unit := do
@@ -395,3 +433,4 @@ def main (args : List String) : IO Unit := do
   PlanChecks.checkRules
   PlanChecks.checkCorner
   PlanChecks.referenceCounts (args == ["--deep"])
+  PlanChecks.fastReferenceCounts (args == ["--deep"])
