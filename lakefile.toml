@@ -1,0 +1,6 @@
+name = "solve-chess"
+version = "0.1.0"
+defaultTargets = ["SolveChess"]
+
+[[lean_lib]]
+name = "SolveChess"
