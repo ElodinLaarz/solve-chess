@@ -12,6 +12,10 @@ import SolveChess.Frozen
 import SolveChess.FrozenPlay
 import SolveChess.ClockProfile
 import SolveChess.ClockExamples
+import SolveChess.Bounds
+import SolveChess.BoundPlay
+import SolveChess.BoundTable
+import SolveChess.BoundExamples
 
 /-!
 # SolveChess: A Lean 4 Formalization of Weakly Solving Chess
@@ -44,6 +48,11 @@ tournament procedures):
   that need no further history updates. The opening search remains infeasible.
 - `SolveChess.ClockProfile` encodes the result for all clocks in a byte.
 - `SolveChess.ClockExamples` classifies a queen ending for every clock and history.
+- `SolveChess.Bounds` proves that bounds on the last winning clock can be checked
+  one position at a time.
+- `SolveChess.BoundPlay` plays from such bounds without searching.
+- `SolveChess.BoundTable` checks finite tables through an untrusted index.
+- `SolveChess.BoundExamples` certifies a queen ending on both sides of its clock boundary.
 - `SolveChess.Examples`: Executable strategies with proofs for a mate in one and a draw,
   plus checks for special moves, automatic endings, and draw claims.
 -/

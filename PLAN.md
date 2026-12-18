@@ -135,46 +135,49 @@ the rules. Neither asserts reachability from the standard opening.
 The [compiled search](PlanChecks.lean) recovers a last winning clock of
 97 for the first two histories. It finds a draw at 97 for the third.
 [Lean also classifies a different queen ending](SolveChess/ClockExamples.lean)
-for every history and clock. The following two goals would give direct
-proofs for the 27-move fixture.
+for every history and clock.
 
-**Prove a reusable win.** For this position at clock at most 97, require
-fewer than five occurrences of the root and at most one previous
-occurrence of each key after `Qc7+`, `Qc7+ Ka8` and `Qc7+ Ka6`. Prove
-`ForcesWin` for the strategy that plays `Qc7+`, then `Qb7#` after
-`Ka8` or `Qb6#` after `Ka6`. At 97 Black's move would reach 99 and
-White mates on halfmove 100. Test that the shuffle fails the history
-precondition even though the board and clock agree.
+[Two bound tables](BOUNDS.md#a-worked-example) now prove both sides of
+the boundary for the 27-move fixture.
 
-**Prove the draw at 98.** After each of White's 27 first moves, Black
-has a legal non-capturing king move that would reach 100. When play is
-ongoing Black can declare it to claim a draw under
-[FIDE Article 9.3.1](https://handbook.fide.com/chapter/E012023).
-Use `legalMoves` to find the declaration. Prove Black's defense for
-any history and clock at least 98. White can guarantee at least a draw
-at every clock by playing the same mating line and accepting any draw.
-Combine the two guarantees into `SolutionFrom.draw` at 98.
+- **A reusable win.** [`BoundExamples.win`](SolveChess/BoundExamples.lean)
+  proves `ForcesWin` at any clock up to 97 from four entries. It allows
+  fewer than five occurrences of the root and at most one earlier
+  occurrence of each key after `Qc7+`, `Qc7+ Ka8` and `Qc7+ Ka6`.
+  The shuffle fails that precondition even though the board and clock agree.
+- **Black's draw from 98.** `BoundExamples.hold` proves Black's defense
+  for any history and any clock from 98 on. After each of White's 27
+  first moves, Black declares a quiet king move that would reach 100
+  under [FIDE Article 9.3.1](https://handbook.fide.com/chapter/E012023).
 
-### What the checker must prove
+**Complete the draw at 98.** White also needs a guarantee. Black has
+only a king and can never mate. Prove that as an upper bound of zero
+for any side with a lone king, then combine both guarantees into
+`SolutionFrom.draw`.
 
-Check a proposed strategy and a finite tree against `Guarantees`.
-Demand a legal chosen move on our turn and every legal reply on theirs.
-At a win node, derive a legal path to mate from the checked subtree.
-Require at least one move at each internal node, including opposing turns,
-so a stalemate cannot pass vacuously. The path rules out a dead position.
-Check the automatic draw limits and give mate precedence. No separate
-mating witness is needed. In a non-losing proof, a terminal draw suffices.
+### What the checker proves
 
-[`Frozen.test_iff`](SolveChess/FrozenPlay.lean) proves the value reduction
-with both immediate and declared claims. A move that first reaches a
-claimable boundary must mate to preserve a forced win. At the root a
+[`Table.checkLower` and `Table.checkUpper`](SolveChess/BoundTable.lean)
+check a table of [clock bounds](BOUNDS.md) in one pass. An entry demands
+a legal chosen move on our turn and every legal reply on theirs. Each
+internal node needs at least one legal move, including opposing turns,
+so a stalemate cannot pass vacuously. A winning entry leads to mate along
+a path of strictly rising bounds, which rules out a dead position.
+The entry respects the claim at 100 and the automatic draw at 150 and
+gives mate precedence. For a defense a draw claim or a terminal draw suffices.
+
+[`lower_sound` and `upper_sound`](SolveChess/Bounds.lean) connect an
+accepted table to [`Frozen.wins`](SolveChess/Frozen.lean).
+[`Frozen.test_iff`](SolveChess/FrozenPlay.lean) connects that search to
+the full rules with both immediate and declared claims. At the root a
 player may decline a claim. [`claimOrMate`](checks/Kernel.lean) illustrates
 the difference. After `Qc7+ Ka8` from 98, White can claim immediately
 or win with `Qb7#`.
 
-Reject the winning tree if `Ka6` is missing, an action is illegal, or
-Black can claim. Report the first failing line and reason. An unsupported
-case stays unknown.
+The [compiled checks](PlanChecks.lean) reject the winning table when
+`Ka6` is missing or a bound is one too high. The check returns only a
+Boolean. Reporting the first failing entry and the reason remains to be
+built. An unsupported case stays unknown.
 
 ### When can two lines share a proof?
 
@@ -191,11 +194,12 @@ excludes the index, proof and strategy data.
    that keys older than the most recent `halfMoveClock + 1` entries
    cannot recur. This needs a legal prefix, since arbitrary raw histories
    have no such guarantee.
-2. **Check shared proofs locally.** The [boundary checker](SolveChess/ClockProfile.lean)
-   uses at most two root searches per byte. Each search still explores
-   continuations recursively. Replace those calls with lookups in a
-   proposed table. Prove that local checks on successor bytes suffice
-   even when the position graph has cycles.
+2. **Check shared proofs locally.** Done for a fixed set.
+   [Bound tables](BOUNDS.md) replace the two root searches per byte with
+   lookups of the entries one move away. Local checks suffice even though
+   the position graph has cycles, because a position and clock never
+   repeat. Still to prove: every exact table passes the check, and one
+   byte per key yields all four bounds.
 3. **Measure reuse.** Compare a cache indexed by the full game state
    with one using the proved reduction on the same search. Count keys,
    bytes, cache hits, evaluation time and verification time. Use
@@ -226,8 +230,11 @@ these approximate times with one worker, excluding imports.
 | Count White's 27 legal moves with `decide` | 2.24 | 0.45 positions |
 | Same count with `decide +kernel` | 0.82 | 1.2 positions |
 | Verify a declared claim after all 27 moves with `decide +kernel` | 3.70 | 7.3 replies |
+| Check a [4-entry lower table](SolveChess/BoundExamples.lean) with `decide +kernel` | 4.78 | 0.84 entries |
+| Check a 28-entry upper table with `decide +kernel` | 8.94 | 3.1 entries |
 
-These are different workloads. Even at 7.3 replies per second, a billion
+The last two rows come from `lake env lean -j1 --profile SolveChess/BoundExamples.lean`
+on a different machine. These are different workloads. Even at 7.3 replies per second, a billion
 similar checks take over four core-years. Try a bitboard generator and
 prove agreement with `legalMoves`. Report kernel-checked positions per
 second separately from compiled throughput on every experiment.
@@ -291,7 +298,8 @@ lake env lean -j1 --profile -DwarningAsError=true checks/Kernel.lean
 ```
 
 [CI](.github/workflows/lean.yml) runs the proofs and compiled checks.
-The latter include both endgames and 19 [reference perft counts](https://www.chessprogramming.org/Perft_Results)
+The latter include both endgames, both [bound tables](BOUNDS.md) with three
+corrupted copies, and 19 [reference perft counts](https://www.chessprogramming.org/Perft_Results)
 across six positions. Perft counts legal move sequences while ignoring
 draws. Run `lake exe planChecks --deep` for the initial position through
 depth five (4,865,609 leaves). The manual workflow also runs this test.

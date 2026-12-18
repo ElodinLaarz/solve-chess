@@ -1,5 +1,6 @@
 import SolveChess.Corner
 import SolveChess.ClockProfile
+import SolveChess.BoundExamples
 
 /-! Executable regression checks for PLAN.md. These do not add axioms to the library. -/
 
@@ -142,6 +143,45 @@ def checkQueen : IO Unit := do
   check (Frozen.check (Frozen.freeze mateInOne) mateInOne.position 150) "Expected cutoff 149"
   let elapsed := (← IO.monoMsNow) - begin
   IO.println s!"Frozen search: queen outcomes, actions and cutoff bytes passed in {elapsed} ms"
+
+/-! ## Bound tables. Check both queen certificates, corrupt them and play them out. -/
+
+def checkBounds : IO Unit := do
+  let empty : Frozen.Blocked := fun _ => false
+  let begin ← IO.monoMsNow
+  check (BoundExamples.winTable.checkLower empty .white) "The lower table was rejected"
+  check (BoundExamples.drawTable.checkUpper empty .white) "The upper table was rejected"
+  -- A bound of 99 at the root would claim a win at halfmove 98.
+  let high := Bounds.Table.ofList
+    [⟨BoundExamples.root, 99⟩, ⟨BoundExamples.afterCheck, 99⟩, ⟨BoundExamples.corner, 150⟩,
+      ⟨BoundExamples.edge, 150⟩]
+  check (!high.checkLower empty .white) "A lower bound one too high was accepted"
+  let missing := Bounds.Table.ofList
+    [⟨BoundExamples.root, 98⟩, ⟨BoundExamples.afterCheck, 99⟩, ⟨BoundExamples.corner, 150⟩]
+  check (!missing.checkLower empty .white) "A table without the reply Ka6 was accepted"
+  let replies := (legalMoves BoundExamples.root).map fun m =>
+    (⟨applyMove BoundExamples.root m, 99⟩ : Bounds.Entry)
+  let low := Bounds.Table.ofList (⟨BoundExamples.root, 97⟩ :: replies)
+  check (!low.checkUpper empty .white) "An upper bound one too low was accepted"
+  let attack := Bounds.attack empty .white BoundExamples.winTable.lower
+  for clock in [0, 50, 97] do
+    let s := fresh BoundExamples.root clock
+    let .move first := attack s | throw (IO.userError "Expected a move from the table")
+    check (first == qc7) "Expected Qc7+"
+    let t := stepState s first
+    check (!declaration t) s!"Black could claim at clock {clock}"
+    for r in legalMoves t.position do
+      let u := stepState t r
+      let .move last := attack u | throw (IO.userError "Expected a mating move")
+      check (decide (IsLegalMove u.position last ∧ IsCheckmate (stepState u last).position))
+        s!"No mate after {repr r} at clock {clock}"
+  let draw := fresh BoundExamples.root 98
+  let defend := Bounds.defend empty .white BoundExamples.drawTable.upper (Frozen.claimLimit draw)
+  for a in legalMoves BoundExamples.root do
+    let next := stepState draw a
+    check (drawingReply next (defend next)) s!"Invalid table defense after {repr a}"
+  let elapsed := (← IO.monoMsNow) - begin
+  IO.println s!"Bound tables: 4 and 28 entries accepted, 3 corrupted tables rejected, play checked in {elapsed} ms"
 
 /-! ## Corner defense. Enumerate boards and turns, ignoring draw counters. -/
 
@@ -330,5 +370,6 @@ def main (args : List String) : IO Unit := do
   if args == ["--games"] then return ← PlanChecks.compareGames
   PlanChecks.check (args == [] || args == ["--deep"]) "Usage: lake exe planChecks [--deep|--games]"
   PlanChecks.checkQueen
+  PlanChecks.checkBounds
   PlanChecks.checkCorner
   PlanChecks.referenceCounts (args == ["--deep"])
