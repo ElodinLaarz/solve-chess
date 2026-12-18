@@ -1582,3 +1582,6 @@ end Fast
 #guard Fast.agrees (applyMove initialPosition ⟨Square.e2, Square.e4, none⟩)
 
 end SolveChess
+
+/-- info: 'SolveChess.fastLegalMoves' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.fastLegalMoves

@@ -299,3 +299,6 @@ theorem solveLone_outcome {gen : Position → List Move} (ok : Accepted .white t
 end Table
 
 end SolveChess.Bounds
+
+/-- info: 'SolveChess.Bounds.Table.exactOkWith' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Bounds.Table.exactOkWith
