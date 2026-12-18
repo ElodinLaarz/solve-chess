@@ -1,4 +1,4 @@
-import SolveChess.Game
+import SolveChess.Corner
 
 /-! Executable regression checks for PLAN.md. These do not add axioms to the library. -/
 
@@ -131,6 +131,7 @@ def checkCorner : IO Unit := do
           let choices := legalMoves p
           if choices.isEmpty then
             check (turn == .black && decide (IsStalemate p)) "Unexpected mate or White stalemate"
+            check (Defense.lookup Corner.table p == none) "Stored move in a stalemate"
             stalemates := stalemates + 1
           else if turn == .white then
             for m in choices do
@@ -140,6 +141,7 @@ def checkCorner : IO Unit := do
             let dst := if bk != a8 then a8 else if choices.contains ⟨bk, b8, none⟩ then b8 else a7
             let m : Move := ⟨bk, dst, none⟩
             check (choices.contains m) "Invalid defense"
+            check (Defense.lookup Corner.table p == some m) "Stored move disagrees with corner rule"
             let q := applyMove p m
             if dst == pawn then
               let bare := (Board.empty.set wk (some ⟨.white, .king⟩)).set dst (some ⟨.black, .king⟩)
@@ -151,6 +153,19 @@ def checkCorner : IO Unit := do
   IO.println s!"Corner: {positions} boards and turns, {moves} White moves, {defenses} defenses, {captures} captures, {stalemates} stalemates"
   check (positions == 1910 && whiteTurns == 926 && moves == 6916 && defenses == 982 &&
     captures == 58 && stalemates == 2) "Corner counts changed"
+  -- Cross-check the certificate against the independent enumeration above.
+  check (Corner.table.length == positions) "Unexpected certificate size"
+  let root := Corner.position e1 a8 a2 .white
+  let start ← IO.monoMsNow
+  check (Defense.check .black Corner.table root) "Rejected corner certificate"
+  IO.println s!"Verified all {positions} corner rows in {(← IO.monoMsNow) - start} ms"
+  let searchStart ← IO.monoMsNow
+  let generated := Defense.search .black Corner.seed
+  check (generated.length == positions) "Search lost part of the corner region"
+  let verifyStart ← IO.monoMsNow
+  check (Defense.check .black generated root) "Search produced an invalid certificate"
+  let elapsed := (← IO.monoMsNow) - verifyStart
+  IO.println s!"Found {positions} rows in {verifyStart - searchStart} ms, checked in {elapsed} ms"
   let p : Position := ⟨(boardFor d5 a8 a7).set b6 (some ⟨.white, .bishop⟩), .black, .none, none⟩
   check (legalMoves p == [⟨a8, b7, none⟩]) "Bishop counterexample failed"
   IO.println "With the bishop on b6 the only legal reply is Kb7."

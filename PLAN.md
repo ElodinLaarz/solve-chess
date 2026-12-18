@@ -15,15 +15,17 @@ already solve tells us little about that gap. Measure coverage where search stal
 ## How can we check a defense?
 
 Fix a defender, a set of positions and an executable rule that picks a
-move from the position. Include the side to move, castling rights and
-en passant information. Check three conditions.
+move from the position. Compare positions by `positionKey`, which includes
+the board, side to move, effective castling rights and legal en passant
+opportunities. Check three conditions.
 
 1. The defender is never checkmated in the set.
-2. On the defender's turn, if any legal move exists, the chosen move is
-   legal and its successor belongs to the set.
-3. On the opponent's turn, **every** legal move stays in the set.
+2. On the defender's turn, if any legal move exists, the chosen move must
+   be legal. It must stay in the set or reach a proved dead position.
+3. On the opponent's turn, **every** legal move satisfies the same
+   condition on its destination.
 
-[`PlanChecks.safe`](checks/Kernel.lean) proves that these conditions imply
+[`ForcesAtLeastDraw.of_invariant`](SolveChess/Defense.lean) proves that these conditions imply
 `ForcesAtLeastDraw` from **every** game state whose position belongs to
 the set, for any halfmove clock and history. An automatic ending can only
 be a draw or a win for the defender. Any valid opposing claim gives a
@@ -32,17 +34,35 @@ strictly decreases on every move, so even a repeating defense terminates.
 The proof splits on whether play has ended. The strategy never has to
 decide whether a position is dead.
 
-Build the first checker for a finite table. Use its stored moves as the
-strategy, and [`legalMoves`](SolveChess/Rules.lean) to check closure.
-Prove once that passing these checks supplies the three hypotheses above.
-Reject a missing start, an illegal prescription, a losing terminal or
-an uncovered reply. Test each failure by corrupting a passing table.
+[`Defense.check`](SolveChess/Defense.lean) checks a finite table. It requires
+a row for the start and checks every row, including duplicates. A defender
+row must give a legal move unless the defender is stalemated. An opponent
+row lists no move. The checker gets all replies from
+[`legalMoves`](SolveChess/Rules.lean). The only exit it recognizes outside
+the table is [nonadjacent kings alone](SolveChess/BareKings.lean).
+`Defense.sound` connects acceptance to the three conditions above.
+[Tests](SolveChess/Examples.lean) corrupt a passing table to exercise
+missing starts, illegal moves, checkmate against the defender, uncovered
+replies and a bad duplicate.
 
-Entries can be checked independently. A table, a geometric rule and a
-verified ending can each lead into **their union**. Fix a computable
-choice of rule on overlaps and check its move. This is how a forward
-proof can use a backward result. Some defenses depend on claims or the
-clock. Failure to find a safe set leaves the result unknown.
+### How do we find a table?
+
+Start with candidate positions and ignore any suggested moves. In each
+round, remove a defender position if it has no safe move unless the
+defender is stalemated. Remove an opponent position if even one reply escapes.
+Repeat until no position disappears, then choose one safe move per
+defender turn that needs one.
+
+[`Defense.search_valid` and `Defense.search_greatest`](SolveChess/DefenseSearch.lean)
+prove that this procedure returns a valid table and keeps every position
+that any valid table within the candidates can cover. This is a greatest
+fixed point **relative to the candidates and the allowed exits**.
+A removed position might have a defense outside the set or depend on a
+draw claim. Its value remains unknown.
+
+Next, let a table, a geometric rule and a verified ending each lead into
+**their union**. Fix a computable choice of rule on overlaps and check its
+move. This would let a forward proof use a backward result.
 
 ## Calibrate the checker on the corner defense
 
@@ -64,14 +84,22 @@ placement and turn once.
 | Prescriptions that capture the pawn | 58 |
 | Stalemates | 2 |
 
-These counts calibrate the checker. They establish neither a general
-theorem nor a compression ratio. Prove closure twice, by finite case
-analysis in Lean and from square geometry, as in this
-[machine-checked rook ending](https://lmcs.episciences.org/5328/). Compare proof bytes and
-checking time. Account for all admitted flags, including a harmless
-en passant target after a double push. For the 58 captures, extend the
-set to legal bare kings. A set closed under **all** moves by **both**
-players and containing no mate consists entirely of dead positions.
+[`Corner.valid`](SolveChess/Corner.lean) proves closure using square
+geometry. In particular, a pawn on a7 cannot advance. Black's king either
+blocks a8 or would already be in check on b8 when it was White's turn.
+Captures leave bare kings. With no rooks or black pawns, even an en
+passant target left by a double push cannot change the available moves.
+`Corner.non_losing` proves Black's guarantee for every admitted position,
+clock and history.
+
+Erase the moves and [the search](SolveChess/DefenseSearch.lean) recovers
+all 1,910 positions. `Corner.search_non_losing` proves the resulting
+strategy works even if it chooses different moves. The executable also
+compares the stored rule with the enumeration above and times search
+and verification separately. These timings measure compiled code.
+For a comparison of proof sizes and kernel times, a second proof by
+exhaustive enumeration remains to be built. Compare it with the geometric
+proof, as in this [machine-checked rook ending](https://lmcs.episciences.org/5328/).
 
 As a negative test, put White's king on d5, bishop on b6, pawn on a7 and
 Black's king on a8. Black must play `Kb7`. This refutes the three-square

@@ -9,9 +9,10 @@ player can follow from the first move. Proving the outcome alone would be an
 *ultra-weak solution*. A *strong solution* would also give optimal play from
 every legal position.
 
-The [research plan](PLAN.md) starts with a checker for defensive strategies.
-It uses a corner defense to test the checker and a queen ending to show
-when a winning strategy depends on the game's history.
+Our first [verified defense](#defensive-certificates) keeps Black safe
+against a white a-pawn in 1,910 positions. The [research plan](PLAN.md)
+asks how far this method can reach and when a strategy needs to know
+the game's history.
 
 ## What would prove each result?
 
@@ -91,6 +92,36 @@ en passant flags, or an arbitrary clock or history. For example, a board
 can lack a king. A proof about such a state applies only under those
 assumptions.
 
+### Defensive certificates
+
+A defense table gives one move on each live defender turn and covers every
+legal reply on the opponent's turn. [`Defense.check`](SolveChess/Defense.lean)
+checks the starting position and every row. `Defense.sound` proves that
+the resulting strategy guarantees at least a draw, for any halfmove
+clock and repetition history.
+
+For example, put White's king on e1, White's pawn on a4 and Black's
+king on a8. Black plays `Kb8`. Lean checks the continuation against every
+legal White response.
+
+```lean
+import SolveChess
+open SolveChess SolveChess.Square
+
+#guard Corner.defend ⟨Corner.position e1 a8 a4 .black, 0, []⟩ == .move ⟨a8, b8, none⟩
+
+example (clock : Nat) (past : List PositionKey) :
+    ForcesAtLeastDraw .black Corner.defend ⟨Corner.position e1 a8 a4 .black, clock, past⟩ :=
+  Corner.non_losing ⟨e1, a8, a4, rfl, by change Corner.Admissible e1 a8 a4 .black; decide⟩
+```
+
+[`Corner.non_losing`](SolveChess/Corner.lean) covers either turn, every
+admissible White king square, a pawn on a2 through a7 and Black's king
+on a7, a8 or b8. [`Defense.search`](SolveChess/DefenseSearch.lean) also
+finds a defense from just those positions. `Corner.search_non_losing`
+proves its guarantee. Both results concern Black alone. A proof of a
+draw would also need a strategy for White.
+
 ### Modules
 
 | Module | What it covers |
@@ -100,6 +131,10 @@ assumptions.
 | [Game](SolveChess/Game.lean) | Game state, move history, automatic endings, draw claims, and certified replay |
 | [Termination](SolveChess/Termination.lean) | Proof that every legal move in an ongoing game strictly decreases `stateMeasure`, so every game ends |
 | [Solution](SolveChess/Solution.lean) | Strategies, guarantees, solution types, uniqueness of the outcome, and determinacy |
+| [BareKings](SolveChess/BareKings.lean) | Proof that nonadjacent kings alone form a dead position |
+| [Defense](SolveChess/Defense.lean) | Finite defense tables, executable strategy and soundness proof |
+| [DefenseSearch](SolveChess/DefenseSearch.lean) | Greatest fixed point within a finite set of candidate positions |
+| [Corner](SolveChess/Corner.lean) | Proofs for the prescribed and automatically generated corner defenses |
 | [Examples](SolveChess/Examples.lean) | Verified mate and draw strategies, move counts, castling, en passant, promotions, stalemate, dead positions, and draw rules |
 
 Run the proofs and examples with the pinned Lean toolchain. The project

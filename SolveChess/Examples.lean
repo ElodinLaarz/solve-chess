@@ -1,4 +1,5 @@
 import SolveChess.Solution
+import SolveChess.Corner
 
 /-!
 # Kernel-Verified Sanity Checks of the Chess Formalization
@@ -377,109 +378,11 @@ def kingVsKingPos : Position where
   castling := CastlingRights.none
   enPassant := none
 
-private def OnlyNonAdjacentKings (b : Board) : Prop :=
-  (∀ sq p, b sq = some p → p.kind = .king) ∧
-  ¬ InCheck b .white ∧ ¬ InCheck b .black
-
-private theorem kingAttacks_symm (b : Board) (c₁ c₂ : Color) (s₁ s₂ : Square) :
-    PieceAttacks b ⟨c₁, .king⟩ s₁ s₂ → PieceAttacks b ⟨c₂, .king⟩ s₂ s₁ := by
-  rintro ⟨hne, hdf, hdr⟩
-  refine ⟨Ne.symm hne, ?_, ?_⟩ <;> simp only [Square.fileDiff, Square.rankDiff] at hdf hdr ⊢ <;> omega
-
-private theorem onlyNonAdjacentKings_step {pos : Position} {m : Move}
-    (hinv : OnlyNonAdjacentKings pos.board) (hleg : IsLegalMove pos m) :
-    OnlyNonAdjacentKings (applyMove pos m).board := by
-  rcases hinv with ⟨honly, _, _⟩
-  rcases hleg with ⟨hpseudo, hnochk⟩
-  rcases hpseudo with ⟨hne, _, hfromSpec⟩
-  cases hfrom : pos.board m.fromSq with
-  | none => simp [hfrom] at hfromSpec
-  | some piece =>
-    simp only [hfrom] at hfromSpec
-    rcases hfromSpec with ⟨hcol, hkindSpec⟩
-    have hpk : piece.kind = .king := honly m.fromSq piece hfrom
-    simp only [hpk] at hkindSpec
-    have hnotCastle : ¬ IsCastleMove pos m := by
-      rintro ⟨_, hcases⟩
-      cases hs : pos.sideToMove <;>
-        simp only [hs, effectiveCastling, decide_eq_true_eq] at hcases <;>
-        rcases hcases with ⟨⟨_, _, hr⟩, _⟩ | ⟨⟨_, _, hr⟩, _⟩ <;>
-        exact absurd (honly _ _ hr) (by decide)
-    have hnorm : m.promotion = none ∧ PieceAttacks pos.board piece m.fromSq m.toSq :=
-      hkindSpec.resolve_right hnotCastle
-    have hnotDiff2 : (Square.fileDiff m.fromSq m.toSq).natAbs ≠ 2 := by
-      intro h2
-      have h1 := hnorm.2
-      simp only [PieceAttacks, hpk] at h1
-      omega
-    have hboard : (applyMove pos m).board =
-        (pos.board.set m.fromSq none).set m.toSq (some piece) := by
-      unfold applyMove applyBoard
-      rw [hfrom]
-      cases piece
-      simp_all
-    have honly' : ∀ sq p, (applyMove pos m).board sq = some p → p.kind = .king := by
-      intro sq p hsq
-      rw [hboard] at hsq
-      by_cases h1 : sq = m.toSq
-      · subst h1
-        rw [Board.set_same] at hsq
-        injection hsq with hp
-        rw [← hp]
-        exact hpk
-      · rw [Board.set_ne _ _ h1] at hsq
-        by_cases h2 : sq = m.fromSq
-        · subst h2; rw [Board.set_same] at hsq; contradiction
-        · rw [Board.set_ne _ _ h2] at hsq
-          exact honly sq p hsq
-    have hnochk_opp : ¬ InCheck (applyMove pos m).board pos.sideToMove.opponent := by
-      rintro ⟨sqOpp, hsqOpp, ⟨sqSelf, hsqSelf⟩⟩
-      cases hval : (applyMove pos m).board sqSelf with
-      | none => simp [hval] at hsqSelf
-      | some pSelf =>
-        simp only [hval, Color.opponent_opponent] at hsqSelf
-        rcases hsqSelf with ⟨hpcol, hpatt⟩
-        have hpkSelf : pSelf.kind = .king := honly' sqSelf pSelf hval
-        have hpeq : pSelf = ⟨pos.sideToMove, .king⟩ := by
-          cases pSelf; simp_all
-        rw [hpeq] at hpatt hval
-        apply hnochk
-        refine ⟨sqSelf, hval, ⟨sqOpp, ?_⟩⟩
-        rw [hsqOpp]
-        exact ⟨rfl, kingAttacks_symm _ _ _ _ _ hpatt⟩
-    refine ⟨honly', ?_, ?_⟩
-    · cases hs : pos.sideToMove
-      · simpa [hs] using hnochk
-      · simpa [hs, Color.opponent] using hnochk_opp
-    · cases hs : pos.sideToMove
-      · simpa [hs, Color.opponent] using hnochk_opp
-      · simpa [hs] using hnochk
-
-private theorem onlyNonAdjacentKings_reachable {p q : Position}
-    (hinv : OnlyNonAdjacentKings p.board) (hreach : LegalReachable p q) :
-    OnlyNonAdjacentKings q.board := by
-  induction hreach with
-  | refl _ => exact hinv
-  | step m hleg _ ih => exact ih (onlyNonAdjacentKings_step hinv hleg)
-
 /-- King vs. King is a dead position under FIDE Article 5.2.2:
     no series of legal moves can ever reach checkmate. -/
 theorem kingVsKing_is_deadPosition : IsDeadPosition kingVsKingPos := by
-  have hinit : OnlyNonAdjacentKings kingVsKingPos.board := by
-    refine ⟨?_, by decide, by decide⟩
-    intro sq p hsq
-    unfold kingVsKingPos at hsq
-    simp only [Board.set] at hsq
-    split at hsq
-    · injection hsq with hp; rw [← hp]
-    · split at hsq
-      · injection hsq with hp; rw [← hp]
-      · simp [Board.empty] at hsq
-  rintro ⟨q, hreach, ⟨hchk, _⟩⟩
-  rcases onlyNonAdjacentKings_reachable hinit hreach with ⟨_, hnw, hnb⟩
-  cases hs : q.sideToMove
-  · rw [hs] at hchk; exact hnw hchk
-  · rw [hs] at hchk; exact hnb hchk
+  apply OnlyNonAdjacentKings.dead
+  decide
 
 /-! ## Queenside castling and promotion -/
 
@@ -708,5 +611,75 @@ def claimSolution : SolutionFrom claimState :=
 /-- info: 'SolveChess.Examples.claimSolution' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms claimSolution
+
+/-! ## Defensive certificates and fixed-point search -/
+
+-- Black has only Ka7. White replies Qb7#, leaving Black with no move.
+-- A draw claim is fine for White's non-losing guarantee.
+open Defense
+
+def afterKa7 : Position := applyMove claimState.position move_Ka7
+def qb7 : Move := ⟨b5, b7, none⟩
+def defenseSample : Table :=
+  [⟨claimState.position, none⟩, ⟨afterKa7, some qb7⟩, ⟨applyMove afterKa7 qb7, none⟩]
+
+#guard check .white defenseSample claimState.position
+#guard strategy .white defenseSample (stepState claimState move_Ka7) == .move qb7
+
+-- A missing start, an illegal prescription, a losing mate and an uncovered reply.
+#guard !check .white defenseSample.tail claimState.position
+#guard !check .white (defenseSample.set 1 ⟨afterKa7, some move_e4⟩) claimState.position
+#guard !check .white (⟨foolsPos4, none⟩ :: defenseSample) claimState.position
+#guard !check .white (defenseSample.eraseIdx 1) claimState.position
+-- A valid first match cannot hide a bad duplicate.
+#guard !check .white (defenseSample ++ [⟨afterKa7, none⟩]) claimState.position
+
+-- Removing the final mate invalidates White's move first. Only the next
+-- round can see that Black's reply now leaves the region.
+#guard (prune .white (defenseSample.take 2)).length == 1
+#guard (search .white (defenseSample.take 2)).isEmpty
+#guard check .white (search .white (⟨foolsPos4, none⟩ :: defenseSample)) claimState.position
+
+-- Check both branches from a8, the return to a8 and the terminal exception.
+#guard Corner.defend ⟨Corner.position e1 a8 a2 .black, 0, []⟩ == .move ⟨a8, b8, none⟩
+#guard Corner.defend ⟨Corner.position e1 a8 a7 .black, 99, []⟩ == .move ⟨a8, a7, none⟩
+#guard Corner.defend ⟨Corner.position e1 b8 a7 .black, 149, []⟩ == .move ⟨b8, a8, none⟩
+#guard check .black [Corner.row a6 a8 a7 .black] (Corner.position a6 a8 a7 .black)
+
+-- Raw, ineffective fields and any clock or history are admitted.
+example (rights : CastlingRights) (ep : Option Square) (clock : Nat) (past : List PositionKey) :
+    ForcesAtLeastDraw .black Corner.defend
+      ⟨⟨Corner.board e1 a8 a4, .black, rights, ep⟩, clock, past⟩ :=
+  Corner.non_losing ⟨e1, a8, a4, rfl, by change Corner.Admissible e1 a8 a4 .black; decide⟩
+
+-- Computational data and the local certificate proof are independent of
+-- classical choice. Only the proof of the game guarantee splits on endings.
+/-- info: 'SolveChess.Defense.check' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Defense.check
+
+/-- info: 'SolveChess.Defense.search' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Defense.search
+
+/-- info: 'SolveChess.Defense.search_greatest' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Defense.search_greatest
+
+/-- info: 'SolveChess.Corner.defend' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Corner.defend
+
+/-- info: 'SolveChess.Corner.valid' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Corner.valid
+
+/-- info: 'SolveChess.Corner.search_accepted' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Corner.search_accepted
+
+/-- info: 'SolveChess.Corner.non_losing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Corner.non_losing
 
 end SolveChess.Examples
