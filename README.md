@@ -132,7 +132,9 @@ clock 98 first because we expect a short win. Both produce the same
 ### Bound tables
 
 [`Table.checkLower` and `Table.checkUpper`](SolveChess/BoundTable.lean)
-compare each stored bound with the bounds one move away.
+compare each stored bound with the bounds one move away. They also
+require the index to find every stored entry, so an accepted table
+proves each bound it stores.
 [`lower_sound` and `upper_sound`](SolveChess/Bounds.lean) prove that an
 accepted table agrees with `Frozen.wins`. A lower bound certifies a win
 and an upper bound certifies a defense. [`Bounds.attack` and `Bounds.defend`](SolveChess/BoundPlay.lean)
