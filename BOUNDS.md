@@ -214,6 +214,19 @@ One local run on 24 threads gave these results. Positions count both turns.
 - **The side with the lone king never wins.** That follows from the
   [rule](#rules-beside-tables) with no table.
 
+The table above used the reference move generator. With
+[`fastLegalMoves`](SolveChess/FastMoves.lean) and one lookup per move the
+check runs three to four times faster and every count is unchanged.
+
+| Family | Check with `legalMoves` | Check with `fastLegalMoves` | Entries per second |
+| --- | ---: | ---: | ---: |
+| KQK and KK | 13.0 s | 3.6 s | 104,800 |
+| KRK and KK | 10.1 s | 3.1 s | 130,100 |
+| KPK, KQK, KRK, KBK, KNK and KK | 49.9 s | 14.6 s | 133,600 |
+
+The whole pawn run fell from 2 min 19 s to under a minute. Lookups now
+cost more than move generation.
+
 The runs also play sampled wins from their last winning clock against
 the reply that leaves the smallest bound. Every sampled game ends in mate.
 
@@ -277,7 +290,8 @@ can evaluate.
   because the move that wins at the last winning clock also wins earlier.
 - Kernel checking is slow. One local run took 4.8 s for the 4 entries and
   8.9 s for the 28. The compiled check handles about 1,200 to 1,700
-  entries per second on each of 24 threads.
+  entries per second on each of 24 threads with the reference move
+  generator and about 4,400 to 5,600 with `fastLegalMoves`.
 - The tables assume the empty blocked set. They apply to games in which
   no stored position has yet occurred twice.
 
@@ -293,6 +307,6 @@ lake exe endings R P p
 lake exe endings P --start "4k3/8/8/8/8/8/3P4/4K3 w" --start "k7/8/8/8/P7/8/8/4K3 b"
 ```
 
-Upper case is a white piece and lower case a black one. The queen run
-takes about half a minute on 24 threads and each pawn run a little over
-two minutes.
+Upper case is a white piece and lower case a black one. The queen
+and rook runs together take about 25 s on 24 threads and the pawn run
+about a minute.

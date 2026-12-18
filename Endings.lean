@@ -300,10 +300,9 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
 def run (spec : String) (starts : List Position) : IO Unit := do
   let material := normalize (spec.toList.filterMap parsePiece)
   let families := closure [material] []
-  let start ← IO.monoMsNow
   let all := families.foldl (fun acc m => acc ++ positions m) #[]
   let label := name material
-  IO.println s!"{label}: {all.size} positions in {families.map name}, listed in {(← IO.monoMsNow) - start} ms"
+  IO.println s!"{label}: {all.size} positions in {families.map name}"
   for c in [Color.white, Color.black] do
     if all.all fun p => decide (OnlyKing c p.board) then
       IO.println s!"{label} {if c == .white then "White" else "Black"}: only a king throughout, so the lone-king rule gives bound zero"
