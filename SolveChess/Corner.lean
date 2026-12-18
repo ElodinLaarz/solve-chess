@@ -84,7 +84,7 @@ theorem mem_table {e : Entry} : e ∈ table ↔
     exact ⟨a, h.2.1, k, h.1, w, Square.mem_all _, turn,
       by cases turn <;> simp, if_pos h⟩
 
-private theorem occupant {w k a x : Square} {p : Piece} (h : board w k a x = some p) :
+theorem occupant {w k a x : Square} {p : Piece} (h : board w k a x = some p) :
     (x = w ∧ p = ⟨.white, .king⟩) ∨ (x = k ∧ p = ⟨.black, .king⟩) ∨
     (x = a ∧ p = ⟨.white, .pawn⟩) := by
   simp only [board] at h
