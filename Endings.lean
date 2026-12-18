@@ -168,6 +168,11 @@ partial def iterate (nodes : Array Node) (values : Array Nat) (sweeps : Nat) : A
     return (values, changed)
   if changed then iterate nodes values (sweeps + 1) else (values, sweeps + 1)
 
+/-- Store the board as data again. Each move otherwise adds a layer to
+    every later lookup. -/
+def repack (s : GameState) : GameState :=
+  { s with position := { s.position with board := s.position.board.pack } }
+
 /-- Follow the table from the last winning clock against the reply that
     leaves the smallest bound. Return the plies played to mate. -/
 partial def play (c : Color) (t : Table) (s : GameState) (plies : Nat) : Option Nat :=
@@ -175,7 +180,7 @@ partial def play (c : Color) (t : Table) (s : GameState) (plies : Nat) : Option 
   else if plies > 300 || s.halfMoveClock ≥ 100 then none
   else if s.position.sideToMove = c then
     match attack noKeys c t.lower s with
-    | .move m => if IsLegalMove s.position m then play c t (stepState s m) (plies + 1) else none
+    | .move m => if IsLegalMove s.position m then play c t (repack (stepState s m)) (plies + 1) else none
     | _ => none
   else
     match legalMoves s.position with
@@ -183,7 +188,7 @@ partial def play (c : Color) (t : Table) (s : GameState) (plies : Nat) : Option 
     | first :: rest =>
       let best := rest.foldl (fun a m =>
         if t.lower (applyMove s.position m) < t.lower (applyMove s.position a) then m else a) first
-      if CanClaimDrawAfter s best then none else play c t (stepState s best) (plies + 1)
+      if CanClaimDrawAfter s best then none else play c t (repack (stepState s best)) (plies + 1)
 
 /-- Read the placement and turn fields of a FEN, such as `4k3/8/8/8/8/8/3P4/4K3 w`. -/
 def parseStart (text : String) : Option Position :=
@@ -242,11 +247,14 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
   let checked ← IO.monoMsNow
   unless bad == 0 do fail s!"{label}: the checker rejected {bad} of {entries.size} entries"
   -- A corrupted copy must be rejected. Raise the first positive bound below 99 by one.
+  -- The changed entry itself should fail. Scan the whole copy only if it does not.
   match entries.findIdx? (fun e => 0 < e.bound && e.bound < 99) with
   | none => pure ()
   | some i =>
-    let wrong := Table.hashed (entries.modify i fun e => { e with bound := e.bound + 1 })
-    let caught := (parMap entries fun e =>
+    let wrong : Table :=
+      { table with entries := entries.modify i fun e => { e with bound := e.bound + 1 } }
+    let here := entries[i]!.position
+    let caught := !wrong.exactOkWith c here (fastLegalMoves here) || (parMap entries fun e =>
       !wrong.exactOkWith c e.position (fastLegalMoves e.position)).any id
     unless caught do fail s!"{label}: a bound one too high was accepted"
   let won (own : Bool) := (entries.filter fun e =>
