@@ -14,12 +14,17 @@ class Boards(unittest.TestCase):
     def test_examples_match_their_sources(self):
         queen = "k7/8/2K5/1Q6/8/8/8/8 b - - 98 50"
         shuffle = "k7/2Q5/2K5/8/8/8/8/8 w - - 91 87"
+        pawns = "4k3/pppppppp/8/8/8/8/PPPPPPPP/4K3 w - - 0 1"
         line = "Qh2 Ka7 Qc7+ Ka8 Qh2 Ka7".split()
         for name, fen, moves, arrow in [
             ("queen-ka7", queen, [], "Ka7"),
             ("queen-qb7", queen, ["Ka7"], "Qb7#"),
             ("queen-qc7", shuffle, line, "Qc7+"),
             ("queen-ka8", shuffle, line + ["Qc7+"], "Ka8"),
+            ("opening-e4", None, [], "e4"),
+            ("opening-e5", None, ["e4"], "e5"),
+            ("opening-after-e5", None, ["e4", "e5"], None),
+            ("pawn-start", pawns, [], None),
         ]:
             with self.subTest(name=name):
                 expected = (ROOT / path_for(name)).read_text(encoding="utf-8")

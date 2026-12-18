@@ -1,5 +1,9 @@
 # How we might solve chess
 
+The [whole proof roadmap](ROADMAP.md) connects the opening to a playable
+solution. This plan describes how to test the proposed methods and when
+to change course.
+
 **Start by proving that one side can stay safe.** A win for either side
 settles the game. To prove a draw, give White and Black separate strategies
 that each avoid losing against every legal response. The
@@ -288,6 +292,7 @@ lake build --wfail
 lake build planChecks --wfail
 lake exe planChecks
 lake env lean -j1 --profile -DwarningAsError=true checks/Kernel.lean
+lake env lean -DwarningAsError=true checks/Roadmap.lean
 ```
 
 [CI](.github/workflows/lean.yml) runs the proofs and compiled checks.

@@ -24,6 +24,7 @@ jobs:
           build-args: --wfail
       - run: lake build planChecks --wfail
       - run: lake env lean -DwarningAsError=true checks/Kernel.lean
+      - run: lake env lean -DwarningAsError=true checks/Roadmap.lean
       - if: github.event_name != 'workflow_dispatch'
         run: lake exe planChecks
       - if: github.event_name == 'workflow_dispatch'
