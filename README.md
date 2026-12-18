@@ -47,3 +47,8 @@ is covered, and every resulting game ends with the promised result or better.
 
 A single line of play, an engine score, or an unbeaten record leaves open
 what happens when the opponent plays something else.
+
+## Where do we start?
+
+The [research plan](PLAN.md) starts with a mate in two, then tests whether a
+single defensive rule can prove thousands of positions safe.
