@@ -9,8 +9,9 @@ player can follow from the first move. Proving the outcome alone would be an
 *ultra-weak solution*. A *strong solution* would also give optimal play from
 every legal position.
 
-The [research plan](PLAN.md) starts with a mate in two, then tests whether
-a single defensive rule can prove thousands of positions safe.
+The [research plan](PLAN.md) starts with a mate in two that becomes a draw
+when the halfmove clock advances by one. It then uses those proofs to
+design a strategy checker and test a defense across 1,910 positions.
 
 ## What would prove each result?
 

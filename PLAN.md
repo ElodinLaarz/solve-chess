@@ -1,9 +1,9 @@
 # How we might solve chess
 
-**Build a strategy checker first.** Use it to test a combination of forward
-search from the opening, backward search from endgames, and rules that
-cover whole families of positions. The biggest unknown is whether those
-rules can cover enough of the middlegame to connect the two searches.
+**Prove a win and a draw on the same board.** Changing the halfmove
+clock from 97 to 98 gives the defender a draw claim. Use these two Lean
+proofs to build a checker for strategies found by search. Then test whether
+one defensive rule can replace thousands of separate proofs.
 
 [John Tromp estimates](https://github.com/tromp/ChessPositionRanking) about
 4.8 × 10<sup>44</sup> legal chess positions. Even one bit per position
@@ -12,53 +12,80 @@ would take about 6 × 10<sup>43</sup> bytes. The size of a
 choose one move. On the opponent's turn we must cover every legal response,
 but one argument can cover many responses at once.
 
+The [Lean formalization](SolveChess/Solution.lean) already proves that
+perfect play has a unique outcome. It leaves the opening result unknown.
+Our research question is whether forward search from the opening and
+backward search from endgames can meet through proofs that cover whole
+families of middlegame positions.
+
 ## What should the next PR prove?
 
-Build a small checker for king and queen against king, including captures
-that leave bare kings. Give it a starting state, a side, a goal (win or
-avoid losing), and a hand-written tree of moves and draw claims. The checker
-generates the legal choices itself, checks our chosen action, and requires
-proof for every opposing action. Each branch must end in a result that
-meets the goal. Reject incomplete trees and unsupported positions.
+Add two executable `SolutionFrom` examples to the
+[Lean tests](SolveChess/Examples.lean). Use `foolsSolution` and
+`claimSolution` as models for a win and a draw. The new examples must handle
+two different mating moves and a defense against every first move.
 
-Use these two test inputs. White has a king on c6 and a queen on h2. Black's
-king is on a7. White moves first. For these isolated tests, assume none
-of the positions in the proof occurred earlier in the game. The only
-difference is the number of halfmoves since the last pawn move or capture.
+White has a king on c6 and a queen on h2. Black's king is on a7.
+Use a [`GameState`](SolveChess/Game.lean) with history
+`[positionKey position]` for each test. FEN supplies the halfmove clock
+but omits prior repetitions. These are isolated test states with no
+claim of reachability from the opening.
 
-| Starting state (FEN) | Expected result |
+| Starting state (FEN) | Required proof |
 | --- | --- |
-| `8/k7/2K5/8/8/8/7Q/8 w - - 97 90` | White wins |
-| `8/k7/2K5/8/8/8/7Q/8 w - - 98 90` | Draw |
+| `8/k7/2K5/8/8/8/7Q/8 w - - 97 90` | White wins with `ForcesWin` |
+| `8/k7/2K5/8/8/8/7Q/8 w - - 98 90` | Draw with `ForcesAtLeastDraw` for each side |
 
-**At 97**, White plays `Qc7+`. Black has exactly two replies. After `Ka8`,
-White plays `Qb7#`. After `Ka6`, White plays `Qb6#`. White delivers mate on
-halfmove 100. The 50-move draw requires a claim.
+**At 97**, White plays `Qc7+`. Black has exactly two replies. Answer
+`Ka8` with `Qb7#` and `Ka6` with `Qb6#`. Black's move would bring the
+clock to 99, too early to claim. White chooses mate on halfmove 100.
 
-**At 98**, Black can claim a draw after *each of White's 27 legal moves*
-by declaring a legal non-capturing king move that would reach halfmove 100
+**At 98**, after each of White's 27 legal moves, Black has a legal
+non-capturing king move that would bring the clock to 100. In an ongoing
+game Black can declare that move and claim a draw without playing it
 ([FIDE Article 9.3.1](https://handbook.fide.com/chapter/E012023)).
-White can still play `Qc7+` and mate if Black declines to claim. Together
-these strategies prove a draw.
+For White's half of the proof, reuse `Qc7+`. Accept a draw if Black
+claims and give mate after either king move if Black plays on.
 
-The checker passes if it accepts the win and both defenses for the draw,
-then rejects the win when we delete the `Ka6` branch, supply an illegal
-move, or change 97 to 98. It should report the first failing line and the
-reason. Run these tests without an engine or endgame database.
+Have Black scan `legalMoves` for the first move that satisfies
+`CanClaimDrawAfter`. Check both outcomes and the strategies' actions
+with `#guard`. Inspect `#print axioms` for each strategy and each solution
+under the [trust criteria](README.md#lean-4-formalization).
+Run `lake build --wfail` without an engine or endgame database.
 
-The [Lean 4 formalization proposed in PR #2](https://github.com/ElodinLaarz/solve-chess/pull/2)
-gives us a way to check the checker. If we adopt it, prove that every
-accepted tree yields a strategy satisfying `Guarantees` for the stated
-goal. Combine the two defenses into a `SolutionFrom` for the drawn test.
-The existence theorem `exists_weakSolution` leaves the actual result from
-the opening to be determined.
+## How should the checker work?
+
+Turn the repeated steps in those proofs into a Lean checker. Start with
+king and queen against king. Give it a state, an executable `Strategy`,
+a goal (win or avoid losing), and a finite tree of moves and claims.
+Prove once that acceptance implies `Guarantees` for **that strategy**
+from **that state**. Search can then propose trees without becoming part
+of the trusted proof.
+
+1. **At a terminal state**, prove `AutomaticOutcome` and check the goal.
+   To continue, establish `Ongoing`. A legal move alone cannot rule out a
+   dead position. Use `Ongoing.of_legalMove` with a continuation where
+   mate remains possible and check both automatic draw limits. Leave
+   unresolved endings unknown.
+2. **On our turn**, evaluate the strategy. Check that the tree agrees
+   with its action, that the action is legal, and that a claim satisfies
+   the goal. For a move, continue from `stepState`.
+3. **On their turn**, cover every move in [`legalMoves`](SolveChess/Rules.lean).
+   Use `mem_legalMoves_iff` for completeness and `nodup_legalMoves` for
+   uniqueness. Test `CanClaimDrawNow` at the current state and
+   `CanClaimDrawAfter` for every legal move. A valid claim refutes a
+   forced win.
+
+The checker should accept White's win at 97 and both non-losing strategies
+at 98. Test the winning tree again with the `Ka6` branch missing, an
+illegal move substituted, or the clock changed to 98. Report the first
+failing line and why it fails. At 98 the checker should identify Black's
+draw claim even though both mating lines still work on the board.
 
 ## Which approaches should we pursue?
 
-After the checker, build a simple search to generate proofs as a baseline.
-Put the first research effort into the corner defense below. It tests
-whether we can shrink the proof itself. Try better move ordering once we
-can measure how much time we spend finding proofs.
+Use exhaustive search on short mates as a baseline. Measure the cost of
+finding a proof separately from its size and the time to check it.
 
 | Approach | First experiment | Why it might help |
 | --- | --- | --- |
@@ -71,36 +98,46 @@ The [checkers solution](https://cse.sc.edu/~mgv/csce580sp17/gradPres/schaeffer_C
 combined forward search with endgame databases. For chess, use
 [Syzygy](https://python-chess.readthedocs.io/en/stable/syzygy.html) as a
 cross-check where its assumptions match. Its win/draw/loss probe assumes a
-reset halfmove counter and excludes castling rights. The two tests above
-show why a lookup alone cannot settle an arbitrary game history.
+reset halfmove counter and excludes castling rights. The two endgames
+above show why a lookup alone cannot settle an arbitrary game history.
 
 ## Can one rule replace thousands of branches?
 
-Try proving that Black can avoid losing with a lone king against White's
-king and a pawn on the a-file. Start with Black's king on a7, a8, or b8.
-Whenever the game is still live and Black must move, follow this rule.
+Try proving `ForcesAtLeastDraw` for Black with a lone king against
+White's king and a pawn on the a-file. Start with Black's king on a7,
+a8, or b8. On Black's turns in an ongoing game, follow this rule.
 
 1. From a7 or b8, return to a8.
 2. From a8, play to b8 if legal. Otherwise move to a7, capturing the pawn
    if it is there.
 
-The proof has three checks. Black is never checkmated in this set. Every
-legal White move stays in the set. Black's prescribed move is legal and
-stays in the set or leaves bare kings. In particular, the pawn cannot
-promote. If the pawn is on a7 and Black's king is on b8, the pawn gives
-check, so it must be Black's turn.
+Prove that Black cannot be checkmated in this set, every legal White move
+stays in it, and Black's prescribed move is legal and stays in the set or
+leaves bare kings. The pawn cannot promote. If it is on a7 and Black's
+king is on b8, it gives check, so it must be Black's turn.
 
-To reproduce the test, place the pawn on a2 through a7, vary White's king
-over the board, and try both sides to move. Exclude overlaps, adjacent
-kings, and positions where the side that just moved is in check. Expect
-1,910 cases, with 6,916 White moves to check, 982 prescribed Black moves,
-and two stalemates.
+To reproduce the baseline, put the pawn on a2 through a7, vary White's
+king over the board, and try both sides to move. Exclude overlaps,
+adjacent kings and positions where the side that just moved is in check.
+Count each board and side to move once. Ignore the clock and history
+when enumerating moves.
 
-This argument can ignore earlier draw opportunities because every draw
-helps the defense. Only finitely many pawn moves and captures are possible,
-so the automatic 75-move rule eventually ends any remaining play. A winning
-strategy needs a separate proof of progress to mate before a defender can
-claim a draw.
+| Check | Expected count |
+| --- | ---: |
+| Positions | 1,910 |
+| Legal White moves | 6,916 |
+| Prescribed Black moves | 982 |
+| Black moves that capture the pawn | 58 |
+| Stalemates | 2 |
+
+The 58 captures leave bare kings. Generalize `kingVsKing_is_deadPosition`
+from its single example to arbitrary legal placements of the two kings.
+
+Use the invariant argument in `IsLegalStrategy.of_local` as a model.
+Legality alone leaves the outcome open. Prove the non-losing guarantee
+by induction using [`stateMeasure_lt_of_ongoing`](SolveChess/Termination.lean).
+Every draw satisfies the goal, so the defense works across different
+clocks and histories. A forced win must also rule out opposing claims.
 
 ## How do we get from here to the opening?
 
@@ -110,15 +147,15 @@ claim a draw.
    Refine the set and strategy, then search again for a counterexample.
 2. **Check a rule without listing every board.** A short rule still costs
    too much if checking it requires visiting every position. Express the
-   three checks above as logical statements. Try a theorem prover to show
-   that no placement or legal move can violate them, starting with the
-   corner defense. Compare against enumeration on the same set. Require
-   a proof others can check, as in this [machine-checked rook endgame strategy](https://lmcs.episciences.org/5328/).
-3. **Extend the checker to standard chess.** Replay move histories. Test
-   castling, en passant, all promotions, dead positions, repetition, and
-   claimed and automatic draws. Share a proof only when all relevant rights,
-   counters, and history match, or when a checked argument covers the
-   differences. Treat unresolved cases as unknown.
+   three checks above in Lean and prove them from square geometry.
+   Compare proof size and checking time against enumeration. See this
+   [machine-checked rook endgame strategy](https://lmcs.episciences.org/5328/).
+3. **Check games from the opening.** Use `replay` and `replayFrom` with
+   certified legal lines. Test the checker on the existing special moves,
+   repetition and draw examples. Share a proof for identical game states
+   or prove that the differences do not matter. Equal `PositionKey` values
+   give the same legal moves and successor positions, but the two queen
+   endings show why they cannot identify a solved game state.
 4. **Measure the gap.** Compare explicit trees, shared proofs of identical
    states, and rules covering whole sets. Start with forced tactics, then
    quiet positions with more pieces. Use the same held-out positions,
