@@ -1,0 +1,229 @@
+import SolveChess.Rules
+
+/-!
+# Full Chess Game State, Automatic Endings, and Draw Claims
+
+This module formalizes the stateful part of the 2023 FIDE Laws of Chess:
+- `GameState`: position, half-move clock (50/75-move rules), and repetition history
+- `AutomaticOutcome`: checkmate (Art. 5.1.1), stalemate (Art. 5.2.1), dead position
+  (Art. 5.2.2), fivefold repetition (Art. 9.6.1), and 75-move rule (Art. 9.6.2),
+  with checkmate taking precedence
+- `Action`: playing a legal move, claiming a draw immediately (Art. 9.2.2 / 9.3.2),
+  or claiming a draw via a declared legal move (Art. 9.2.1 / 9.3.1)
+- `ReachableState`: game states legally reachable from `initialState`
+-/
+
+namespace SolveChess
+
+/-- The full state of a chess game in progress, including the 50/75-move half-move
+    clock and the history of position keys for repetition rules. -/
+structure GameState where
+  position : Position
+  /-- Half-moves (plies) elapsed since the last pawn move or capture.
+      `100` corresponds to 50 full moves by each side; `150` to 75 full moves. -/
+  halfMoveClock : Nat
+  /-- All `PositionKey`s that have occurred in the game so far, including the current
+      position (most recent first). -/
+  history : List PositionKey
+  deriving DecidableEq
+
+/-- The standard starting game state: White to move, clock at 0, and history
+    containing only the initial position. -/
+def initialState : GameState where
+  position := initialPosition
+  halfMoveClock := 0
+  history := [positionKey initialPosition]
+
+/-- Whether `m` moves a pawn in `pos`. -/
+def isPawnMove (pos : Position) (m : Move) : Bool :=
+  match pos.board m.fromSq with
+  | some p => p.kind == .pawn
+  | none => false
+
+/-- Whether `m` captures a piece in `pos` (normal capture or en passant). -/
+def isCapture (pos : Position) (m : Move) : Bool :=
+  (pos.board m.toSq).isSome || decide (IsEnPassantMove pos m)
+
+/-- Whether `m` resets the 50/75-move half-move clock (pawn move or capture). -/
+def isIrreversibleMove (pos : Position) (m : Move) : Bool :=
+  isPawnMove pos m || isCapture pos m
+
+/-- Advance the `GameState` by executing move `m`. -/
+def stepState (s : GameState) (m : Move) : GameState :=
+  let nextPos := applyMove s.position m
+  { position := nextPos
+    halfMoveClock := if isIrreversibleMove s.position m then 0 else s.halfMoveClock + 1
+    history := positionKey nextPos :: s.history }
+
+/-- Number of times the current position (in the FIDE Art. 9.2.3 sense) has appeared
+    in the game history so far. -/
+def repetitionCount (s : GameState) : Nat :=
+  s.history.count (positionKey s.position)
+
+/-! ## Game Outcomes and Automatic Endings -/
+
+/-- The three possible results of a chess game. -/
+inductive Outcome where
+  | whiteWins
+  | draw
+  | blackWins
+  deriving DecidableEq, Repr
+
+/-- The winning outcome for color `c`. -/
+def winnerOf : Color → Outcome
+  | .white => .whiteWins
+  | .black => .blackWins
+
+@[simp] theorem winnerOf_white : winnerOf .white = .whiteWins := rfl
+@[simp] theorem winnerOf_black : winnerOf .black = .blackWins := rfl
+
+theorem winnerOf_ne_draw (c : Color) : winnerOf c ≠ .draw := by
+  cases c <;> decide
+
+theorem winnerOf_ne_opponent (c : Color) : winnerOf c ≠ winnerOf c.opponent := by
+  cases c <;> decide
+
+/-- Predicate for outcomes that are a win for `c`. -/
+def Outcome.winsFor (c : Color) (o : Outcome) : Prop :=
+  o = winnerOf c
+
+/-- Predicate for outcomes that are at least a draw (win or draw) for `c`. -/
+def Outcome.atLeastDrawFor (c : Color) (o : Outcome) : Prop :=
+  o = winnerOf c ∨ o = .draw
+
+/-- Automatic game-ending conditions under the 2023 FIDE Laws of Chess
+    (excluding clocks, resignations, agreed draws, and tournament procedures).
+    Checkmate takes precedence over automatic draws (Art. 5.1.1, 9.6.2). -/
+inductive AutomaticOutcome : GameState → Outcome → Prop where
+  | checkmate {s : GameState} :
+      IsCheckmate s.position →
+      AutomaticOutcome s (winnerOf s.position.sideToMove.opponent)
+  | stalemate {s : GameState} :
+      IsStalemate s.position →
+      AutomaticOutcome s .draw
+  | deadPosition {s : GameState} :
+      IsDeadPosition s.position →
+      AutomaticOutcome s .draw
+  | fivefoldRepetition {s : GameState} :
+      ¬ IsCheckmate s.position →
+      repetitionCount s ≥ 5 →
+      AutomaticOutcome s .draw
+  | seventyFiveMoveRule {s : GameState} :
+      ¬ IsCheckmate s.position →
+      s.halfMoveClock ≥ 150 →
+      AutomaticOutcome s .draw
+
+/-- Automatic outcomes are unique: a game state cannot simultaneously end
+    with two different automatic outcomes. -/
+theorem AutomaticOutcome.unique {s : GameState} {o₁ o₂ : Outcome}
+    (h₁ : AutomaticOutcome s o₁) (h₂ : AutomaticOutcome s o₂) : o₁ = o₂ := by
+  cases h₁ with
+  | checkmate hcm₁ =>
+    cases h₂ with
+    | checkmate _ => rfl
+    | stalemate hst => exact absurd ⟨hcm₁, hst⟩ (not_checkmate_and_stalemate s.position)
+    | deadPosition hd => exact absurd hcm₁ (not_checkmate_of_deadPosition hd)
+    | fivefoldRepetition hncm _ => exact absurd hcm₁ hncm
+    | seventyFiveMoveRule hncm _ => exact absurd hcm₁ hncm
+  | stalemate hst₁ =>
+    cases h₂ with
+    | checkmate hcm₂ => exact absurd ⟨hcm₂, hst₁⟩ (not_checkmate_and_stalemate s.position)
+    | stalemate _ | deadPosition _ | fivefoldRepetition _ _ | seventyFiveMoveRule _ _ => rfl
+  | deadPosition hd₁ =>
+    cases h₂ with
+    | checkmate hcm₂ => exact absurd hcm₂ (not_checkmate_of_deadPosition hd₁)
+    | stalemate _ | deadPosition _ | fivefoldRepetition _ _ | seventyFiveMoveRule _ _ => rfl
+  | fivefoldRepetition hncm₁ _ =>
+    cases h₂ with
+    | checkmate hcm₂ => exact absurd hcm₂ hncm₁
+    | stalemate _ | deadPosition _ | fivefoldRepetition _ _ | seventyFiveMoveRule _ _ => rfl
+  | seventyFiveMoveRule hncm₁ _ =>
+    cases h₂ with
+    | checkmate hcm₂ => exact absurd hcm₂ hncm₁
+    | stalemate _ | deadPosition _ | fivefoldRepetition _ _ | seventyFiveMoveRule _ _ => rfl
+
+/-- A game state is ongoing iff no automatic game-ending condition holds. -/
+def Ongoing (s : GameState) : Prop :=
+  ¬ ∃ o : Outcome, AutomaticOutcome s o
+
+theorem Ongoing.not_checkmate {s : GameState} (h : Ongoing s) : ¬ IsCheckmate s.position :=
+  fun hcm => h ⟨_, AutomaticOutcome.checkmate hcm⟩
+
+theorem Ongoing.not_stalemate {s : GameState} (h : Ongoing s) : ¬ IsStalemate s.position :=
+  fun hst => h ⟨_, AutomaticOutcome.stalemate hst⟩
+
+theorem Ongoing.not_deadPosition {s : GameState} (h : Ongoing s) : ¬ IsDeadPosition s.position :=
+  fun hd => h ⟨_, AutomaticOutcome.deadPosition hd⟩
+
+theorem Ongoing.hasLegalMove {s : GameState} (h : Ongoing s) : HasLegalMove s.position := by
+  by_cases hleg : HasLegalMove s.position
+  · exact hleg
+  · by_cases hchk : InCheck s.position.board s.position.sideToMove
+    · exact absurd ⟨hchk, hleg⟩ h.not_checkmate
+    · exact absurd ⟨hchk, hleg⟩ h.not_stalemate
+
+theorem Ongoing.repetitionCount_lt {s : GameState} (h : Ongoing s) : repetitionCount s < 5 := by
+  by_cases hlt : repetitionCount s < 5
+  · exact hlt
+  · exact absurd ⟨_, AutomaticOutcome.fivefoldRepetition h.not_checkmate (Nat.le_of_not_lt hlt)⟩ h
+
+theorem Ongoing.halfMoveClock_lt {s : GameState} (h : Ongoing s) : s.halfMoveClock < 150 := by
+  by_cases hlt : s.halfMoveClock < 150
+  · exact hlt
+  · exact absurd ⟨_, AutomaticOutcome.seventyFiveMoveRule h.not_checkmate (Nat.le_of_not_lt hlt)⟩ h
+
+/-! ## Player Actions and Claimable Draws (FIDE Art. 9.2 & 9.3) -/
+
+/-- Whether the player to move may immediately claim a draw (FIDE Art. 9.2.2 or 9.3.2):
+    either the current position has appeared at least 3 times, or 50 consecutive
+    full moves (100 plies) have been completed without a pawn move or capture. -/
+def CanClaimDrawNow (s : GameState) : Prop :=
+  repetitionCount s ≥ 3 ∨ s.halfMoveClock ≥ 100
+
+instance decidableCanClaimDrawNow (s : GameState) : Decidable (CanClaimDrawNow s) := by
+  unfold CanClaimDrawNow
+  infer_instance
+
+/-- Whether declaring and intending to play `m` supports a valid draw claim
+    (FIDE Art. 9.2.1 or 9.3.1): the resulting position would appear for at least
+    the 3rd time, or would complete at least 50 full moves (100 plies) without a
+    pawn move or capture. -/
+def CanClaimDrawAfter (s : GameState) (m : Move) : Prop :=
+  let s' := stepState s m
+  repetitionCount s' ≥ 3 ∨ s'.halfMoveClock ≥ 100
+
+instance decidableCanClaimDrawAfter (s : GameState) (m : Move) :
+    Decidable (CanClaimDrawAfter s m) := by
+  unfold CanClaimDrawAfter
+  dsimp only
+  infer_instance
+
+/-- An action chosen by the player to move in an ongoing game state. -/
+inductive Action where
+  /-- Play a legal move on the board. -/
+  | move (m : Move)
+  /-- Claim a draw immediately by threefold repetition (Art. 9.2.2) or 50-move rule (Art. 9.3.2). -/
+  | claimDrawNow
+  /-- Claim a draw by declaring a legal move that would satisfy threefold repetition
+      (Art. 9.2.1) or the 50-move rule (Art. 9.3.1). -/
+  | claimDrawWithMove (m : Move)
+  deriving DecidableEq, Repr
+
+/-- Legality of an action `a` in game state `s`. -/
+def IsLegalAction (s : GameState) (a : Action) : Prop :=
+  Ongoing s ∧
+  match a with
+  | .move m => IsLegalMove s.position m
+  | .claimDrawNow => CanClaimDrawNow s
+  | .claimDrawWithMove m => IsLegalMove s.position m ∧ CanClaimDrawAfter s m
+
+/-- Game states reachable from `initialState` by legal moves while the game is ongoing. -/
+inductive ReachableState : GameState → Prop where
+  | initial : ReachableState initialState
+  | step {s : GameState} (m : Move) :
+      ReachableState s →
+      Ongoing s →
+      IsLegalMove s.position m →
+      ReachableState (stepState s m)
+
+end SolveChess

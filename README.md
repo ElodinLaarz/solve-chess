@@ -47,3 +47,35 @@ is covered, and every resulting game ends with the promised result or better.
 
 A single line of play, an engine score, or an unbeaten record leaves open
 what happens when the opponent plays something else.
+
+## Lean 4 formalization
+
+This repository includes a self-contained Lean 4 formalization of these rules
+and solution notions (zero external dependencies):
+
+- [`SolveChess/Basic.lean`](SolveChess/Basic.lean): board, pieces, squares,
+  castling rights, positions, moves, and the starting position.
+- [`SolveChess/Rules.lean`](SolveChess/Rules.lean): 2023 FIDE move legality
+  (castling, en passant, promotion, check), checkmate, stalemate, dead
+  positions (Art. 5.2.2), and repetition identity (Art. 9.2.3).
+- [`SolveChess/Game.lean`](SolveChess/Game.lean): `GameState` with half-move
+  clock and repetition history, automatic endings (fivefold repetition,
+  75-move rule with checkmate precedence), and draw claims with or without a
+  declared move.
+- [`SolveChess/Termination.lean`](SolveChess/Termination.lean): proof that
+  every legal move from an ongoing state strictly decreases `stateMeasure`,
+  establishing finite termination.
+- [`SolveChess/Solution.lean`](SolveChess/Solution.lean): `Strategy`,
+  `Guarantees`, `WeakSolution`, `UltraWeakSolution`, `StrongSolution`,
+  head-to-head soundness, uniqueness of the solved outcome, and Zermelo's
+  determinacy theorem (`exists_weakSolution`).
+- [`SolveChess/Examples.lean`](SolveChess/Examples.lean): kernel-verified
+  checks (20 legal opening moves and replies, Fool's Mate, `Ongoing initialState`,
+  pinned en passant, castling through check, threefold repetition claims, and
+  King vs. King as a dead position).
+
+Check the formalization with:
+
+```sh
+lake build
+```
