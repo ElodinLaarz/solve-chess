@@ -24,6 +24,9 @@ class Boards(unittest.TestCase):
             ("opening-e4", None, [], "e4"),
             ("opening-e5", None, ["e4"], "e5"),
             ("opening-after-e5", None, ["e4", "e5"], None),
+            ("start-d-pawn", "4k3/8/8/8/8/8/3P4/4K3 w - - 0 1", [], None),
+            ("corner-draw", "k7/8/8/8/P7/8/8/4K3 b - - 0 1", [], "Kb8"),
+            ("pawn-duel", "4k3/3p4/8/8/8/8/3P4/4K3 w - - 0 1", [], None),
             ("pawn-start", pawns, [], None),
         ]:
             with self.subTest(name=name):
