@@ -46,6 +46,13 @@ then rejects the win when we delete the `Ka6` branch, supply an illegal
 move, or change 97 to 98. It should report the first failing line and the
 reason. Run these tests without an engine or endgame database.
 
+The [Lean 4 formalization proposed in PR #2](https://github.com/ElodinLaarz/solve-chess/pull/2)
+gives us a way to check the checker. If we adopt it, prove that every
+accepted tree yields a strategy satisfying `Guarantees` for the stated
+goal. Combine the two defenses into a `SolutionFrom` for the drawn test.
+The existence theorem `exists_weakSolution` leaves the actual result from
+the opening to be determined.
+
 ## Which approaches should we pursue?
 
 After the checker, build a simple search to generate proofs as a baseline.

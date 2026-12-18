@@ -9,6 +9,9 @@ player can follow from the first move. Proving the outcome alone would be an
 *ultra-weak solution*. A *strong solution* would also give optimal play from
 every legal position.
 
+The [research plan](PLAN.md) starts with a mate in two, then tests whether
+a single defensive rule can prove thousands of positions safe.
+
 ## What would prove each result?
 
 | Result | What the proof must show |
@@ -47,8 +50,3 @@ is covered, and every resulting game ends with the promised result or better.
 
 A single line of play, an engine score, or an unbeaten record leaves open
 what happens when the opponent plays something else.
-
-## Where do we start?
-
-The [research plan](PLAN.md) starts with a mate in two, then tests whether a
-single defensive rule can prove thousands of positions safe.
