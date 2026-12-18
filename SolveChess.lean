@@ -8,6 +8,10 @@ import SolveChess.Defense
 import SolveChess.DefenseSearch
 import SolveChess.Corner
 import SolveChess.Examples
+import SolveChess.Frozen
+import SolveChess.FrozenPlay
+import SolveChess.ClockProfile
+import SolveChess.ClockExamples
 
 /-!
 # SolveChess: A Lean 4 Formalization of Weakly Solving Chess
@@ -35,6 +39,11 @@ tournament procedures):
 - `SolveChess.Defense` checks finite tables and proves a non-losing guarantee.
 - `SolveChess.DefenseSearch` finds the greatest certifiable region within a seed.
 - `SolveChess.Corner` verifies Black's defense against a white a-pawn.
+- `SolveChess.Frozen` searches with a fixed set of previously repeated keys.
+- `SolveChess.FrozenPlay` proves the search exact and produces strategies
+  that need no further history updates. The opening search remains infeasible.
+- `SolveChess.ClockProfile` encodes the result for all clocks in a byte.
+- `SolveChess.ClockExamples` classifies a queen ending for every clock and history.
 - `SolveChess.Examples`: Executable strategies with proofs for a mate in one and a draw,
   plus checks for special moves, automatic endings, and draw claims.
 -/

@@ -9,10 +9,12 @@ player can follow from the first move. Proving the outcome alone would be an
 *ultra-weak solution*. A *strong solution* would also give optimal play from
 every legal position.
 
-Our first [verified defense](#defensive-certificates) keeps Black safe
-against a white a-pawn in 1,910 positions. The [research plan](PLAN.md)
-asks how far this method can reach and when a strategy needs to know
-the game's history.
+**[We can remove evolving repetition history from the search.](HISTORY.md)**
+From the opening, the search needs only the position and halfmove clock.
+From a game already in progress, it also uses a fixed set of previously
+repeated positions and checks claims at the root. The opening result
+remains unknown. The [research plan](PLAN.md) explains how to test
+whether these reductions can scale.
 
 ## What would prove each result?
 
@@ -92,6 +94,36 @@ en passant flags, or an arbitrary clock or history. For example, a board
 can lack a king. A proof about such a state applies only under those
 assumptions.
 
+### Exact search with a fixed repetition set
+
+[`Frozen.test_iff`](SolveChess/FrozenPlay.lean) proves that the reduced
+search finds a win exactly when some strategy can force one under the
+full rules. `Frozen.solve` returns a `SolutionFrom` with strategies, and
+`Frozen.strong` implements `StrongSolution`. Both are executable. Exhaustive
+search is still infeasible from the opening.
+
+For each fixed repetition set, [one byte](SolveChess/ClockProfile.lean)
+per position key encodes the outcome across all halfmove clocks. The
+decoder also checks the current key's repetition count. For example,
+in [this queen ending](HISTORY.md#a-position-where-the-past-matters),
+Black has only `Ka7`. With a fresh history, the byte is 249. White wins
+through halfmove 98, then Black can draw.
+
+```lean
+import SolveChess
+open SolveChess
+
+#guard Frozen.probe (fun _ => false) Examples.claimState.position 98 == 249
+#guard Frozen.decode 249 .black 98 1 == some .whiteWins
+#guard Frozen.decode 249 .black 99 1 == some .draw
+#guard Frozen.decode 249 .black 98 3 == some .draw
+#guard Frozen.decode 255 .black 98 1 == none
+```
+
+Use `Frozen.encode` for an unknown position. Here `Frozen.probe` tries
+clock 98 first because we expect a short win. Both produce the same
+[clock profile](HISTORY.md#one-byte-for-all-clocks).
+
 ### Defensive certificates
 
 A defense table gives one move on each live defender turn and covers every
@@ -135,6 +167,10 @@ draw would also need a strategy for White.
 | [Defense](SolveChess/Defense.lean) | Finite defense tables, executable strategy and soundness proof |
 | [DefenseSearch](SolveChess/DefenseSearch.lean) | Greatest fixed point within a finite set of candidate positions |
 | [Corner](SolveChess/Corner.lean) | Proofs for the prescribed and automatically generated corner defenses |
+| [Frozen](SolveChess/Frozen.lean) | Reference search and strategies with a fixed repetition set |
+| [FrozenPlay](SolveChess/FrozenPlay.lean) | Soundness, completeness, strategy translations and executable solver |
+| [ClockProfile](SolveChess/ClockProfile.lean) | Clock monotonicity, one-byte encoding and boundary verification |
+| [ClockExamples](SolveChess/ClockExamples.lean) | One queen ending classified for all clocks and histories |
 | [Examples](SolveChess/Examples.lean) | Verified mate and draw strategies, move counts, castling, en passant, promotions, stalemate, dead positions, and draw rules |
 
 Run the proofs and examples with the pinned Lean toolchain. The project
