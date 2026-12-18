@@ -21,6 +21,7 @@ import SolveChess.BoundRules
 import SolveChess.DrawExamples
 import SolveChess.Exact
 import SolveChess.TableIndex
+import SolveChess.FastMoves
 
 /-!
 # SolveChess: A Lean 4 Formalization of Weakly Solving Chess
@@ -63,6 +64,7 @@ tournament procedures):
 - `SolveChess.DrawExamples` gives complete draws for the queen ending and the corner defense.
 - `SolveChess.Exact` checks exact tables with one move list and one lookup per move.
 - `SolveChess.TableIndex` indexes a table by a hash that needs no proof.
+- `SolveChess.FastMoves` generates the same legal moves from each piece's reachable squares.
 - `SolveChess.Examples`: Executable strategies with proofs for a mate in one and a draw,
   plus checks for special moves, automatic endings, and draw claims.
 -/

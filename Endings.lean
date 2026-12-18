@@ -1,6 +1,7 @@
 import SolveChess.Exact
 import SolveChess.TableIndex
 import SolveChess.LoneKing
+import SolveChess.FastMoves
 
 /-! Solve small endings and check the result.
 
@@ -115,7 +116,7 @@ def positions (m : Material) : Array Position :=
   let both := parMap boards fun cells =>
     let board := boardOf cells
     [Color.white, Color.black].filterMap fun turn =>
-      if InCheck board turn.opponent then none
+      if Fast.fastInCheck board turn.opponent then none
       else some (⟨board, turn, .none, none⟩ : Position)
   both.foldl (fun acc ps => acc ++ ps.toArray) #[]
 
@@ -130,7 +131,7 @@ structure Node where
 def missing : Nat := 1 <<< 40
 
 def node (c : Color) (index : PositionKey → Option Nat) (p : Position) : Node :=
-  let moves := legalMoves p
+  let moves := fastLegalMoves p
   if moves.isEmpty then
     let mate := decide (InCheck p.board p.sideToMove ∧ p.sideToMove.opponent = c)
     ⟨some (if mate then 150 else 0), false, #[]⟩
@@ -236,7 +237,7 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
   let solved ← IO.monoMsNow
   let entries := (all.zip values).map fun (p, n) => (⟨p, n⟩ : Entry)
   let table := Table.hashed entries
-  let verdicts := parMap entries fun e => table.exactOkWith c e.position (legalMoves e.position)
+  let verdicts := parMap entries fun e => table.exactOkWith c e.position (fastLegalMoves e.position)
   let bad := (verdicts.filter (!·)).size
   let checked ← IO.monoMsNow
   unless bad == 0 do fail s!"{label}: the checker rejected {bad} of {entries.size} entries"
@@ -246,7 +247,7 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
   | some i =>
     let wrong := Table.hashed (entries.modify i fun e => { e with bound := e.bound + 1 })
     let caught := (parMap entries fun e =>
-      !wrong.exactOkWith c e.position (legalMoves e.position)).any id
+      !wrong.exactOkWith c e.position (fastLegalMoves e.position)).any id
     unless caught do fail s!"{label}: a bound one too high was accepted"
   let won (own : Bool) := (entries.filter fun e =>
     0 < e.bound && decide (e.position.sideToMove = c) == own).size
