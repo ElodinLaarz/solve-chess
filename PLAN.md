@@ -1,0 +1,265 @@
+# How we might solve chess
+
+**Start by proving that one side can stay safe.** A win for either side
+settles the game. To prove a draw, give White and Black separate strategies
+that each avoid losing against every legal response. The
+[Lean rules](SolveChess/Solution.lean) already prove that perfect play has a
+unique outcome. Finding that outcome and producing playable strategies
+remain open.
+
+The research question is whether a small collection of defensive rules
+can connect forward search from the opening to verified endings. A rule
+can cover many boards at once. A rule that covers only positions we can
+already solve tells us little about that gap. Measure coverage where search stalls.
+
+## How can we check a defense?
+
+Fix a defender, a set of positions and an executable rule that picks a
+move from the position. Include the side to move, castling rights and
+en passant information. Check three conditions.
+
+1. The defender is never checkmated in the set.
+2. On the defender's turn, if any legal move exists, the chosen move is
+   legal and its successor belongs to the set.
+3. On the opponent's turn, **every** legal move stays in the set.
+
+[`PlanChecks.safe`](checks/Kernel.lean) proves that these conditions imply
+`ForcesAtLeastDraw` from **every** game state whose position belongs to
+the set, for any halfmove clock and history. An automatic ending can only
+be a draw or a win for the defender. Any valid opposing claim gives a
+draw. Otherwise [`stateMeasure_lt_of_ongoing`](SolveChess/Termination.lean)
+strictly decreases on every move, so even a repeating defense terminates.
+The proof splits on whether play has ended. The strategy never has to
+decide whether a position is dead.
+
+Build the first checker for a finite table. Use its stored moves as the
+strategy, and [`legalMoves`](SolveChess/Rules.lean) to check closure.
+Prove once that passing these checks supplies the three hypotheses above.
+Reject a missing start, an illegal prescription, a losing terminal or
+an uncovered reply. Test each failure by corrupting a passing table.
+
+Entries can be checked independently. A table, a geometric rule and a
+verified ending can each lead into **their union**. Fix a computable
+choice of rule on overlaps and check its move. This is how a forward
+proof can use a backward result. Some defenses depend on claims or the
+clock. Failure to find a safe set leaves the result unknown.
+
+## Calibrate the checker on the corner defense
+
+White has a king and one pawn on the a-file. Black's lone king is on a7,
+a8 or b8. From a7 or b8 return to a8. From a8 choose b8 if legal,
+otherwise a7, taking the pawn if present. Apply this rule only when a
+legal move exists.
+
+[The executable check](PlanChecks.lean) varies the pawn from a2 to a7,
+tries every White king square and both turns, and excludes overlaps,
+adjacent kings and check against the side that just moved. It counts each
+placement and turn once.
+
+| Check | Expected count |
+| --- | ---: |
+| Positions with White or Black to move | 926 + 984 = 1,910 |
+| White moves checked for closure | 6,916 |
+| Prescribed Black moves | 982 |
+| Prescriptions that capture the pawn | 58 |
+| Stalemates | 2 |
+
+These counts calibrate the checker. They establish neither a general
+theorem nor a compression ratio. Prove closure twice, by finite case
+analysis in Lean and from square geometry, as in this
+[machine-checked rook ending](https://lmcs.episciences.org/5328/). Compare proof bytes and
+checking time. Account for all admitted flags, including a harmless
+en passant target after a double push. For the 58 captures, extend the
+set to legal bare kings. A set closed under **all** moves by **both**
+players and containing no mate consists entirely of dead positions.
+
+As a negative test, put White's king on d5, bishop on b6, pawn on a7 and
+Black's king on a8. Black must play `Kb7`. This refutes the three-square
+rule without settling the enlarged ending.
+
+## When does history change the answer?
+
+### One board, three histories
+
+Set White's king on c6, queen on h2 and Black's king on a7, White to move.
+The FEN `8/k7/2K5/8/8/8/7Q/8 w - - 97 90` gives the clock but omits the
+history. The executable check finds 27 legal first moves, no mate in one
+and the following ways to force mate in two without allowing a claim.
+
+| Incoming history at clock 97 | First moves that work |
+| --- | --- |
+| Only the current position key | `Qb2`, `Qc7+`, `Qh8` |
+| Six-ply shuffle below | `Qb2`, `Qh8` |
+| Two copies of one reply key per candidate, plus the current key | None |
+
+For the shuffle, start with the queen on c7 and Black's king on a8 at
+clock 91. Play `Qh2 Ka7 Qc7+ Ka8 Qh2 Ka7`. Now after `Qc7+`, Black can
+declare `Ka8` for a third occurrence. The shuffle starts from an isolated
+fixture. The last row deliberately constructs a raw history. Both are tests of
+the rules. Neither asserts reachability from the standard opening.
+
+**Prove a reusable win.** For this position at clock at most 97, require
+fewer than five occurrences of the root and at most one previous
+occurrence of each key after `Qc7+`, `Qc7+ Ka8` and `Qc7+ Ka6`. Prove
+`ForcesWin` for the strategy that plays `Qc7+`, then `Qb7#` after
+`Ka8` or `Qb6#` after `Ka6`. At 97 Black's move would reach 99 and
+White mates on halfmove 100. Test that the shuffle fails the history
+precondition even though the board and clock agree.
+
+**Prove the draw at 98.** After each of White's 27 first moves, Black
+has a legal non-capturing king move that would reach 100. When play is
+ongoing Black can declare it to claim a draw under
+[FIDE Article 9.3.1](https://handbook.fide.com/chapter/E012023).
+Use `legalMoves` to find the declaration. Prove Black's defense for
+any history and clock at least 98. White can guarantee at least a draw
+at every clock by playing the same mating line and accepting any draw.
+Combine the two guarantees into `SolutionFrom.draw` at 98.
+
+### What the checker must prove
+
+Check a proposed strategy and a finite tree against `Guarantees`.
+Demand a legal chosen move on our turn and every legal reply on theirs.
+At a win node, derive a legal path to mate from the checked subtree.
+Require at least one move at each internal node, including opposing turns,
+so a stalemate cannot pass vacuously. The path rules out a dead position.
+Check the automatic draw limits and give mate precedence. No separate
+mating witness is needed. In a non-losing proof, a terminal draw suffices.
+
+Keep immediate and declared claims in the specification. Before building
+a simpler search, try proving that at **unclaimable roots**, automatic
+draws at three occurrences or 100 plies, with mate taking precedence,
+preserve the value. A mover could claim instead of entering a claimable
+child, and the opponent could claim on arrival. Prove both strategy
+translations, including automatic endings, or retain the full rules.
+[`claimOrMate`](checks/Kernel.lean) shows why the root restriction matters.
+After `Qc7+ Ka8` from 98, White can claim immediately or win with `Qb7#`.
+
+Reject the winning tree if `Ka6` is missing, an action is illegal, or
+Black can claim. Report the first failing line and reason. An unsupported
+case stays unknown.
+
+### When can two lines share a proof?
+
+[`stepState`](SolveChess/Game.lean) stores the whole ordered key history.
+Different move orders normally produce different records. Equal
+`PositionKey` values preserve legal moves and successor positions,
+but omit both draw counters. Prove the following before sharing results.
+
+1. **Bound the history.** For reachable states, a capture or pawn move
+   strictly lowers `boardPotential` and no legal move increases it. Use
+   the [termination argument](SolveChess/Termination.lean) to show
+   that keys older than the most recent `halfMoveClock + 1` entries
+   cannot recur. This needs a legal prefix, since arbitrary raw histories
+   have no such guarantee.
+2. **Transfer wins.** At the same position, prove that a win survives a
+   smaller clock and no larger occurrence count for any relevant key.
+   Transport the strategy along corresponding moves. A function of
+   `GameState` may inspect the history and change its move, so blindly
+   reusing that function is unsound.
+3. **Check the projection.** Index shared proofs by position key, clock
+   and occurrence counts in the retained window. Prove that actions,
+   claims, automatic outcomes and updates respect this projection.
+   Use [`replay` and `replayFrom`](SolveChess/Game.lean) to discharge
+   reachability obligations for real games.
+
+A capture or pawn move gives a natural entry point for checking an ending
+at clock zero. [Syzygy's win/draw/loss probe](https://python-chess.readthedocs.io/en/stable/syzygy.html)
+assumes such a reset and excludes castling rights. Use it to cross-check
+candidates. Require a proof under our rules before closing a branch.
+
+## How big a proof can we afford?
+
+[Tromp estimates](https://github.com/tromp/ChessPositionRanking) about
+4.8 × 10<sup>44</sup> legal positions. A weak solution can choose one
+move on our turns and use rules to cover many opposing choices. We need
+to measure how much this buys.
+
+Keep the [kernel trust criteria](README.md#lean-4-formalization).
+Compiled checks are useful for finding mistakes and testing candidates.
+They do not certify a result. Inspect the axioms of both the executable
+strategies and the proofs. Independently replay exported certificates.
+
+One local Lean 4.29.1 run of [the benchmarks](checks/Kernel.lean) gave
+these approximate times with one worker, excluding imports.
+
+| Check | Seconds | Work per second |
+| --- | ---: | ---: |
+| Count White's 27 legal moves with `decide` | 2.24 | 0.45 positions |
+| Same count with `decide +kernel` | 0.82 | 1.2 positions |
+| Verify a declared claim after all 27 moves with `decide +kernel` | 3.70 | 7.3 replies |
+
+These are different workloads. Even at 7.3 replies per second, a billion
+similar checks take over four core-years. Try a bitboard generator and
+prove agreement with `legalMoves`. Report kernel-checked positions per
+second separately from compiled throughput on every experiment.
+
+**Proposed budget for a first design.** Target 100 checked entries per
+second per core. At that rate, a billion entries take about 116 core-days.
+At an assumed 64 bytes per entry, they occupy 64 GB before indexing.
+Measure actual bytes, including indices and shared proofs. These are
+proposed limits for comparing designs. The size of a chess solution is unknown.
+
+## Which experiments could change the plan?
+
+1. **Solve smaller starts end to end.** On the standard board keep kings
+   on e1 and e8, White to move, no rights, clock zero and one initial key.
+   Add one pawn per side on the d-file, then add the e-file, then the
+   c-file, all on their starting ranks. Try all eight pawns per side and
+   a separate rook ending with only the kings and a rook per side on a1
+   and a8. Keep ordinary moves and promotions. Use the same search,
+   certificate and Lean check at every step. Record timeouts as unsolved.
+2. **Measure growth.** For each completed start, record distinct reachable
+   position keys `N`, entries `C` in the smallest verified certificate
+   found, total bytes, peak memory, search time and verification time.
+   Count both defenses for a draw. Distinguish exact state counts from
+   search samples. As a screening heuristic, a power law `C = N^0.20`
+   already gives about 860 million entries at Tromp's scale. If
+   `log(C₂/C₁) / log(N₂/N₁)` exceeds 0.20 on two successive increases
+   with exact counts, stop scaling the explicit tables and test symbolic
+   rules. Treat this as a decision rule. Small starts cannot establish a
+   scaling law for chess.
+3. **Test coverage.** Freeze two samples before tuning rules. Use 100
+   unsolved leaves from opening searches and 100 positions with 8-10
+   pieces. Publish the legal prefixes, goals and baseline search limits.
+   Try a perpetual check with several replies and a blocked pawn chain.
+   Run with and without each rule on the same hardware and budget.
+   Count newly certified goals in each sample. If fewer than five in
+   each group close after both rules, stop expanding that collection
+   and examine the uncovered positions.
+4. **Compare searches.** Start with exhaustive short mates. Compare
+   proof-number search, backward propagation from proved endings and
+   engine-guided move ordering. Use engines only to choose what to try
+   first. Track verified coverage, proof size and checking cost separately
+   from search time. Retain the methods that improve these measurements
+   under equal limits.
+5. **Return to the opening.** Try to place the initial position in two
+   verified safe sets, one per side. Publish the uncovered opponent
+   replies. A forced win for either side also settles the question.
+
+For methods, compare [checkers](https://cse.sc.edu/~mgv/csce580sp17/gradPres/schaeffer_CheckersIsSolved_Science2007.pdf)
+and [Watkins on losing chess](https://magma.maths.usyd.edu.au/~watkins/LOSING_CHESS/ICGA2016.pdf)
+for search with endgame databases, [Mhalla and Prost](https://arxiv.org/abs/1307.7118)
+for a draw on a smaller board, and [Hurd](https://gilith.com/papers/chess.pdf)
+for constructing endgame databases inside a theorem prover.
+
+## Reproduce the checks
+
+```sh
+lake build --wfail
+lake build planChecks --wfail
+lake exe planChecks
+lake env lean -j1 --profile -DwarningAsError=true checks/Kernel.lean
+```
+
+[CI](.github/workflows/lean.yml) runs the proofs and compiled checks.
+The latter include both endgames and 19 [reference perft counts](https://www.chessprogramming.org/Perft_Results)
+across six positions. Perft counts legal move sequences while ignoring
+draws. Run `lake exe planChecks --deep` for the initial position through
+depth five (4,865,609 leaves). The manual workflow also runs this test.
+
+For an optional independent comparison, run
+`uv run --no-project --with chess==1.11.2 python checks/compare.py`.
+[The script](checks/compare.py) replays fixed lines and seeded random
+games through `stepState`. It compares boards, turns, castling rights,
+raw and effective en passant, clocks, repetition counts, immediate claim
+thresholds, check, mate and stalemate. It does not decide dead positions.

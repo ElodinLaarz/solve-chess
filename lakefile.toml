@@ -4,3 +4,7 @@ defaultTargets = ["SolveChess"]
 
 [[lean_lib]]
 name = "SolveChess"
+
+[[lean_exe]]
+name = "planChecks"
+root = "PlanChecks"

@@ -9,6 +9,10 @@ player can follow from the first move. Proving the outcome alone would be an
 *ultra-weak solution*. A *strong solution* would also give optimal play from
 every legal position.
 
+The [research plan](PLAN.md) starts with a checker for defensive strategies.
+It uses a corner defense to test the checker and a queen ending to show
+when a winning strategy depends on the game's history.
+
 ## What would prove each result?
 
 | Result | What the proof must show |
@@ -104,3 +108,6 @@ has no external Lean dependencies.
 ```sh
 lake build --wfail
 ```
+
+The [research checks](PLAN.md#reproduce-the-checks) include the safety
+theorem, move counts and an optional comparison against python-chess.
