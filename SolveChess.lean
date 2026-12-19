@@ -25,6 +25,11 @@ import SolveChess.DrawExamples
 import SolveChess.Exact
 import SolveChess.TableIndex
 import SolveChess.FastMoves
+import SolveChess.OpeningCertificate
+import SolveChess.Forward
+import SolveChess.ForwardExamples
+import SolveChess.ExactComplete
+import SolveChess.PawnDefense
 
 /-!
 # SolveChess: A Lean 4 Formalization of Weakly Solving Chess
@@ -73,6 +78,11 @@ tournament procedures):
 - `SolveChess.Exact` checks exact tables with one move list and one lookup per move.
 - `SolveChess.TableIndex` indexes a table by a hash that needs no proof.
 - `SolveChess.FastMoves` generates the same legal moves from each piece's reachable squares.
+- `SolveChess.OpeningCertificate` turns a checked win or pair of defenses into playable strategies.
+- `SolveChess.Forward` searches for certificates from the opening with explicit resource limits.
+- `SolveChess.ForwardExamples` replays a forced win after four opening plies.
+- `SolveChess.ExactComplete` proves completeness for exact tables closed under legal moves.
+- `SolveChess.PawnDefense` verifies an extracted 251-entry defense and proves a draw.
 - `SolveChess.Examples`: Executable strategies with proofs for a mate in one and a draw,
   plus checks for special moves, automatic endings, and draw claims.
 -/

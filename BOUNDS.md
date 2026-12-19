@@ -303,8 +303,10 @@ Neither position has occurred before. On the left White wins from any
 clock up to 91. On the right the 251 entries are Black's defense. White's
 guarantee needs no entries, because Black has only a king. The arrow on
 the right marks `Kb8`, the move of the earlier [corner rule](PLAN.md#calibrate-the-checker-on-the-corner-defense).
-The extracted certificate takes the first move its table accepts, which
-may be another one.
+The [251-entry certificate](SolveChess/PawnDefense.lean) instead plays
+`Ka7`. Its draw proof covers every clock and history at this position.
+
+![Black plays Ka7 in the extracted defense at clock zero with one occurrence.](docs/boards/extracted-defense.svg)
 
 The holder plays the first move the table accepts, so each `C` is an
 upper bound on the smallest certificate. `C` still counts entries after
@@ -323,21 +325,29 @@ legal moves and one lookup per move.
 
 ### What an accepted run means
 
-The check that ran is compiled code. Under the [project's trust rules](README.md#lean-4-formalization)
-a compiled run tests a table and does not certify it. The kernel-checked
-part is the theorem that an accepted table is correct. At the measured
-kernel speed of 1 to 3 entries per second, the queen ending alone would
-take one to four core-days, and the kernel would also need an index it
-can evaluate.
+The full material searches ran in compiled code. Under the
+[project's trust rules](README.md#lean-4-formalization) a compiled run
+tests a table. A separate kernel check certifies a particular result.
+For the extracted pawn defense, the kernel checked all 251 rows, the
+bound at the start and the draw with both strategies. One local build
+of that module took 73 seconds.
+
+[Completeness of the exact checker](SolveChess/ExactComplete.lean)
+requires a correct move generator and a table closed under every legal
+move. Under those assumptions `Table.accepted_iff` says the test passes
+exactly when each row is visible and its number counts the winning
+clocks in 0-149. The proof checks moves at the last winning clock and
+the first failing clock, handling the endpoints separately. Mates score
+150 with the defender to move. The 251-row defense uses a one-sided
+check and needs no such closure.
 
 ## Limits
 
 - The solver stores each position in full. That fits three pieces.
   A four-piece ending has up to 30 million placements and needs an
   index computed from the squares.
-- Lean proves that an accepted table is correct. The converse is tested
-  on these runs and not yet proved. The exact table should pass,
-  because the move that wins at the last winning clock also wins earlier.
+- A table with a missing successor can contain correct labels and still
+  lack the evidence to justify them. The converse above requires closure.
 - Kernel checking is slow. One local run took 4.8 s for the 4 entries and
   8.9 s for the 28. The compiled check handles about 1,200 to 1,700
   entries per second on each of 24 threads with the reference move
@@ -357,6 +367,17 @@ the index.
 lake exe endings Q
 lake exe endings R P p
 lake exe endings P --start "4k3/8/8/8/8/8/3P4/4K3 w" --start "k7/8/8/8/P7/8/8/4K3 b"
+```
+
+To compare the kernel-checked defense with the extracted rows, run the
+following commands after building the library and `endings`. The
+`--rows` flag adds tab-separated records to the report. Each gives the
+attacker, start, stored position and bound. The test compares every
+record for the selected defense, independent of row order.
+
+```sh
+lake exe endings P --start "k7/8/8/8/P7/8/8/4K3 b" --rows > .lake/pawn-rows.tsv
+lake env lean -DwarningAsError=true checks/Export.lean
 ```
 
 Upper case is a white piece and lower case a black one. The queen

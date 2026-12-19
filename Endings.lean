@@ -279,7 +279,8 @@ def reach (size : Nat) (expand : Nat → Array Nat) (start : Nat) : Array Nat :=
         stack := stack.push j
   return out
 
-def solveFor (c : Color) (label : String) (all : Array Position) (starts : List Position) :
+def solveFor (c : Color) (label : String) (all : Array Position) (starts : List Position)
+    (printRows : Bool) :
     IO Unit := do
   let start ← IO.monoMsNow
   let rows := Bounds.hashIndex (all.map fun p => ⟨p, 0⟩)
@@ -385,13 +386,16 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
       -- The certificate must hold the start itself, with the solved bound.
       unless part.find? s == some bound do
         fail s!"{label} {side}: the certificate from {fen s} does not hold its start"
+      if printRows then
+        for e in part.entries do
+          IO.println s!"row\t{side}\t{fen s}\t{fen e.position}\t{e.bound}"
       -- With one reachable key the logarithm is zero and the ratio has no value.
       let ratio := if everything.size ≤ 1 then "undefined"
         else toString (Float.log rows.size.toFloat / Float.log everything.size.toFloat)
       let kind := if attacking then s!"win below clock {bound}" else "no win at any clock"
       IO.println s!"{label} {side}: from {fen s}, {kind}. Keys reachable before the game ends on the board N = {everything.size}, an upper bound that ignores clocks and repetition ({graph.size} in the solver's graph). Checked certificate C = {rows.size} entries, taking the first accepted move in the order of legalMoves. log C / log N = {ratio}"
 
-def run (spec : String) (starts : List Position) : IO Unit := do
+def run (spec : String) (starts : List Position) (printRows : Bool) : IO Unit := do
   unless spec.toList.all fun ch => (parsePiece ch).isSome do
     fail s!"Cannot read the pieces \"{spec}\". Use Q, R, B, N or P, in lower case for Black."
   let material := normalize (spec.toList.filterMap parsePiece)
@@ -402,13 +406,13 @@ def run (spec : String) (starts : List Position) : IO Unit := do
   for c in [Color.white, Color.black] do
     if all.all fun p => decide (OnlyKing c p.board) then
       IO.println s!"{label} {if c == .white then "White" else "Black"}: only a king throughout, so the lone-king rule gives bound zero"
-    else solveFor c label all starts
+    else solveFor c label all starts printRows
 
 end Endings
 
 def main (args : List String) : IO Unit := do
   if args.isEmpty then
-    Endings.fail "Usage: lake exe endings Q [R ...]. Upper case is White, lower case Black."
+    Endings.fail "Usage: lake exe endings Q [R ...] [--rows]. Upper case is White, lower case Black."
   let rec split : List String → Except String (List String × List Position)
     | ["--start"] => .error "--start needs a placement and a turn, such as \"4k3/8/8/8/8/8/3P4/4K3 w\""
     | "--start" :: text :: rest => do
@@ -420,10 +424,11 @@ def main (args : List String) : IO Unit := do
       return (spec :: specs, starts)
     | [] => .ok ([], [])
   -- Read every start before solving, so a malformed one stops the run.
-  match split args with
+  let printRows := args.contains "--rows"
+  match split (args.filter (· != "--rows")) with
   | .error message => Endings.fail message
   | .ok (specs, starts) =>
     if specs.isEmpty then
       Endings.fail "Name at least one family, such as P, before or after the starts."
     for spec in specs do
-      Endings.run spec starts
+      Endings.run spec starts printRows

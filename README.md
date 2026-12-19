@@ -26,6 +26,11 @@ A table gives each position a bound on the last halfmove clock at which
 a side still wins. Lean proves that a table passing a local check is
 correct. The strategies play from the table without searching.
 
+[Search forward from the opening](ROADMAP.md#run-the-opening-search) with
+`lake exe opening 5 100000`. It tries one attack and one defense for
+each side. A finished proof can be replayed in the kernel. An unresolved
+search gives no verdict on the game.
+
 ## What would prove each result?
 
 | Result | What the proof must show |
@@ -237,6 +242,11 @@ complete draw for every position in the family.
 | [BoundRules](SolveChess/BoundRules.lean) | Combining rules with tables, and defense tables as upper bounds |
 | [DrawExamples](SolveChess/DrawExamples.lean) | Complete draws for the queen ending and the corner defense |
 | [Exact](SolveChess/Exact.lean) | One-pass check of exact tables, exactness of each stored number and solutions from a table |
+| [ExactComplete](SolveChess/ExactComplete.lean) | The converse for exact tables covering every legal successor |
+| [OpeningCertificate](SolveChess/OpeningCertificate.lean) | Check a proposed solution, prove reachability of a winning branch and refute a strategy |
+| [Forward](SolveChess/Forward.lean) | Search for attacks and defenses under explicit depth and node limits |
+| [ForwardExamples](SolveChess/ForwardExamples.lean) | A forced mate from a legal four-ply prefix and a restriction on Black's opening strategy |
+| [PawnDefense](SolveChess/PawnDefense.lean) | A kernel-checked draw from the 251-row defense exported by the endgame solver |
 | [TableIndex](SolveChess/TableIndex.lean) | A hash index for tables that needs no proof |
 | [FastMoves](SolveChess/FastMoves.lean) | A faster legal move generator proved to list the reference moves once each, in another order |
 | [Examples](SolveChess/Examples.lean) | Verified mate and draw strategies, move counts, castling, en passant, promotions, stalemate, dead positions, and draw rules |

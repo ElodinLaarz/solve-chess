@@ -12,3 +12,7 @@ root = "PlanChecks"
 [[lean_exe]]
 name = "endings"
 root = "Endings"
+
+[[lean_exe]]
+name = "opening"
+root = "Opening"
