@@ -1,7 +1,9 @@
 import SolveChess.Wall.Bound
+import SolveChess.Perpetual.Search
 
 /-! Run with `lake exe opening DEPTH NODES [UCI ...]`. The node budget
-    applies separately to each of four proof searches. -/
+    applies separately to each of four proof searches. Use
+    `lake exe opening --perpetual LIMIT [UCI ...]` to try a forced cycle. -/
 
 open SolveChess SolveChess.Forward SolveChess.Bounds
 
@@ -79,20 +81,56 @@ private def emitSolution (kind : Outcome) (opening : Bool) : IO Unit := do
   IO.println "#print axioms solution"
   IO.println "#print axioms value"
 
+private def emitPerpetual (s : GameState) (moves : List Move) (limit : Nat) : IO Unit := do
+  let some (line, hints) := Perpetual.discover s.position limit | do
+    IO.println "-- No forced cycle found within the limit. Outcome unresolved."
+    return
+  IO.println "import SolveChess.Perpetual.Search"
+  IO.println "open SolveChess SolveChess.Square"
+  IO.println "set_option Elab.async false"
+  IO.println "set_option maxRecDepth 24000"
+  IO.println "set_option maxHeartbeats 24000000"
+  IO.println ("def moves : List Move := " ++ pathTerm moves)
+  IO.println "def target : GameState := moves.foldl stepState initialState"
+  IO.println ("def line : List Move := " ++ pathTerm line)
+  IO.println ("def hints : List Move := " ++ pathTerm hints)
+  IO.println "theorem accepted : Perpetual.check target.position line hints = true := by decide +kernel"
+  IO.println "def solution : SolutionFrom target := Perpetual.solve target line hints accepted"
+  IO.println "theorem value : HasValue target .draw := solution.hasValue"
+  IO.println "#print axioms value"
+  -- An available mate proves that no earlier board was dead.
+  let mut p := s.position
+  let mut pre := []
+  for m in line do
+    if let some a := (fastLegalMoves p).find? (· != m) then
+      let q := applyMove p a
+      let d := Perpetual.choose (Perpetual.record s.position line) hints q
+      let path := pre.reverse ++ [a, d]
+      IO.println ("def witness : List Move := " ++ pathTerm path)
+      IO.println "theorem reachable : ReachableState target :="
+      IO.println "  .replay .initial (Perpetual.legal_path (ms := moves) (by decide +kernel)"
+      IO.println "    (OpeningCertificate.live_of_path (ms := witness) (by decide +kernel)))"
+      IO.println "#print axioms reachable"
+      return
+    pre := m :: pre
+    p := applyMove p m
+  IO.println "-- The draw at the target needs a separate reachability proof for the prefix."
+
 def main (args : List String) : IO Unit := do
-  let usage := IO.userError "Usage: lake exe opening DEPTH NODES [UCI moves from the start ...]"
+  let usage := IO.userError "Usage: lake exe opening (DEPTH NODES | --perpetual LIMIT) [UCI ...]"
   let d :: n :: path := args | throw usage
-  let some depth := d.toNat? | throw usage
   let some budget := n.toNat? | throw usage
   let mut s := initialState
   let mut moves := []
   for u in path do
-    if s.halfMoveClock ≥ 150 || Wall.region.contains s.position then
+    if s.halfMoveClock ≥ 150 || repetitionCount s ≥ 5 || Wall.region.contains s.position then
       throw (IO.userError "The game has already ended.")
     let some m := (fastLegalMoves s.position).find? (fun m => uci m == u) |
       throw (IO.userError s!"Illegal move {u}")
     s := stepState s m
     moves := m :: moves
+  if d == "--perpetual" then return ← emitPerpetual s moves.reverse budget
+  let some depth := d.toNat? | throw usage
   unless OpeningCertificate.once s do
     throw (IO.userError "A repeated key requires a separate history check for a win.")
   let locked := Wall.region.contains s.position

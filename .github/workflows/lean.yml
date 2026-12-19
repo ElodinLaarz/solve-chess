@@ -44,6 +44,16 @@ jobs:
         run: |
           lake build requests --wfail
           lake env lean -j1 -M2048 -DwarningAsError=true checks/Direct.lean
+      - name: Verify the full-material perpetual from the opening
+        run: |
+          lake build opening SolveChess.Perpetual.Forced SolveChess.Perpetual.Repetition SolveChess.Perpetual.Bound --wfail
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Perpetual.lean
+          .lake/build/bin/opening --perpetual 4 \
+            e2e3 b8c6 g1f3 c6e5 f1e2 e5g4 f3e5 c7c5 e5c6 b7b6 c6b4 c8b7 \
+            b1c3 b7c6 c3b5 e7e5 e1g1 d8e7 g1h1 e8c8 f1g1 c8b8 e2f1 b8a8 \
+            c2c3 g8f6 d1c2 f6h5 c2b1 h5f4 b5d6 h7h5 b4a6 h5h4 e3e4 h4h3 > .lake/perpetual.lean
+          echo 'example : HasValue target .draw ∧ ReachableState target := ⟨value, reachable⟩' >> .lake/perpetual.lean
+          lake env lean -j1 -M2048 -DwarningAsError=true .lake/perpetual.lean
       - name: Independently replay all five attacks
         run: |
           python3 -m venv "$RUNNER_TEMP/fifth-tests"
@@ -59,6 +69,9 @@ jobs:
         run: |
           "$RUNNER_TEMP/fifth-tests/bin/python" checks/direct.py .lake/fifth.tsv --keys > .lake/direct.tsv
           .lake/build/bin/requests .lake/direct.tsv
+          "$RUNNER_TEMP/fifth-tests/bin/python" checks/replies.py .lake/fifth.tsv > .lake/replies.tsv
+          .lake/build/bin/requests --replies .lake/replies.tsv
+          "$RUNNER_TEMP/fifth-tests/bin/python" checks/perpetual.py .lake/replies.tsv
 
   tempo:
     runs-on: ubuntu-latest

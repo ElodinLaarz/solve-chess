@@ -1,5 +1,6 @@
 import SolveChess.Fifth.Return
 import SolveChess.Horizon.Requests
+import SolveChess.Horizon.Replies
 
 open SolveChess SolveChess.Bounds SolveChess.Horizon SolveChess.Square
 
@@ -55,3 +56,35 @@ private def test (rows : Array Entry) :=
 
 /-- info: 'SolveChess.Fifth.Return.twice' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Fifth.Return.twice
+
+private def initial : Table := Table.hashed #[⟨initialPosition, 0⟩]
+private def empty : Table := Table.hashed #[]
+private def knights (late : Nat) : Table := Table.hashed <|
+  ((fastLegalMoves initialPosition).map fun a =>
+    let s := stepState (stepState initialState a) ⟨g8, f6, none⟩
+    ⟨s.position, s.halfMoveClock + late⟩).toArray
+
+#guard Replies.starts .white initial
+#guard !Replies.starts .black initial
+#guard Replies.starts .black (Table.hashed #[⟨first, 0⟩])
+#guard !Replies.starts .black (Table.hashed #[⟨first, 1⟩])
+#guard Replies.check .white initial (knights 0)
+#guard !Replies.check .white initial empty
+#guard !Replies.check .white initial (knights 1)
+#guard !Replies.check .black initial (knights 0)
+#guard Replies.cost (fun _ => 150) initialPosition ⟨b1, c3, none⟩ == 99
+#guard Replies.cost (fun _ => 7) initialPosition ⟨b1, c3, none⟩ == 6
+#guard Replies.cost (fun _ => 1) initialPosition ⟨a2, a3, none⟩ == 100
+#guard Replies.cost (fun _ => 0) initialPosition ⟨a2, a3, none⟩ == 0
+
+/-- info: 'SolveChess.Horizon.Replies.valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Horizon.Replies.valid
+
+/-- info: 'SolveChess.Horizon.Replies.needed_key' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Horizon.Replies.needed_key
+
+/-- info: 'SolveChess.Horizon.Replies.start_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Horizon.Replies.start_ok
+
+/-- info: 'SolveChess.Horizon.Replies.finish' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Horizon.Replies.finish

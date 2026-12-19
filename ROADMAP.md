@@ -28,6 +28,7 @@ can stop at positions the smaller defenses already cover.
 | Capture | Survive until the number of pieces falls | [Proved from move one for both colors](#can-the-defense-last-until-a-capture). The continuation can use a fresh history |
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
+| Perpetual check | Keep a live game drawn against all replies | [A 32-piece draw with two forced checks](#can-a-perpetual-force-a-draw-with-all-32-pieces). The route to it requires cooperation |
 | Coverage | Exhibit a compact proof that includes the opening and survives every required reply | **Open. This is the main gap.** |
 | Delivery | Name the result, run the strategies and independently check their guarantees | Open |
 
@@ -596,6 +597,54 @@ lake env lean --run tools/FifthExport.lean > .lake/fifth.tsv
 uv run checks/direct.py .lake/fifth.tsv --keys > .lake/direct.tsv
 lake exe requests .lake/direct.tsv
 python tools/verify_fifth.py
+```
+
+#### Can defenses reuse positions from another line?
+
+Yes. [The checker](SolveChess/Horizon/Replies.lean) only needs
+positions where the attacker moves. At the specified clock it
+tries every legal attack. Each must allow at least one legal reply
+that reaches a stored position or an exit at a sufficient clock.
+An exit is a position that still needs a separate defense.
+
+Now a reply can reach an earlier layer by a different move order.
+The clock must be at least the one in the table. A pawn move or
+capture must reach a position covered at zero. The proof handles
+cycles by the same local bounds that support the [table player](BOUNDS.md).
+To play a missing defensive turn, minimize the required clock over
+its legal moves. This respects both an immediate claim at 100 and a
+claim by declaring a quiet move at 99.
+
+[The generator](checks/replies.py) starts with the same opening and
+prefers a return to a covered position whenever possible. It uses
+the earlier player's reply otherwise. This can change the defense
+even on a line without any repeated position.
+
+| After four replies | Black defending | White defending |
+| --- | ---: | ---: |
+| Stored positions before the exits | 3,304 | 3,312 |
+| Fourth attacks answered by an earlier layer, counted by key | 252 | 253 |
+| Distinct exits | 30,148 | 30,406 |
+
+The compiled checker accepted both starting positions and all
+internal replies. This leaves **60,554 exits**, 493 fewer than
+the previous method. The two methods allow different decisions.
+Neither count is a lower bound on what a proof must contain.
+
+For a draw, `Replies.finish` requires kernel proofs for the concrete
+tables and a verified pair of bounds covering the exits. That would
+give a player using lookups and local move generation throughout
+the opening. A loss at an exit could still be avoided by changing
+one of the replies. The [forced cycle test](#can-a-perpetual-force-a-draw-with-all-32-pieces)
+alone resolves none of these exits. [Independent replay](checks/perpetual.py)
+found at least two moves avoiding immediate mate in each one.
+
+```sh
+lake build requests --wfail
+lake env lean --run tools/FifthExport.lean > .lake/fifth.tsv
+uv run checks/replies.py .lake/fifth.tsv > .lake/replies.tsv
+lake exe requests --replies .lake/replies.tsv
+uv run checks/perpetual.py .lake/replies.tsv
 ```
 
 #### Why change the earlier policy?
@@ -1194,6 +1243,75 @@ lake build SolveChess.Wall.Choice --wfail
 lake env lean -j1 -M2048 -DwarningAsError=true checks/Wall.lean
 ```
 
+### Can a perpetual force a draw with all 32 pieces?
+
+**Yes.** After [18 moves by each player](SolveChess/Perpetual/Knights.lean),
+White has 27 legal moves. One draws. Each of the other 26 lets
+Black mate on the next move. The same choice comes back two plies
+later, with 30 legal moves and just one that draws.
+
+| White has to check | Black has only one reply |
+| --- | --- |
+| ![White to move at clock 0. The knight on a6 checks on c7.](docs/boards/perpetual-first.svg) | ![Black to move at clock 1. Only Kb8 is legal.](docs/boards/perpetual-second.svg) |
+| **White must check again** | **Black must return** |
+| ![White to move at clock 2. The knight returns from c7 to a6 with check.](docs/boards/perpetual-third.svg) | ![Black to move at clock 3. Only Ka8 is legal.](docs/boards/perpetual-fourth.svg) |
+
+All four positions occur for the first time here. Neither side has
+castling rights and there is no en passant target. The line is
+`19.Nc7+ Kb8 20.Na6+ Ka8`. The knight on d6 covers b7 and c8.
+When Black's king is on b8, the knight on a6 also covers c7.
+
+| What if White plays `19.a3`? |
+| --- |
+| ![Black to play after a3. The knight on g4 can take f2 with mate.](docs/boards/perpetual-mate.svg) |
+
+The pawn move resets the clock to zero. This is a first occurrence
+with no castling rights or en passant target. White's own rook and
+pawns block the king's escape. [Lean checks all 55 alternatives](SolveChess/Perpetual/Forced.lean).
+In each case the knight on g4 mates on f2. It also proves that no
+immediate or intended-move claim can replace either white check
+on the first circuit.
+
+The [general proof](SolveChess/Perpetual.lean) needs a set of
+positions and one legal move at each that stays inside. Every
+other legal move must allow the opponent to mate immediately.
+This gives each side a strategy against arbitrary opposing play.
+An earlier automatic draw or an opposing draw claim is harmless.
+The draw holds at any clock and history for the four boards.
+The claim timing below uses the particular history shown above.
+
+| Plies played from the first board | What changes |
+| ---: | --- |
+| 4 | The first board occurs twice, at clocks 0 and 4. There is no repetition claim yet. |
+| 7 | Black can declare the intended return to a8. Its destination has already occurred twice. |
+| 8 | If Black plays the move, White can claim on the third occurrence. |
+| 16 | If neither claims, the fifth occurrence automatically ends the game. |
+
+[Lean replays all four circuits](SolveChess/Perpetual/Repetition.lean).
+The [opening search can reuse all four positions](SolveChess/Perpetual/Bound.lean)
+as proved stops. A forced win from the standard opening would
+have to depart from the cooperative route on at least one of the
+winning player's turns. We have no proof that either side can
+force the game into this region.
+
+The [search mode](SolveChess/Perpetual/Search.lean) follows a unique
+move avoiding immediate mate at each position. It stops on a repeat,
+a second surviving move, a lack of survivors or the position limit.
+The generated file checks every deviation in the kernel. The command
+below supplies just the route to the first board. The search finds
+the checks, the king moves and the mating reply.
+
+```sh
+lake build opening SolveChess.Perpetual.Forced SolveChess.Perpetual.Repetition SolveChess.Perpetual.Bound --wfail
+lake env lean -j1 -M2048 -DwarningAsError=true checks/Perpetual.lean
+.lake/build/bin/opening --perpetual 4 \
+  e2e3 b8c6 g1f3 c6e5 f1e2 e5g4 f3e5 c7c5 e5c6 b7b6 c6b4 c8b7 \
+  b1c3 b7c6 c3b5 e7e5 e1g1 d8e7 g1h1 e8c8 f1g1 c8b8 e2f1 b8a8 \
+  c2c3 g8f6 d1c2 f6h5 c2b1 h5f4 b5d6 h7h5 b4a6 h5h4 e3e4 h4h3 > .lake/perpetual.lean
+lake env lean -j1 -M2048 -DwarningAsError=true .lake/perpetual.lean
+uv run tools/test_board.py -v
+```
+
 ### In the middlegame, try to prove that some differences do not matter
 
 **This is where we need a discovery.** Even within one phase, quiet
@@ -1206,7 +1324,8 @@ Here are three unfinished ideas worth trying to break.
    might sacrifice itself to induce a pawn capture that opens a file.
    Separate the breaks that need a new defense from the moves that
    leave the barrier intact. A useful rule must cover all of them.
-2. **Can we certify a perpetual check without naming a cycle?** Describe
+2. **Can we extend the [forced perpetual](#can-a-perpetual-force-a-draw-with-all-32-pieces)
+   to a region with several safe moves?** Describe
    a set of checking squares and legal king escapes. Give a reply for
    every king move, interposition, capture and countercheck. If a reset
    is possible, prove the new position safe. Otherwise the clock pays

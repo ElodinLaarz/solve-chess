@@ -17,6 +17,13 @@ positions or end the game without losing. We can already play from
 checked tables. The open problem is finding a compact proof that covers
 the opening and every required reply.
 
+**[A live position with all 32 pieces is a proved draw.](ROADMAP.md#can-a-perpetual-force-a-draw-with-all-32-pieces)**
+White must keep checking. All 55 alternatives on the first circuit
+allow mate in one. Lean verifies the route from the opening, both
+strategies and the draw by fivefold repetition if neither side claims.
+The route requires cooperation. The new `opening --perpetual` mode
+finds the cycle and exports a proof.
+
 **[Neither side can force mate by its fifth move.](ROADMAP.md#how-soon-could-a-forced-win-end)**
 Lean checked both defenses from move one. An [independent replay](ROADMAP.md#does-the-player-survive-a-sixth-attack)
 also found replies that survive turn six. Lean verifies that extension
@@ -27,7 +34,9 @@ The general sixth-turn proof and the full game remain open.
 If either side can force a win, it can do so without letting the
 defender restore any earlier position. Applying that rule after
 four defensive replies leaves 61,047 positions to test across the
-two openings. We checked coverage. Their game values remain open.
+two openings. [Reusing positions from other branches](ROADMAP.md#can-defenses-reuse-positions-from-another-line)
+changes the replies and leaves 60,554 positions. We checked coverage.
+Their game values remain open.
 
 **[A forced win must survive losing a piece.](ROADMAP.md#must-a-winning-player-give-up-a-piece)**
 For either color Lean proves that a winning strategy from move one
@@ -304,6 +313,8 @@ complete draw for every position in the family.
 | [Shelter](SolveChess/Shelter/Play.lean) and [Result](SolveChess/Shelter/Result.lean) | Prove king safety on partially specified boards and rule out forced mate by either fourth move |
 | [Fifth](SolveChess/Fifth/Result.lean) and [player](SolveChess/Fifth/Join.lean) | Prove both fifth-turn bounds and play through the opening with an arbitrary continuation |
 | [Return rule](SolveChess/Horizon/Direct.lean), [coverage](SolveChess/Horizon/Requests.lean) and [application](SolveChess/Fifth/Reduced.lean) | Reduce both openings to one clock per retained position |
+| [Replies](SolveChess/Horizon/Replies.lean) | Check an opening table containing only attacking turns and reconstruct the defensive replies |
+| [Perpetual](SolveChess/Perpetual.lean), [search](SolveChess/Perpetual/Search.lean) and [knights](SolveChess/Perpetual/Knights.lean) | Discover a forced cycle and solve a live 32-piece game |
 | [Continuation](SolveChess/Horizon/Continuation.lean) and [extension](SolveChess/Horizon/Extra.lean) | Determine when a bounded player has a non-losing continuation and how to check another turn |
 | [Forced replies](SolveChess/Horizon/Sequence.lean) and [two checks](SolveChess/Fifth/Diagonal.lean) | Prove unique defenses through the sixth attack in two reachable games |
 | [File checks](SolveChess/Fifth/FileCheck.lean) | Verify two more forced wins and the replies that avoid them through turn six |

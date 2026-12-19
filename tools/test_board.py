@@ -7,10 +7,47 @@
 import unittest
 from xml.etree import ElementTree as ET
 
+import chess
+
 from board import ROOT, SVG, markdown, path_for, render
 
 
+PERPETUAL = (
+    "e2e3 b8c6 g1f3 c6e5 f1e2 e5g4 f3e5 c7c5 e5c6 b7b6 c6b4 c8b7 "
+    "b1c3 b7c6 c3b5 e7e5 e1g1 d8e7 g1h1 e8c8 f1g1 c8b8 e2f1 b8a8 "
+    "c2c3 g8f6 d1c2 f6h5 c2b1 h5f4 b5d6 h7h5 b4a6 h5h4 e3e4 h4h3"
+).split()
+
+
 class Boards(unittest.TestCase):
+    def test_forced_perpetual(self):
+        board = chess.Board()
+        for uci in PERPETUAL:
+            self.assertFalse(board.is_game_over())
+            board.push_uci(uci)
+        self.assertEqual(len(board.piece_map()), 32)
+        self.assertEqual(board.halfmove_clock, 0)
+        self.assertFalse(board.is_repetition(2))
+        lap = ["a6c7", "a8b8", "c7a6", "b8a8"]
+        for i, uci in enumerate(lap * 4):
+            self.assertFalse(board.is_game_over())
+            self.assertEqual(board.can_claim_draw(), i >= 7)
+            self.assertEqual(board.is_repetition(3), i >= 8)
+            if i < 4:
+                self.assertEqual(board.legal_moves.count(), [27, 1, 30, 1][i])
+                for move in list(board.legal_moves):
+                    if move.uci() == uci:
+                        continue
+                    board.push(move)
+                    board.push_uci("g4f2")
+                    self.assertTrue(board.is_checkmate(), move)
+                    board.pop()
+                    board.pop()
+            board.push_uci(uci)
+            self.assertEqual(board.is_check(), i % 2 == 0)
+        self.assertEqual(board.outcome().termination, chess.Termination.FIVEFOLD_REPETITION)
+        self.assertEqual(board.halfmove_clock, 16)
+
     def test_examples_match_their_sources(self):
         queen = "k7/8/2K5/1Q6/8/8/8/8 b - - 98 50"
         shuffle = "k7/2Q5/2K5/8/8/8/8/8 w - - 91 87"
@@ -35,6 +72,11 @@ class Boards(unittest.TestCase):
         ).split()
         delayed = wall[:44] + "d2c2 d7d5 c2d1".split() + wall[47:] + ["a2a4"]
         for name, fen, moves, arrow in [
+            ("perpetual-first", None, PERPETUAL, "a6c7"),
+            ("perpetual-second", None, PERPETUAL + ["a6c7"], "a8b8"),
+            ("perpetual-third", None, PERPETUAL + "a6c7 a8b8".split(), "c7a6"),
+            ("perpetual-fourth", None, PERPETUAL + "a6c7 a8b8 c7a6".split(), "b8a8"),
+            ("perpetual-mate", None, PERPETUAL + ["a2a3"], "g4f2"),
             ("queen-ka7", queen, [], "Ka7"),
             ("queen-qb7", queen, ["Ka7"], "Qb7#"),
             ("queen-qc7", shuffle, line, "Qc7+"),

@@ -33,6 +33,9 @@ import SolveChess.Shelter.Cuts
 import SolveChess.Fifth.Join
 import SolveChess.Horizon.Extra
 import SolveChess.Horizon.Requests
+import SolveChess.Horizon.Replies
+import SolveChess.Perpetual
+import SolveChess.Perpetual.Search
 import SolveChess.Contact.Criterion
 import SolveChess.Contact.Refute
 import SolveChess.Contact.Fallback
@@ -110,6 +113,10 @@ tournament procedures):
 - `SolveChess.Horizon.Return` plays the defense on prefixes retained by that rule.
 - `SolveChess.Horizon.Minimum` reduces the test to the smallest clock at each key.
 - `SolveChess.Horizon.Requests` verifies coverage by a proposed list of keys and clocks.
+- `SolveChess.Horizon.Replies` reconstructs a defense from a table of attacking turns.
+- `SolveChess.Perpetual` proves draws where leaving a region allows immediate mate.
+- `SolveChess.Perpetual.Search` discovers forced cycles and checks the recorded moves.
+- `SolveChess.Perpetual.Knights` solves a live 32-piece position in a separate build.
 - `SolveChess.Horizon.Result` verifies the opening bounds in a separate build.
 - `SolveChess.Shelter.Play` rules out immediate mate on a family of partially specified boards.
 - `SolveChess.Shelter.Cuts` checks continuations after changing defenses.
