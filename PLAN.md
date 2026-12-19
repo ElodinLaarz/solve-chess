@@ -1,5 +1,9 @@
 # How we might solve chess
 
+The [whole proof roadmap](ROADMAP.md) connects the opening to a playable
+solution. This plan describes how to test the proposed methods and when
+to change course.
+
 **Start by proving that one side can stay safe.** A win for either side
 settles the game. To prove a draw, give White and Black separate strategies
 that each avoid losing against every legal response. The
@@ -249,16 +253,21 @@ proposed limits for comparing designs. The size of a chess solution is unknown.
 
 1. **Solve smaller starts end to end.** On the standard board keep kings
    on e1 and e8, White to move, no rights, clock zero and one initial key.
-   Add one pawn per side on the d-file, then add the e-file, then the
-   c-file, all on their starting ranks. Try all eight pawns per side and
+   Start with White's d-pawn. Add Black's d-pawn, White's e-pawn, then
+   Black's e-pawn, all on their starting ranks. [Test rules alongside
+   tables](ROADMAP.md#which-milestones-would-change-our-odds) from the
+   first start. Try the c-file next, then all eight pawns per side and
    a separate rook ending with only the kings and a rook per side on a1
    and a8. Keep ordinary moves and promotions. Use the same search,
    certificate and Lean check at every step. Record timeouts as unsolved.
 2. **Measure growth.** For each completed start, record distinct reachable
    position keys `N`, entries `C` in the smallest verified certificate
    found, total bytes, peak memory, search time and verification time.
-   Count both defenses for a draw. Distinguish exact state counts from
-   search samples. As a screening heuristic, a power law `C = N^0.20`
+   Count both defenses for a draw. Keep counts from reduced graphs
+   separate from legal game reachability. Estimate memory and checking
+   time before each run. If either exceeds the chosen budget, test
+   rules on the current size instead of waiting for more counts.
+   As a screening heuristic, a power law `C = N^0.20`
    already gives about 860 million entries at Tromp's scale. If
    `log(C₂/C₁) / log(N₂/N₁)` exceeds 0.20 on two successive increases
    with exact counts, stop scaling the explicit tables and test symbolic
@@ -295,6 +304,7 @@ lake build --wfail
 lake build planChecks --wfail
 lake exe planChecks
 lake env lean -j1 --profile -DwarningAsError=true checks/Kernel.lean
+lake env lean -DwarningAsError=true checks/Roadmap.lean
 ```
 
 [CI](.github/workflows/lean.yml) runs the proofs and compiled checks.
