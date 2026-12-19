@@ -130,14 +130,16 @@ opponent will cooperate in reaching an endgame.
 ## What can we already check?
 
 [PR 9](https://github.com/ElodinLaarz/solve-chess/pull/9) through [PR 13](https://github.com/ElodinLaarz/solve-chess/pull/13) were
-under review when this roadmap was updated. The code links below
-pin the revisions we tested. The [checks in PR 8](#what-would-we-release)
-cover the phase reduction independently of those PRs.
+under review when this roadmap was updated. See the
+[module index](README.md#modules) for the current implementation.
+The code links below record the revisions we tested. The
+[checks in PR 8](#what-would-we-release) cover the phase reduction
+independently of those PRs.
 
 ### From a local bound to a playable strategy
 
 Fix an attacker and use the opening's empty set of blocked keys.
-[PR 9](https://github.com/ElodinLaarz/solve-chess/pull/9) proves two [local tests](https://github.com/ElodinLaarz/solve-chess/blob/c38b74d3ccba1a304c7fcac4f433758b71f83feb/SolveChess/Bounds.lean)
+[PR 9](https://github.com/ElodinLaarz/solve-chess/pull/9) proves two [local tests][Bounds.lean]
 sound by induction on the remaining game. At a live position in the
 reduced search, `lower_sound` proves a win when the halfmove clock `k`
 is below the lower bound `L`. The `upper_sound` theorem rules out that
@@ -158,9 +160,9 @@ have a positive lower bound or already be mate for the attacker.
 For a defense, a zero upper bound suffices if the attacker has not
 mated. On a non-mating move without a reset, a winning line needs
 a strictly higher lower bound and must stay below the claim threshold.
-The [strategies](https://github.com/ElodinLaarz/solve-chess/blob/c38b74d3ccba1a304c7fcac4f433758b71f83feb/SolveChess/BoundPlay.lean) use those checks to play
+The [strategies][BoundPlay.lean] use those checks to play
 moves or claim draws without rerunning the exhaustive solver. Lean's
-kernel checks [a four-entry win and a 28-entry defense](https://github.com/ElodinLaarz/solve-chess/blob/c38b74d3ccba1a304c7fcac4f433758b71f83feb/SolveChess/BoundExamples.lean)
+kernel checks [a four-entry win and a 28-entry defense][BoundExamples.lean]
 for the same ending at different clocks.
 
 [PR 8 connects these bounds to covers](SolveChess/PhaseBounds.lean)
@@ -177,20 +179,20 @@ on the plies remaining in a phase.
 [The examples](checks/Roadmap.lean) check an unlisted mating capture
 and the whole corner defense. The local conditions only need to hold
 where the clock permits another move in the phase. Whether every
-complete table of exact values passes the [optimized checker](https://github.com/ElodinLaarz/solve-chess/blob/ae4958bf9309a1d652cd5e04b7f9cb40b3cdfce6/BOUNDS.md#limits)
+complete table of exact values passes the [optimized checker][checker-limits]
 remains open.
 
-[PR 10](https://github.com/ElodinLaarz/solve-chess/pull/10) proves how to [combine tables and rules](https://github.com/ElodinLaarz/solve-chess/blob/92a4490b08b3f01afdc8b50eeaca1f939f522597/SolveChess/BoundRules.lean).
+[PR 10](https://github.com/ElodinLaarz/solve-chess/pull/10) proves how to [combine tables and rules][BoundRules.lean].
 Take the larger valid lower bound or the smaller valid upper bound.
 A table can also rely on an independently proved rule for positions
 it omits. The rule that a lone king cannot force mate supplies the
-missing side of [two draw proofs](https://github.com/ElodinLaarz/solve-chess/blob/92a4490b08b3f01afdc8b50eeaca1f939f522597/SolveChess/DrawExamples.lean),
+missing side of [two draw proofs][DrawExamples.lean],
 including all 1,910 cases in the corner defense. That is the kind of
 saving we need from a middlegame rule.
 
 ### What the ending experiments measured
 
-[PR 11](https://github.com/ElodinLaarz/solve-chess/pull/11) proves [exactness for successful lookups](https://github.com/ElodinLaarz/solve-chess/blob/ae4958bf9309a1d652cd5e04b7f9cb40b3cdfce6/SolveChess/Exact.lean)
+[PR 11](https://github.com/ElodinLaarz/solve-chess/pull/11) proves [exactness for successful lookups][Exact.lean]
 in an accepted table. The compiled checks covered 375,676 positions
 in the queen and bare-king families and 1,952,808 positions in
 the white-pawn family, including all four promotion choices and bare
@@ -233,9 +235,9 @@ reach every key in a search graph.
 
 ### What got faster?
 
-[PR 13](https://github.com/ElodinLaarz/solve-chess/pull/13) proves that [`fastLegalMoves`](https://github.com/ElodinLaarz/solve-chess/blob/419f5ac5c5998284b3f1bfec37fd6a54da185324/SolveChess/FastMoves.lean#L1554-L1565)
+[PR 13](https://github.com/ElodinLaarz/solve-chess/pull/13) proves that [`fastLegalMoves`][FastMoves.lean]
 lists a move exactly when it is legal, even on raw positions. Together
-with a single lookup per successor, it cut the [compiled check](https://github.com/ElodinLaarz/solve-chess/blob/419f5ac5c5998284b3f1bfec37fd6a54da185324/BOUNDS.md#every-three-piece-ending)
+with a single lookup per successor, it cut the [compiled check][endgame-timings]
 for the pawn family from 49.9 to 13.5 seconds on 24 threads. That timing
 covers table verification only. The kernel benchmark timed a single
 27-move count, which fell from 0.86 to 0.16 seconds.
@@ -244,6 +246,18 @@ Membership suffices for the local tests. For path counts, prove the
 fast list has no duplicates. For certificate comparisons, [keep the
 same move order](https://github.com/ElodinLaarz/solve-chess/pull/13#issuecomment-7856551759) or record the tie-break. Picking a
 different first acceptable move can change the size of the proof.
+
+<!-- As each module lands on main, switch its link below to the
+     relative file path. Keep measured timings tied to the tested revision. -->
+[Bounds.lean]: https://github.com/ElodinLaarz/solve-chess/blob/c38b74d3ccba1a304c7fcac4f433758b71f83feb/SolveChess/Bounds.lean
+[BoundPlay.lean]: https://github.com/ElodinLaarz/solve-chess/blob/c38b74d3ccba1a304c7fcac4f433758b71f83feb/SolveChess/BoundPlay.lean
+[BoundExamples.lean]: https://github.com/ElodinLaarz/solve-chess/blob/c38b74d3ccba1a304c7fcac4f433758b71f83feb/SolveChess/BoundExamples.lean
+[checker-limits]: https://github.com/ElodinLaarz/solve-chess/blob/ae4958bf9309a1d652cd5e04b7f9cb40b3cdfce6/BOUNDS.md#limits
+[BoundRules.lean]: https://github.com/ElodinLaarz/solve-chess/blob/92a4490b08b3f01afdc8b50eeaca1f939f522597/SolveChess/BoundRules.lean
+[DrawExamples.lean]: https://github.com/ElodinLaarz/solve-chess/blob/92a4490b08b3f01afdc8b50eeaca1f939f522597/SolveChess/DrawExamples.lean
+[Exact.lean]: https://github.com/ElodinLaarz/solve-chess/blob/ae4958bf9309a1d652cd5e04b7f9cb40b3cdfce6/SolveChess/Exact.lean
+[FastMoves.lean]: https://github.com/ElodinLaarz/solve-chess/blob/419f5ac5c5998284b3f1bfec37fd6a54da185324/SolveChess/FastMoves.lean#L1554-L1565
+[endgame-timings]: https://github.com/ElodinLaarz/solve-chess/blob/419f5ac5c5998284b3f1bfec37fd6a54da185324/BOUNDS.md#every-three-piece-ending
 
 ## How might we find the sets?
 

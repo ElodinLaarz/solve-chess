@@ -34,6 +34,24 @@ class Boards(unittest.TestCase):
                 expected = (ROOT / path_for(name)).read_text(encoding="utf-8")
                 self.assertEqual(render(fen, moves, arrow, fresh=True), expected)
 
+    def test_bound_examples(self):
+        # The bound tables and the larger endings arrive in separate PRs.
+        guide = ROOT / "BOUNDS.md"
+        if not guide.exists():
+            self.skipTest("No bound tables in this revision")
+        text = guide.read_text(encoding="utf-8")
+        for name, fen, moves, arrow in [
+            ("bound-win", "8/k7/2K5/8/8/8/7Q/8 w - - 97 90", [], "Qc7+"),
+            ("bound-hold", "8/k7/2K5/8/8/8/7Q/8 w - - 98 90", ["Qc7+"], "Ka8"),
+            ("ending-queen-longest", "8/8/8/5k2/8/8/1Q6/K7 w - - 0 1", [], None),
+            ("ending-rook-longest", "8/8/8/8/8/2k5/1R6/K7 w - - 0 1", [], None),
+        ]:
+            path = path_for(name)
+            if path.as_posix() in text or (ROOT / path).exists():
+                with self.subTest(name=name):
+                    expected = (ROOT / path).read_text(encoding="utf-8")
+                    self.assertEqual(render(fen, moves, arrow, fresh=True), expected)
+
     def test_history_and_arrow(self):
         fen = "k7/2Q5/2K5/8/8/8/8/8 w - - 91 87"
         line = "Qh2 Ka7 Qc7+ Ka8 Qh2 Ka7 Qc7+".split()
