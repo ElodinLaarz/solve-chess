@@ -39,6 +39,7 @@ def main():
             pass
     # Lean checks the list of first moves against its own move generator.
     build("SolveChess.Fifth.Result")
+    build("SolveChess.Fifth.Reduced")
 
 
 if __name__ == "__main__":

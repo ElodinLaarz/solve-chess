@@ -25,7 +25,7 @@ jobs:
 
   fifth:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -40,6 +40,10 @@ jobs:
           lake build SolveChess.Fifth.Replay SolveChess.Horizon.Extra --wfail
           lake env lean -DwarningAsError=true tools/FifthExport.lean
           lake env lean -j1 -M2048 -DwarningAsError=true checks/Fifth.lean
+      - name: Check the return rule and minimum-clock lookups
+        run: |
+          lake build requests --wfail
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Direct.lean
       - name: Independently replay all five attacks
         run: |
           python3 -m venv "$RUNNER_TEMP/fifth-tests"
@@ -50,6 +54,11 @@ jobs:
         run: |
           lake env lean --run tools/FifthExport.lean > .lake/fifth.tsv
           "$RUNNER_TEMP/fifth-tests/bin/python" checks/sixth.py .lake/fifth.tsv --jobs 2
+      - name: Check coverage of both defenses after four replies
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          "$RUNNER_TEMP/fifth-tests/bin/python" checks/direct.py .lake/fifth.tsv --keys > .lake/direct.tsv
+          .lake/build/bin/requests .lake/direct.tsv
 
   tempo:
     runs-on: ubuntu-latest

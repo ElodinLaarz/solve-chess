@@ -23,6 +23,12 @@ also found replies that survive turn six. Lean verifies that extension
 in [four branches](ROADMAP.md#what-can-go-wrong-one-turn-later).
 The general sixth-turn proof and the full game remain open.
 
+**[A winning attacker can avoid offering any return.](ROADMAP.md#which-repetitions-can-an-attack-allow)**
+If either side can force a win, it can do so without letting the
+defender restore any earlier position. Applying that rule after
+four defensive replies leaves 61,047 positions to test across the
+two openings. We checked coverage. Their game values remain open.
+
 **[A forced win must survive losing a piece.](ROADMAP.md#must-a-winning-player-give-up-a-piece)**
 For either color Lean proves that a winning strategy from move one
 must allow the defender to capture. On this line every legal capture
@@ -297,6 +303,7 @@ complete draw for every position in the family.
 | [Extend](SolveChess/Horizon/Extend.lean) | Test one more defensive move and all attacking replies at each endpoint |
 | [Shelter](SolveChess/Shelter/Play.lean) and [Result](SolveChess/Shelter/Result.lean) | Prove king safety on partially specified boards and rule out forced mate by either fourth move |
 | [Fifth](SolveChess/Fifth/Result.lean) and [player](SolveChess/Fifth/Join.lean) | Prove both fifth-turn bounds and play through the opening with an arbitrary continuation |
+| [Return rule](SolveChess/Horizon/Direct.lean), [coverage](SolveChess/Horizon/Requests.lean) and [application](SolveChess/Fifth/Reduced.lean) | Reduce both openings to one clock per retained position |
 | [Continuation](SolveChess/Horizon/Continuation.lean) and [extension](SolveChess/Horizon/Extra.lean) | Determine when a bounded player has a non-losing continuation and how to check another turn |
 | [Forced replies](SolveChess/Horizon/Sequence.lean) and [two checks](SolveChess/Fifth/Diagonal.lean) | Prove unique defenses through the sixth attack in two reachable games |
 | [File checks](SolveChess/Fifth/FileCheck.lean) | Verify two more forced wins and the replies that avoid them through turn six |

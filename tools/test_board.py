@@ -48,6 +48,8 @@ class Boards(unittest.TestCase):
             ("fifth-mirror", None, "a2a3 e7e5 g1f3 f8c5 f3g1 c5f2 e1f2 d8h4".split(), "g2g3"),
             ("fifth-file", None, "e2e4 g8f6 f1c4 f6g8 c4f7 e8f7 d1f3".split(), "f7e8"),
             ("fifth-reverse-file", None, "a2a3 e7e5 g1f3 f8c5 f3g1 c5f2 e1f2 d8f6".split(), "f2e1"),
+            ("return-black", None, "b1a3 g8f6 g1f3 f6g8 a3b1 b8c6 f3g1".split(), "c6b8"),
+            ("return-white", None, "a2a3 b8a6 g1f3 a6b4 f3g1 b4c6 b1c3 c6b8".split(), "c3b1"),
             ("tempo-white", None, "e2e3 g8f6 d1f3 f6g8".split(), "f3f7"),
             ("tempo-black", None, "c2c3 e7e6 g1f3 d8f6 f3g1".split(), "f6f2"),
             ("tempo-knight", None, "b1c3 e7e6 c3b5".split(), "f8c5"),

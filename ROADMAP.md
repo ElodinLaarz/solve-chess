@@ -523,6 +523,81 @@ lake env lean --run tools/FifthExport.lean > .lake/fifth.tsv
 uv run checks/sixth.py .lake/fifth.tsv --jobs 2
 ```
 
+#### Which repetitions can an attack allow?
+
+**If a forced win exists, the attacker can win without ever giving
+the defender a legal move back to a previous position.** This holds
+even if the proposed defender would play something else. Compare
+positions by board, turn, castling rights and legal en passant
+availability. The halfmove clock is separate.
+
+[The proof](SolveChess/Horizon/Direct.lean) chooses a winning move
+at the latest clock where a win is still possible. Each such move
+and every legal reply strictly decrease a number determined by the
+position key. A checkmate has rank zero, so even a quiet mate on
+halfmove 150 counts as progress. Returning to an old key would
+restore its old rank. Other winning strategies might allow returns.
+
+| Black can return to the opening | White can return to the position after `1.a3` |
+| --- | --- |
+| ![After Na3 Nf6 Nf3 Ng8 Nb1 Nc6 Ng1, Black can play Nb8.](docs/boards/return-black.svg) | ![After a3 Na6 Nf3 Nb4 Ng1 Nc6 Nc3 Nb8, White can play Nb1.](docs/boards/return-white.svg) |
+
+Each board occurs here for the first time, with halfmove clock 7,
+all four castling rights and no en passant target. Each arrow returns
+to a key seen once at clock 0. The new clock is 8. [Lean verifies
+both lines](SolveChess/Fifth/Return.lean) and proves that neither
+return permits a draw claim by declaring that move. The second
+occurrence alone does not settle the game.
+
+[The revised defender](SolveChess/Horizon/Return.lean) follows the
+opening on lines without repeated keys or offered returns. It takes
+an offered return, then uses the reference defense with the actual
+history. If the attacker repeats a key, the reference defense also
+takes over. This changes which opening decisions we insist on keeping.
+
+Stop just **after** the fourth reply to each attacker, at ply 8
+against White and ply 9 against Black. Every retained history has
+at most one occurrence of each key. We can therefore use the search
+with no previously repeated keys. At each distinct key, [the smallest
+retained clock](SolveChess/Horizon/Minimum.lean) gives the attacker
+the most time. [Lean proves](SolveChess/Fifth/Reduced.lean) a
+non-losing defense preserving the retained decisions exists exactly
+when the attacker cannot force a win at any of these minima.
+One winning row would force a change to the opening policy. It
+would leave the result of chess open.
+
+| After the fourth reply | Black defending | White defending |
+| --- | ---: | ---: |
+| Paths before filtering | 301,708 | 301,532 |
+| Paths without a repeated key | 296,828 | 296,712 |
+| Paths also excluding offered returns | 292,795 | 292,759 |
+| Distinct keys before filtering | 30,395 | 30,654 |
+| Distinct keys after removing repetitions alone | 30,395 | 30,654 |
+| Distinct keys after both tests | 30,394 | 30,653 |
+| Retained keys with an increased minimum clock | 32 | 31 |
+
+These are [independent replay counts](checks/direct.py). Removing
+17,686 paths saves only two distinct keys because so many lines
+transpose. The [compiled checker](Requests.lean) replayed the
+61,047 exported lines and checked coverage against the Lean player.
+It accepts a row only at a clock no higher than the one it covers.
+[The soundness theorem](SolveChess/Horizon/Requests.lean) allows
+the generator to be untrusted.
+
+To use `Fifth.finish_requests` for a draw we still need kernel proofs
+of coverage for the concrete tables and of safety for **every** row.
+The executable run measures coverage only. The reference defense is
+too expensive to use for the full game.
+
+```sh
+lake build requests --wfail
+lake env lean -j1 -M2048 -DwarningAsError=true checks/Direct.lean
+lake env lean --run tools/FifthExport.lean > .lake/fifth.tsv
+uv run checks/direct.py .lake/fifth.tsv --keys > .lake/direct.tsv
+lake exe requests .lake/direct.tsv
+python tools/verify_fifth.py
+```
+
 #### Why change the earlier policy?
 
 The [earlier proof](SolveChess/Horizon/Result.lean) covered three

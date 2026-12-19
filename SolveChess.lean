@@ -32,6 +32,7 @@ import SolveChess.Horizon.Extend
 import SolveChess.Shelter.Cuts
 import SolveChess.Fifth.Join
 import SolveChess.Horizon.Extra
+import SolveChess.Horizon.Requests
 import SolveChess.Contact.Criterion
 import SolveChess.Contact.Refute
 import SolveChess.Contact.Fallback
@@ -105,6 +106,10 @@ tournament procedures):
 - `SolveChess.Horizon.Continuation` characterizes which bounded defenses can be extended.
 - `SolveChess.Horizon.Cuts` checks clock requests after transpositions.
 - `SolveChess.Horizon.Extend` checks a further reply and every following attack.
+- `SolveChess.Horizon.Direct` shows that a winning attacker can avoid offering any return.
+- `SolveChess.Horizon.Return` plays the defense on prefixes retained by that rule.
+- `SolveChess.Horizon.Minimum` reduces the test to the smallest clock at each key.
+- `SolveChess.Horizon.Requests` verifies coverage by a proposed list of keys and clocks.
 - `SolveChess.Horizon.Result` verifies the opening bounds in a separate build.
 - `SolveChess.Shelter.Play` rules out immediate mate on a family of partially specified boards.
 - `SolveChess.Shelter.Cuts` checks continuations after changing defenses.
@@ -121,6 +126,7 @@ tournament procedures):
 - `SolveChess.Entry.Rook` and `Center` test two choices before that capture in separate builds.
 - `SolveChess.Entry.Result` rules out the whole restriction in a separate build.
 - `SolveChess.Fifth.Sound` checks fifth-turn defenses. `Fifth.Result` replays both in a separate build.
+- `SolveChess.Fifth.Reduced` applies the minimum-clock criterion to both openings in a separate build.
 - `SolveChess.Fifth.Diagonal` proves unique defenses through turn six on two lines in a separate build.
 - `SolveChess.Tempo.Play` plays the opening up to a capture with a checked continuation.
 - `SolveChess.Tempo.Result` proves sharp deadlines for that capture in a separate build.
