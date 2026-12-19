@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["chess==1.11.2"]
 # ///
-"""Count all lines of the two attacks checked in Contact.Overload."""
+"""Independently replay the attacks and enumerate tactical alternatives."""
 
 import chess
 
@@ -53,6 +53,95 @@ def count_lines(board, attacker, script):
     return total
 
 
+def replay(moves):
+    board = chess.Board()
+    for move in moves.split():
+        if board.is_game_over(claim_draw=True):
+            raise ValueError(f"Premature ending at {board.fen()}")
+        board.push_uci(move)
+    if board.is_game_over(claim_draw=True) or board.is_repetition(2):
+        raise ValueError(f"Unexpected ending or repetition at {board.fen()}")
+    return board
+
+
+def mates(board):
+    result = set()
+    for move in list(board.legal_moves):
+        board.push(move)
+        if board.is_checkmate():
+            result.add(move.uci())
+        board.pop()
+    return result
+
+
+def replies(board, captures_only=False):
+    result = {}
+    for move in list(board.legal_moves):
+        if captures_only and not board.is_capture(move):
+            continue
+        board.push(move)
+        result[move.uci()] = mates(board)
+        board.pop()
+    return result
+
+
+def check_repairs():
+    for moves, error, mate, replacement in [
+        ("g1h3 e7e5 b1c3 f8c5 c3b5 e8f8 b5c7 g7g5 h3g5 d8f6", "g5f7", "c5f2", "g5h7"),
+        ("e2e4 g8h6 d1h5 b8c6 f1c4 c6b4 e1d1 b4c2 h5f7 h6f7 "
+         "e4e5 c2a1 b2b3 a1b3 e5e6", "b3c1", "e6f7", "d7e6"),
+    ]:
+        board = replay(moves)
+        answers = replies(board, captures_only=True)
+        safe = {d for d, hits in answers.items() if not hits}
+        if len(answers) != 3 or mate not in answers[error] or safe != {replacement}:
+            raise ValueError(f"Unexpected capture choices at {board.fen()}: {answers}")
+        print(f"Only {replacement} of three captures avoids mate in one")
+
+
+def check_limits():
+    board = replay("g1h3 e7e5 b1c3 d8f6 c3b5 e8e7 b5c7 g7g5 h3g5 b8a6 g5f7 a6c5 c7a8 c5e4")
+    answers = replies(board)
+    for d in ("f2f3", "f2f4"):
+        if answers.pop(d):
+            raise ValueError(f"Unexpected mate after {d}")
+        board.push_uci(d)
+        board.push_uci("f6h4")
+        if not board.is_check() or not board.legal_moves:
+            raise ValueError(f"Expected a non-mating check at {board.fen()}")
+        for move in list(board.legal_moves):
+            if board.is_capture(move):
+                raise ValueError(f"Unexpected capture at {board.fen()}")
+            board.push(move)
+            if guarded(board, chess.BLACK):
+                raise ValueError(f"Unexpected restoration at {board.fen()}")
+            board.pop()
+        board.pop()
+        board.pop()
+    if len(answers) != 23 or not all("f6f2" in hits for hits in answers.values()):
+        raise ValueError(f"Expected 23 immediate mates at {board.fen()}")
+    print("Only f3 and f4 avoid mate in one, both allow a check without capture or restoration")
+
+    board = replay(
+        "e2e4 g8h6 d1h5 b8c6 f1c4 c6b4 e1e2 b4c2 c4f7 h6f7 h5h7 c2a1 "
+        "h7g6 h8h2 g1f3 h2g2 f3e5 g2f2 e2e3"
+    )
+    if replies(board, captures_only=True) != {"f2d2": {"g6f7"}}:
+        raise ValueError(f"Unexpected capture at {board.fen()}")
+    board.push_uci("a1b3")
+    board.push_uci("e3f2")
+    if board.is_game_over(claim_draw=True) or board.legal_moves.count() != 16:
+        raise ValueError(f"Expected 16 legal replies and no claim at {board.fen()}")
+    for move in list(board.legal_moves):
+        board.push(move)
+        board.push_uci("g6f7")
+        if not board.is_checkmate():
+            raise ValueError(f"Expected mate at {board.fen()}")
+        board.pop()
+        board.pop()
+    print("After Nb3, Kxf2 wins with Qxf7# against all 16 replies")
+
+
 def main():
     for color, script, expected in [
         (chess.WHITE, "b2b4 b4b5 e2e4 f1c4 g1h3 h3g5 d1h5 h5f7 c4f7", 7),
@@ -62,6 +151,8 @@ def main():
         if total != expected:
             raise ValueError(f"Expected {expected} lines, found {total}")
         print(f"{chess.COLOR_NAMES[color]} mates on move nine in all {total} lines")
+    check_repairs()
+    check_limits()
 
 
 if __name__ == "__main__":

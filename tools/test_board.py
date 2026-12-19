@@ -58,6 +58,26 @@ class Boards(unittest.TestCase):
              "g1h3 b7b5 b1c3 b5b4 c3b5 e7e5".split(), "b5c7"),
             ("exit-black", None, "b2b4 g8h6 b4b5 b8c6 e2e4 c6b4 f1c4 b4c2 d1c2".split(), None),
             ("exit-white", None, "g1h3 b7b5 b1c3 b5b4 c3b5 e7e5 b5c7 d8c7".split(), None),
+            ("attack-white", None,
+             "g1h3 e7e5 b1c3 f8c5 c3b5 e8f8 b5c7 g7g5 h3g5 d8f6 g5f7".split(), "c5f2"),
+            ("parry-white", None,
+             "g1h3 e7e5 b1c3 f8c5 c3b5 e8f8 b5c7 g7g5 h3g5 d8f6".split(), "g5h7"),
+            ("attack-black", None,
+             ("e2e4 g8h6 d1h5 b8c6 f1c4 c6b4 e1d1 b4c2 h5f7 h6f7 e4e5 c2a1 "
+              "b2b3 a1b3 e5e6 b3c1").split(), "e6f7"),
+            ("parry-black", None,
+             "e2e4 g8h6 d1h5 b8c6 f1c4 c6b4 e1d1 b4c2 h5f7 h6f7 e4e5 c2a1 b2b3 a1b3 e5e6".split(), "d7e6"),
+            ("corner-white", None,
+             "g1h3 e7e5 b1c3 d8f6 c3b5 e8e7 b5c7 g7g5 h3g5 b8a6 g5f7 a6c5 c7a8 c5e4".split(), "f2f3"),
+            ("detour-black", None,
+             ("e2e4 g8h6 d1h5 b8c6 f1c4 c6b4 e1e2 b4c2 c4f7 h6f7 h5h7 c2a1 "
+              "h7g6 h8h2 g1f3 h2g2 f3e5 g2f2 e2e3").split(), "a1b3"),
+            ("remove-rook", None,
+             ("e2e4 g8h6 d1h5 b8c6 f1c4 c6b4 e1e2 b4c2 c4f7 h6f7 h5h7 c2a1 "
+              "h7g6 h8h2 g1f3 h2g2 f3e5 g2f2 e2e3 a1b3").split(), "e3f2"),
+            ("corner-black", None,
+             ("e2e4 g8h6 d1h5 b8c6 f1c4 c6b4 e1e2 b4c2 c4f7 h6f7 h5h7 c2a1 "
+              "h7g6 h8h2 g1f3 h2g2 f3e5 g2f2 e2e3 a1b3 e3f2").split(), "b3c1"),
             ("wall-choice", None, wall, "a3b4"),
             ("wall-closed", None, wall + ["a3a4"], None),
             ("wall-ep", None, delayed, "b4a3"),

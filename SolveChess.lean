@@ -32,6 +32,8 @@ import SolveChess.Horizon.Extend
 import SolveChess.Shelter.Cuts
 import SolveChess.Contact.Criterion
 import SolveChess.Contact.Refute
+import SolveChess.Contact.Fallback
+import SolveChess.Contact.MateTwo
 import SolveChess.ForwardExamples
 import SolveChess.ExactComplete
 import SolveChess.PawnDefense
@@ -106,6 +108,9 @@ tournament procedures):
 - `SolveChess.Contact.Criterion` characterizes when the defense has a non-losing continuation.
 - `SolveChess.Contact.Refute` checks attacks against whole families of defenses.
 - `SolveChess.Contact.Choice` and `Counter` test the knight defense in separate builds.
+- `SolveChess.Contact.Fallback` limits what can change when replacing losing captures.
+- `SolveChess.Contact.MateTwo` verifies a capture and a common mate after every reply.
+- `SolveChess.Contact.Deflect` and `Limit` check the revised defenses in separate builds.
 - `SolveChess.ForwardExamples` replays a forced win after four opening plies.
 - `SolveChess.ExactComplete` proves completeness for exact tables closed under legal moves.
 - `SolveChess.PawnDefense` verifies an extracted 251-entry defense and proves a draw.

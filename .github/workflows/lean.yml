@@ -66,6 +66,11 @@ jobs:
           lake build SolveChess.Contact.Choice --wfail
           lake build SolveChess.Contact.Counter --wfail
           lake env lean -j1 -M2048 -DwarningAsError=true checks/Contact.lean
+      - name: Check changes to losing captures and their limits
+        run: |
+          lake build SolveChess.Contact.Deflect --wfail
+          lake build SolveChess.Contact.Limit --wfail
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Tactics.lean
       - name: Independently enumerate every attack against the exported policies
         run: |
           python3 -m venv "$RUNNER_TEMP/cut-tests"

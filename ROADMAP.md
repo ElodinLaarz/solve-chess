@@ -508,14 +508,80 @@ has given up a knight for a pawn.
 | ![Black to move after White captured the knight on c2.](docs/boards/exit-black.svg) | ![White to move after Black captured the knight on c7.](docs/boards/exit-white.svg) |
 
 The search through seven plies found no certificate for either
-continuation. A proved loss at either position would eliminate the
-corresponding preference. A successful defense here would still
-leave all the other exits to check.
+continuation. Both positions remain open. Other attacks settle the
+question of whether to keep these particular move preferences.
+
+#### Can we fix the defense by replacing losing captures?
+
+**Both versions of the countercheck policy lose.** The first exit
+can already allow mate in one, regardless of the strategy that takes
+over. [Lean checks the moves from the opening](SolveChess/Contact/Failure.lean),
+including every earlier decision of the defender. Each board in this
+section is a first occurrence, with no en passant target.
+
+| White chose `6.Nxf7`. Black mates at clock zero. | Black chose `8...Nxc1`. White mates at clock zero. |
+| --- | --- |
+| ![Black can mate with Bxf2. White retains both castling rights.](docs/boards/attack-white.svg) | ![White can mate with exf7. Black retains both castling rights.](docs/boards/attack-black.svg) |
+
+[Go back one move](SolveChess/Contact/Deflect.lean). Each defender
+has three legal captures. Exactly one avoids immediate mate in
+each case. This test leaves the value after the replacement open.
+
+| White can play `6.Nxh7+` at clock one. | Black can play `8...dxe6` at clock zero. |
+| --- | --- |
+| ![White knight on g5 can take h7 with check.](docs/boards/parry-white.svg) | ![Black pawn on d7 can take the white pawn on e6.](docs/boards/parry-black.svg) |
+
+The [repair rule](SolveChess/Contact/Repair.lean) changes a capture
+only when the resulting position leaves the policy and the attacker
+has a proved win. It tries another capture that passes the test,
+then the first legal move that stays inside. It keeps the original
+move if both searches fail. [The test](SolveChess/Contact/Tactics.lean)
+can use immediate mates, previously checked wins, or both.
+[Lean proves](SolveChess/Contact/Preserve.lean) that the change
+preserves every successful defense. It also preserves **every line
+that stays inside**, which limits what it can fix.
+
+[Two different attacks](SolveChess/Contact/Limit.lean) defeat **any
+finite sequence** of these repairs to the countercheck policy, even
+if we choose a new test each time and play freely after the first exit.
+
+| White to play on move eight, clock one | Black to play on move ten, clock one |
+| --- | --- |
+| ![White can move the f-pawn to f3 to avoid immediate mate.](docs/boards/corner-white.svg) | ![Black can move the knight from a1 to b3 instead of taking d2.](docs/boards/detour-black.svg) |
+
+* **White** has 25 legal moves. Black can play `Qxf2#` against 23.
+  Only `f3` and `f4` avoid immediate mate. Both allow `...Qh4+`,
+  after which White has no capture or restoration. The policy rejects
+  both quiet moves. We have to change an earlier decision or expand
+  the rule for quiet moves. White's unrestricted result here is open.
+* **Black** has one capture, `10...Rxd2`, which allows `11.Qxf7#`.
+  The [first move that stays inside](SolveChess/Contact/Fallback.lean)
+  is `10...Nb3`. Every repair here must keep the capture or choose
+  this same knight move. The knight move also loses.
+
+| After `10...Nb3`, White to play at clock two | After `11.Kxf2`, Black to play at clock zero |
+| --- | --- |
+| ![White can take the black rook on f2 with the king.](docs/boards/remove-rook.svg) | ![Black can play Nxc1, one of 16 legal moves.](docs/boards/corner-black.svg) |
+
+**The 24-piece game on the left is a proved White win.**
+The [playable solution](SolveChess/Contact/Limit.lean) takes the
+rook and plays `12.Qxf7#` after **all 16 legal replies**.
+[The capture](SolveChess/Contact/MateTwo.lean) rules out a draw claim
+now or with any intended reply. No earlier position can recur because
+it had more pieces. Black can choose other moves before this game
+starts. The result from move one remains open.
+
+For the next defense search, reject a whole prefix when every allowed
+move loses. Also test moves that keep play inside. A winning attack
+can begin before the first exit, as the king capture shows.
 
 ```sh
 lake build SolveChess.Contact.Choice --wfail
 lake build SolveChess.Contact.Counter --wfail
 lake env lean -j1 -M2048 -DwarningAsError=true checks/Contact.lean
+lake build SolveChess.Contact.Deflect --wfail
+lake build SolveChess.Contact.Limit --wfail
+lake env lean -j1 -M2048 -DwarningAsError=true checks/Tactics.lean
 uv run checks/contact.py
 lake exe opening 7 1000000 b2b4 g8h6 b4b5 b8c6 e2e4 c6b4 f1c4 b4c2 d1c2
 lake exe opening 7 1000000 g1h3 b7b5 b1c3 b5b4 c3b5 e7e5 b5c7 d8c7
