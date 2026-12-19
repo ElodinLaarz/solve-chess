@@ -23,10 +23,14 @@ family of boards by specifying just the pieces needed to protect the
 king. A separate search and independent replay found replies that also
 survive the fifth attack. That extension still needs kernel verification.
 
-**[A forced win must survive a capture.](ROADMAP.md#can-the-defense-last-until-a-capture)**
-For either color we can defend until a capture and pass the remaining
-game to another strategy. Lean proves exactly when this can work.
-It also rules out every defense that insists on restoring the specified
+**[A forced win must survive losing a piece.](ROADMAP.md#must-a-winning-player-give-up-a-piece)**
+For either color Lean proves that a winning strategy from move one
+must allow the defender to capture. On this line every legal capture
+at the first opportunity must leave a win for the attacker, now with
+15 pieces against 15 or 16. We count kings and pawns.
+
+[The earlier capture proof](ROADMAP.md#can-the-defense-last-until-a-capture)
+also rules out every defense that insists on restoring the specified
 knight formation until a capture, even with unrestricted play afterward.
 Changing only captures that lead to proven losses
 [cannot rescue the countercheck policy](ROADMAP.md#can-we-fix-the-defense-by-replacing-losing-captures).
@@ -285,6 +289,7 @@ complete draw for every position in the family.
 | [Contact](SolveChess/Contact/Necessary.lean) and [continuations](SolveChess/Contact/Criterion.lean) | Defend to a capture and reduce each remaining game to a position at clock zero |
 | [Restricted defenses](SolveChess/Contact/Choice.lean) and [counterchecks](SolveChess/Contact/Counter.lean) | Rule out a family of strategies and identify two open 30-piece games |
 | [Replacing losing captures](SolveChess/Contact/Preserve.lean) and [limits](SolveChess/Contact/Limit.lean) | Preserve successful defenses, exclude every such revision of two failed policies and solve a 24-piece game |
+| [Losing a piece](SolveChess/Entry/Necessary.lean) and [playing from bounds](SolveChess/Entry/Play.lean) | Reduce the defense to one verified capture per opportunity with 15 attackers left afterward |
 | [Shelter cuts](SolveChess/Shelter/Cuts.lean) | Check continuation requests after two successive opening policies |
 | [Forward](SolveChess/Forward.lean) | Search for attacks and defenses under explicit depth and node limits |
 | [ForwardExamples](SolveChess/ForwardExamples.lean) | A forced mate from a legal four-ply prefix and a restriction on Black's opening strategy |

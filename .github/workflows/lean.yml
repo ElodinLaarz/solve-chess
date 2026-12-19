@@ -71,6 +71,12 @@ jobs:
           lake build SolveChess.Contact.Deflect --wfail
           lake build SolveChess.Contact.Limit --wfail
           lake env lean -j1 -M2048 -DwarningAsError=true checks/Tactics.lean
+      - name: Check the first capture by the defender
+        run: |
+          lake build SolveChess.Entry.Rook --wfail
+          lake build SolveChess.Entry.Slow --wfail
+          lake build SolveChess.Entry.Center --wfail
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Entry.lean
       - name: Independently enumerate every attack against the exported policies
         run: |
           python3 -m venv "$RUNNER_TEMP/cut-tests"

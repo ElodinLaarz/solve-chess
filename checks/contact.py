@@ -142,6 +142,76 @@ def check_limits():
     print("After Nb3, Kxf2 wins with Qxf7# against all 16 replies")
 
 
+def center_attempt(board, move):
+    if move not in board.legal_moves:
+        return None
+    board.push(move)
+    options = {}
+    for reply in list(board.legal_moves):
+        board.push(reply)
+        captures = list(board.generate_legal_captures())
+        board.pop()
+        if not captures:
+            board.pop()
+            return None
+        options[reply] = captures
+    board.pop()
+    return options
+
+
+def check_entry(attacker, line, setup_length, push, candidates, expected):
+    # Repeat the check with and without the central pawn suggestion.
+    board = chess.Board()
+    choices = None
+    moves = line.split()
+    for i, uci in enumerate(moves):
+        move = board.parse_uci(uci)
+        if board.is_game_over(claim_draw=True):
+            raise ValueError(f"Early ending at {board.fen()}")
+        if board.turn != attacker:
+            if i == len(moves) - 2:
+                if list(board.legal_moves) != [move] or not board.is_capture(move):
+                    raise ValueError(f"Expected a forced recapture at {board.fen()}")
+            elif any(board.generate_legal_captures()):
+                raise ValueError(f"Earlier capture at {board.fen()}")
+            if i < len(moves) - 2 and (setup_length is None or i <= setup_length):
+                choices = center_attempt(board, push)
+                if (choices is not None) != (i == setup_length):
+                    raise ValueError(f"Unexpected timing of {push} at {board.fen()}")
+        board.push(move)
+    if not board.is_checkmate() or board.turn == attacker:
+        raise ValueError(f"Expected mate at {board.fen()}")
+    if setup_length is None:
+        print(f"The slower attack prevents {push} from forcing a capture before mate")
+        return
+    if choices is None or len(choices) != expected:
+        raise ValueError(f"Expected {expected} replies after {push}")
+    board = replay(" ".join(moves[:setup_length]))
+    board.push(push)
+    for reply, captures in choices.items():
+        board.push(reply)
+        if board.is_game_over(claim_draw=True):
+            raise ValueError(f"Unexpected ending after {reply}")
+        for capture in candidates:
+            if capture not in captures:
+                continue
+            board.push(capture)
+            safe = not mates(board)
+            if len(board.pieces(chess.KING, attacker)) != 1 or (
+                chess.popcount(board.occupied_co[attacker]) != 15
+                or chess.popcount(board.occupied_co[not attacker]) not in (15, 16)
+                or board.halfmove_clock != 0 or board.is_repetition(2)
+            ):
+                raise ValueError(f"Invalid material or history at {board.fen()}")
+            board.pop()
+            if safe:
+                break
+        else:
+            raise ValueError(f"No listed capture avoids immediate mate after {reply}")
+        board.pop()
+    print(f"{push} gives a capture avoiding immediate mate against all {expected} replies")
+
+
 def main():
     for color, script, expected in [
         (chess.WHITE, "b2b4 b4b5 e2e4 f1c4 g1h3 h3g5 d1h5 h5f7 c4f7", 7),
@@ -153,6 +223,24 @@ def main():
         print(f"{chess.COLOR_NAMES[color]} mates on move nine in all {total} lines")
     check_repairs()
     check_limits()
+    check_entry(
+        chess.WHITE, "e2e4 g8h6 f1c4 b8c6 g1h3 a8b8 h3g5 b8a8 d1h5 a8b8 h5f7 h6f7 c4f7", 5,
+        chess.Move.from_uci("d7d5"),
+        list(map(chess.Move.from_uci, "d5e4 c8h3".split())), 34,
+    )
+    check_entry(
+        chess.BLACK, "g1h3 e7e5 b1c3 f8c5 a1b1 g8h6 b1a1 h6g4 a1b1 d8h4 b1a1 h4f2 h3f2 c5f2", 4,
+        chess.Move.from_uci("d2d4"),
+        list(map(chess.Move.from_uci, "d4e5 d1d4 c3e4".split())), 33,
+    )
+    check_entry(
+        chess.WHITE, "e2e3 g8h6 f1c4 b8c6 g1f3 a8b8 f3g5 b8a8 d1h5 a8b8 h5f7 h6f7 c4f7",
+        None, chess.Move.from_uci("d7d5"), [], 0,
+    )
+    check_entry(
+        chess.BLACK, "g1h3 e7e6 b1c3 f8c5 a1b1 g8f6 b1a1 f6g4 a1b1 d8h4 b1a1 h4f2 h3f2 c5f2",
+        None, chess.Move.from_uci("d2d4"), [], 0,
+    )
 
 
 if __name__ == "__main__":

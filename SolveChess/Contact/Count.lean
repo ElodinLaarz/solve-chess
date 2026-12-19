@@ -22,7 +22,10 @@ private theorem weight (s : Square) (a : Option Piece) :
     squareWeight s (mark a) = a.isSome.toNat := by
   cases a <;> rfl
 
-private theorem put (b : Board) (s : Square) (x : Option Piece) :
+theorem count_eq (b : Board) : count b = (Square.all.map fun s => (b s).isSome.toNat).sum := by
+  simp [count, boardPotential, occupied, weight]
+
+theorem count_set (b : Board) (s : Square) (x : Option Piece) :
     count (b.set s x) + (b s).isSome.toNat = count b + x.isSome.toNat := by
   have eq : occupied (b.set s x) = (occupied b).set s (mark x) := by
     apply Board.ext
@@ -37,24 +40,24 @@ private theorem put (b : Board) (s : Square) (x : Option Piece) :
 
 variable {p : Position} {m : Move}
 
-private theorem shuffle {b : Board} {s t : Square} {x y : Piece}
+theorem count_shuffle {b : Board} {s t : Square} {x y : Piece}
     (src : b s = some x) (empty : b t = none) :
     count ((b.set s none).set t (some y)) = count b := by
   have ne : t ≠ s := by rintro rfl; simp [empty] at src
-  have a := put b s none
-  have d := put (b.set s none) t (some y)
+  have a := count_set b s none
+  have d := count_set (b.set s none) t (some y)
   simp [Board.set_ne _ _ ne, src, empty] at a d
   omega
 
-private theorem castle {b : Board} {c : Color} {ks kd rs rd : Square}
+theorem count_castle {b : Board} {c : Color} {ks kd rs rd : Square}
     (king : b ks = some ⟨c, .king⟩) (rook : b rs = some ⟨c, .rook⟩)
     (ke : b kd = none) (re : b rd = none)
     (diff : rs ≠ kd ∧ rs ≠ ks ∧ rd ≠ kd ∧ rd ≠ ks) :
     count ((((b.set ks none).set kd (some ⟨c, .king⟩)).set rs none).set rd
       (some ⟨c, .rook⟩)) = count b := by
   obtain ⟨a, d, e, f⟩ := diff
-  rw [shuffle (x := ⟨c, .rook⟩) (by rw [Board.set_ne _ _ a, Board.set_ne _ _ d, rook])
-    (by rw [Board.set_ne _ _ e, Board.set_ne _ _ f, re]), shuffle king ke]
+  rw [count_shuffle (x := ⟨c, .rook⟩) (by rw [Board.set_ne _ _ a, Board.set_ne _ _ d, rook])
+    (by rw [Board.set_ne _ _ e, Board.set_ne _ _ f, re]), count_shuffle king ke]
 
 private theorem castle_count (move : IsCastleMove p m) :
     count (applyMove p m).board + (isCapture p m).toNat = count p.board := by
@@ -66,7 +69,7 @@ private theorem castle_count (move : IsCastleMove p m) :
       ⟨⟨_, king, rook⟩, src, dst, _, ke, re, _⟩
   all_goals
     simp +decide [applyMove, applyBoard, src, dst, king, ke, isCapture, IsEnPassantMove]
-    exact castle king rook ke re (by decide)
+    exact count_castle king rook ke re (by decide)
 
 private theorem enPassant (legal : IsLegalMove p m) (ep : IsEnPassantMove p m) :
     count (applyMove p m).board + (isCapture p m).toNat = count p.board := by
@@ -82,9 +85,9 @@ private theorem enPassant (legal : IsLegalMove p m) (ep : IsEnPassantMove p m) :
     intro e
     change p.board victim = _ at pawn
     simp [e, pawn] at empty
-  have a := put p.board m.fromSq none
-  have d := put (p.board.set m.fromSq none) victim none
-  have e := put ((p.board.set m.fromSq none).set victim none) m.toSq
+  have a := count_set p.board m.fromSq none
+  have d := count_set (p.board.set m.fromSq none) victim none
+  have e := count_set ((p.board.set m.fromSq none).set victim none) m.toSq
     (some ⟨p.sideToMove, .pawn⟩)
   change p.board victim = _ at pawn
   simp [Board.set_ne _ _ away, Board.set_ne _ _ diff, Board.set_ne _ _ legal.1.1.symm,
@@ -94,14 +97,11 @@ private theorem enPassant (legal : IsLegalMove p m) (ep : IsEnPassantMove p m) :
   dsimp only [victim] at e d
   omega
 
-/-- The count falls at precisely the moves classified as captures. -/
-theorem count_move (legal : IsLegalMove p m) :
-    count (applyMove p m).board + (isCapture p m).toNat = count p.board := by
-  by_cases big : IsCastleMove p m
-  · exact castle_count big
-  by_cases ep : IsEnPassantMove p m
-  · exact enPassant legal ep
-  obtain ⟨k, src⟩ := Shelter.source rfl legal
+theorem normal_board {k : PieceKind} (legal : IsLegalMove p m)
+    (big : ¬ IsCastleMove p m) (ep : ¬ IsEnPassantMove p m)
+    (src : p.board m.fromSq = some ⟨p.sideToMove, k⟩) :
+    (applyMove p m).board = (p.board.set m.fromSq none).set m.toSq
+      (some ⟨p.sideToMove, Shelter.arrival m k⟩) := by
   have king : ¬ (k = .king ∧ (m.fromSq.fileDiff m.toSq).natAbs = 2) := by
     rintro ⟨rfl, far⟩
     obtain ⟨_, mem, _⟩ := ((pseudo_king_iff src rfl rfl).mp legal.1).resolve_right big
@@ -117,11 +117,21 @@ theorem count_move (legal : IsLegalMove p m) :
     · simp [df] at diag
     · simp [empty] at hit
     · contradiction
+  exact applyBoard_normal src king pawn
+
+/-- The count falls at precisely the moves classified as captures. -/
+theorem count_move (legal : IsLegalMove p m) :
+    count (applyMove p m).board + (isCapture p m).toNat = count p.board := by
+  by_cases big : IsCastleMove p m
+  · exact castle_count big
+  by_cases ep : IsEnPassantMove p m
+  · exact enPassant legal ep
+  obtain ⟨k, src⟩ := Shelter.source rfl legal
   let y : Piece := ⟨p.sideToMove, Shelter.arrival m k⟩
   have eq : (applyMove p m).board = (p.board.set m.fromSq none).set m.toSq (some y) :=
-    applyBoard_normal src king pawn
-  have a := put p.board m.fromSq none
-  have d := put (p.board.set m.fromSq none) m.toSq (some y)
+    normal_board legal big ep src
+  have a := count_set p.board m.fromSq none
+  have d := count_set (p.board.set m.fromSq none) m.toSq (some y)
   simp [Board.set_ne _ _ legal.1.1.symm, src] at a d
   simp only [eq, isCapture, decide_eq_false ep, Bool.or_false]
   omega

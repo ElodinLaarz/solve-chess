@@ -26,6 +26,7 @@ can stop at positions the smaller defenses already cover.
 | Small games | Extract and independently certify the proof for one start | Verified the [one-pawn](SolveChess/PawnDefense.lean) and [two-pawn](SolveChess/Duel/Proof.lean) draws. The extracted win still needs kernel replay |
 | Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fourth move](#how-soon-could-a-forced-win-end). Both sides still need continuations |
 | Capture | Survive until the number of pieces falls | [Proved from move one for both colors](#can-the-defense-last-until-a-capture). The continuation can use a fresh history |
+| Material | Force the attacker to give up a piece | [Proved for either color](#must-a-winning-player-give-up-a-piece). Every legal capture at the first opportunity must leave a win for the attacker if the opening strategy wins |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
 | Coverage | Exhibit a compact proof that includes the opening and survives every required reply | **Open. This is the main gap.** |
 | Delivery | Name the result, run the strategies and independently check their guarantees | Open |
@@ -585,6 +586,126 @@ lake env lean -j1 -M2048 -DwarningAsError=true checks/Tactics.lean
 uv run checks/contact.py
 lake exe opening 7 1000000 b2b4 g8h6 b4b5 b8c6 e2e4 c6b4 f1c4 b4c2 d1c2
 lake exe opening 7 1000000 g1h3 b7b5 b1c3 b5b4 c3b5 e7e5 b5c7 d8c7
+```
+
+### Must a winning player give up a piece?
+
+**Yes, on at least one line against this defense.** Count each king
+and pawn as one piece. If White or Black has a winning strategy,
+[Lean proves](SolveChess/Entry/Necessary.lean) that following it must
+allow a game with all these properties.
+
+* The defender has a first chance to capture. No draw can be claimed
+  now or by declaring any legal move.
+* **Every legal capture** leaves the attacker to move with 15 pieces.
+  The defender has 15 or 16. There are exactly 30 or 31 pieces left.
+* After each capture the game is ongoing and the same attacking
+  strategy must still win. Each continuation is also a win when
+  started with a fresh history and clock zero.
+
+This is a necessary condition on a forced win from move one. It
+does not imply that a winning strategy exists or that every game
+must include a capture.
+
+#### How can the defender force a capture opportunity?
+
+Develop the king's knight to the edge and the queen's knight
+toward the center. Keep all eight pawns at home. Move the queen's
+rook one square and back while waiting. [The opening check](SolveChess/Entry/Opening.lean)
+handles every move before both knights are in place, including an
+early intrusion. Then [two patterns](SolveChess/Entry/Geometry.lean)
+cover the defending side's three home ranks. The other 40 squares
+can vary. The defending king must be unique.
+
+| Black to play on move three, clock four | White to play on move three, clock two |
+| --- | --- |
+| ![Black has knights on c6 and h6. The arrow shows the alternative d5.](docs/boards/entry-white.svg) | ![White has knights on c3 and h3. The arrow shows the alternative d4.](docs/boards/entry-black.svg) |
+
+On the left, the knight on c6 protects a7 when the rook leaves a8.
+It also blocks the diagonal to the king if the d7-pawn takes an
+intruder on e6. White has the corresponding protection on the right.
+Both boards are first occurrences with all castling rights and no
+en passant target.
+
+[The entry proof](SolveChess/Entry/Challenge.lean) covers every legal
+move. The pawn line stops sliders, and no knight can jump from outside
+the three ranks to the back rank. On any of the 16 squares in front
+of the back rank the defender has a legal capture, even after testing
+for pins. If the attack stays outside, the [rook move](SolveChess/Entry/Wait.lean)
+preserves the formation. A capture elsewhere may already be available.
+A forced win must eventually allow one because a game cannot go on
+forever and the attacker cannot mate before giving the defender that
+chance.
+
+[Lean counts the armies separately](SolveChess/Entry/Army.lean),
+including castling, promotions and en passant. Until the defender
+can capture, it still has 16 pieces on each attacking turn. The
+attacker may take one on the last move. The defender's capture then
+removes exactly one attacker. [All earlier keys](SolveChess/Entry/History.lean)
+have too many pieces to recur.
+
+#### Which moves should change before the first capture?
+
+**Waiting with the rook loses for both colors.** In each example the
+attacker offers the queen with check. This is the first chance for
+the defender to take anything. The knight recapture is the only legal
+move. [The resulting games](SolveChess/Entry/Rook.lean) below have
+30 pieces, clock zero, one occurrence and no en passant target. The
+defender has lost queenside castling rights.
+
+| White mates with `7.Bxf7#` | Black mates with `7...Bxf2#` |
+| --- | --- |
+| ![White's knight on g5 protects the bishop's destination on f7.](docs/boards/entry-mate-white.svg) | ![Black's knight on g4 protects the bishop's destination on f2.](docs/boards/entry-mate-black.svg) |
+
+An [alternative move](SolveChess/Entry/Pressure.lean) is allowed
+before the first capture if it is legal and **every legal reply**
+leaves a capture available. A reply that mates the defender fails
+this test. The theorem about losing a piece holds for every move
+suggestion passed through this check.
+
+The arrows on the first pair of boards show two such moves. On
+these specific lines, [Lean verifies](SolveChess/Entry/Center.lean)
+that the defender can also avoid immediate mate after capturing.
+
+| Change on move three | Legal replies | Capture choices covering all replies |
+| --- | ---: | --- |
+| Black plays `...d5` | 34 | `d5e4`, `c8h3` |
+| White plays `d4` | 33 | `d4e5`, `d1d4`, `c3e4` |
+
+Each reply permits at least one listed capture that passes the
+immediate-mate test. [An independent replay](checks/contact.py)
+checks all 67 replies. The values of the resulting games remain open.
+
+**The central pawn suggestion also fails as a general defense.**
+[A second attack](SolveChess/Entry/Slow.lean) moves the e-pawn just
+one square and develops the knight toward the center. At every
+earlier turn the suggested pawn move would allow a reply leaving
+no capture. The policy keeps moving the rook. Once again the only
+legal move at the first opportunity is the knight recapture.
+
+| White mates with the e-pawn still on e3 | Black mates with the e-pawn still on e6 |
+| --- | --- |
+| ![White to play Bxf7 mate. The black rook has moved to b8.](docs/boards/entry-slow-white.svg) | ![Black to play Bxf2 mate. The white rook has returned to a1.](docs/boards/entry-slow-black.svg) |
+
+The clock, occurrence count, castling rights and en passant target
+match the earlier mating examples. Moving the e-pawn one square
+leaves the d-pawn with one fewer target when it advances.
+
+**What would finish this route?** Choose the suggestions for each
+color. At each first capture opportunity that needs a move, find
+**one** capture with an upper bound of zero on the attacker's winning
+clock. [The strategy](SolveChess/Entry/Play.lean) can claim a draw
+first if available. Otherwise it plays the checked capture and uses
+the bound strategy from then on. The attacking army can never grow
+back to 16, even through promotion. Neither color has a complete
+cover. If all captures lose, the search needs an earlier change.
+
+```sh
+lake build SolveChess.Entry.Rook --wfail
+lake build SolveChess.Entry.Slow --wfail
+lake build SolveChess.Entry.Center --wfail
+lake env lean -j1 -M2048 -DwarningAsError=true checks/Entry.lean
+uv run checks/contact.py
 ```
 
 ### Run the opening search
