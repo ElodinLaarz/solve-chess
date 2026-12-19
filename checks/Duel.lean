@@ -1,4 +1,5 @@
 import SolveChess.Duel.Proof
+import SolveChess.Horizon.Cuts
 
 /-! # Crossing into a verified endgame by capture -/
 
@@ -121,5 +122,47 @@ def replies : Bool := Id.run do
 
 /-- info: 'SolveChess.Forward.Defenses.solve?' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Defenses.solve?
+
+-- The same capture can be checked by joining a one-ply policy to
+-- the two published defenses without adding a row at the current key.
+namespace Cut
+
+open Horizon
+
+def capture : Position → Move := fun _ => take
+def child := stepState target take
+def request : Table := Table.ofList [⟨child.position, 0⟩]
+
+theorem black : ForcesAtLeastDraw .black
+    (splice target 1 .white capture (resume .white (Duel.defenses.bound .white))) target :=
+  Horizon.close (c := .white) (s := target) (d := capture) (n := 1) (requests := request)
+    Duel.defenses
+    (sound (by decide +kernel)) (by decide +kernel) (by decide +kernel)
+
+theorem white : ForcesAtLeastDraw .white
+    (splice target 1 .black capture (resume .black (Duel.defenses.bound .black))) target :=
+  Horizon.close (c := .black) (s := target) (d := capture) (n := 1) (requests := request)
+    Duel.defenses
+    (sound (by decide +kernel)) (by decide +kernel) (by decide +kernel)
+
+def joined : SolutionFrom target := .draw _ white _ black
+example : HasValue target .draw := joined.hasValue
+
+-- A missing record, an incorrect clock and a wrong key must all fail.
+def late : Table := Table.ofList [⟨child.position, 1⟩]
+#guard !lists .white capture empty 1 target
+#guard !lists .white capture late 1 target
+#guard !lists .white capture row 1 target
+#guard !answers (Defenses.material.bound .black) request
+
+private def played : Bool := Id.run do
+  let .draw w _ b _ := joined | return false
+  unless w target == .move take do return false
+  let .move m := b child | return false
+  return decide (IsLegalMove child.position m) && Duel.bound .white (stepState child m).position == 0
+
+#guard played
+
+end Cut
 
 end FrontierChecks

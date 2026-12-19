@@ -48,6 +48,16 @@ jobs:
       - name: Certify both two-pawn defenses and replay a game from move one
         run: lake build SolveChess.Duel.Proof --wfail
       - run: lake env lean -j1 -M2048 -DwarningAsError=true checks/Duel.lean
+      - name: Check the opening deadlines and export the next defensive replies
+        run: |
+          lake build cuts --wfail
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Horizon.lean
+          .lake/build/bin/cuts --rows > .lake/cuts.tsv
+      - name: Independently enumerate every attack against the exported policies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cut-tests"
+          "$RUNNER_TEMP/cut-tests/bin/python" -m pip install "chess==1.11.2"
+          "$RUNNER_TEMP/cut-tests/bin/python" checks/cuts.py
       - name: Replay an exported attack in the kernel
         run: |
           .lake/build/bin/opening 3 2000 e2e4 f7f6 d2d4 h7h6 > .lake/opening-proof.lean

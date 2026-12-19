@@ -24,6 +24,7 @@ can stop at positions the smaller defenses already cover.
 | Composition | Prove the opening result by joining bounded parts of games | [Proved](SolveChess/Phase.lean) for existence of strategies |
 | Local verification | Check proposed moves and replies one step at a time | [Soundness and playable strategies](#from-a-local-bound-to-a-playable-strategy) proved in PRs 9 and 10 |
 | Small games | Extract and independently certify the proof for one start | Verified the [one-pawn](SolveChess/PawnDefense.lean) and [two-pawn](SolveChess/Duel/Proof.lean) draws. The extracted win still needs kernel replay |
+| Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its third move](#how-soon-could-a-forced-win-end). Both sides still need continuations |
 | Coverage | Exhibit a compact proof that includes the opening and survives every required reply | **Open. This is the main gap.** |
 | Delivery | Name the result, run the strategies and independently check their guarantees | Open |
 
@@ -276,6 +277,86 @@ different first acceptable move can change the size of the proof.
 Work from both ends at once. Keep a list of unsolved positions from
 the opening. Use it to decide which endgame and middlegame rules to
 prove next.
+
+### How soon could a forced win end?
+
+**A forced win for White needs at least seven plies in the worst case.
+For Black the lower bound is eight.** [Lean proves both bounds from
+the initial state](SolveChess/Horizon/Result.lean). A ply is one
+player's move. Either player can still lose sooner by cooperating.
+Neither bound identifies the outcome or shows that mate is forced
+on the fourth move.
+
+For each attacker, let the defender move the king's knight out and
+back. Against White, Black plays `Nf6` then `Ng8`. Against Black,
+White plays `Nf3`, `Ng1`, `Nf3`. The [kernel replay](SolveChess/Horizon/Opening.lean)
+checks that the defender's moves are legal and that every possible
+third attacking move leaves the defender free of mate. If the attacker
+has a winning strategy, it must still force a win after playing against
+that defense. The defender moves next, so the attacker needs at least
+one more turn.
+
+The [checker](SolveChess/Horizon/Test.lean) can give the attacker
+extra moves that would expose their own king. Covering this larger
+set suffices. The [last-move shortcut](SolveChess/Horizon/Shield.lean)
+uses the pieces surrounding a king. If defenders still occupy every
+neighbor, a sliding piece cannot give check. Knights can jump past
+the neighbors, so we also check their source squares. Moves that
+might break these conditions get the full test.
+
+**Both policies fail if continued unchanged.** Lean checks these
+legal lines and proves that each policy permits its own defeat.
+The clock is five on both boards. Each position has occurred once.
+
+| Black repeated `Nf6`. White mates with `Qxf7#` | White repeated `Ng1`. Black mates with `Qxf2#` |
+| --- | --- |
+| ![White queen h5 can capture f7 with the bishop on c4 supporting it.](docs/boards/knight-black.svg) | ![Black queen h4 can capture f2 with the bishop on c5 supporting it.](docs/boards/knight-white.svg) |
+
+One move earlier, `d6` for Black or `d3` for White gives the king an
+escape. [Lean checks](checks/Horizon.lean) all immediate attacks after
+each replacement. Other positions require different replies.
+
+#### What remains at the cut?
+
+[The exporter](Cuts.lean) lists every path against the policy up to
+the defender's next turn. Paths that reach the same repetition key
+share the request with the smallest halfmove clock. The [cut
+checker](SolveChess/Horizon/Cuts.lean) verifies that the index returns
+the right key with a clock no greater than the actual one on every
+path. A full defense at that clock would cover all those paths.
+
+| Compiled measurement | Black defending | White defending |
+| --- | ---: | ---: |
+| Plies before changing policy | 5 | 6 |
+| Paths | 11,048 | 11,043 |
+| Distinct keys | 3,036 | 3,033 |
+| Covered by the two-pawn and material bounds | 0 | 0 |
+| Keys where the knight move is illegal | 14 | 23 |
+| Keys where it allows immediate mate | 2 | 4 |
+| Keys with a reply surviving the next attack | 3,036 | 3,033 |
+| Final attacking moves checked over all paths | 301,906 | 302,259 |
+
+The [extension test](SolveChess/Horizon/Extend.lean) found replies
+surviving the fourth attacking turn. An [independent replay](checks/cuts.py)
+using python-chess verified the exported paths, minimum clocks and
+all 604,165 final attacking moves. Lean proves the general implication
+of a successful test. The large extension ran in compiled code, so the
+kernel result still covers only the first three attacking turns.
+
+The [joining theorem](SolveChess/Horizon/Join.lean) gives a way to
+finish. For each side we need checked bounds covering every live
+endpoint. The strategy changes at the chosen ply, even when the
+halfmove clock has reset. [The five-piece test](checks/Duel.lean)
+uses this theorem to enter the verified two-pawn defense after a
+capture. Both opening frontiers remain open. If a position is a
+forced loss, the defense has to change earlier.
+
+```sh
+lake build cuts --wfail
+lake env lean -j1 -M2048 -DwarningAsError=true checks/Horizon.lean
+lake exe cuts --rows > .lake/cuts.tsv
+uv run checks/cuts.py
+```
 
 ### Run the opening search
 
