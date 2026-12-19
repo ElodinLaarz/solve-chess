@@ -13,8 +13,9 @@ every legal position.
 remains unknown. Lean proves we can split the search at every pawn move
 or capture. A win needs one set of positions that the attacker can keep
 reaching until mate. A draw needs two defenses that keep reaching safe
-positions or end the game without losing. Finding compact sets and
-playable strategies is the open problem.
+positions or end the game without losing. We can already play from
+checked tables. The open problem is finding a compact proof that covers
+the opening and every required reply.
 
 The [history reduction](HISTORY.md) explains why the opening search can
 use only the position and halfmove clock. The [research plan](PLAN.md)
@@ -174,6 +175,8 @@ draw would also need a strategy for White.
 | [Frozen](SolveChess/Frozen.lean) | Reference search and strategies with a fixed repetition set |
 | [FrozenPlay](SolveChess/FrozenPlay.lean) | Soundness, completeness, strategy translations and executable solver |
 | [Phase](SolveChess/Phase.lean) | Necessary and sufficient conditions for a win or defense using phases of at most 100 plies |
+| [PhaseBounds](SolveChess/PhaseBounds.lean) | Construction of phase covers from local bounds and finite defense checks |
+| [Roadmap](SolveChess/Roadmap.lean) | First-move obligations for each outcome and the length bound on reduced search paths |
 | [ClockProfile](SolveChess/ClockProfile.lean) | Clock monotonicity, one-byte encoding and boundary verification |
 | [ClockExamples](SolveChess/ClockExamples.lean) | One queen ending classified for all clocks and histories |
 | [Examples](SolveChess/Examples.lean) | Verified mate and draw strategies, move counts, castling, en passant, promotions, stalemate, dead positions, and draw rules |

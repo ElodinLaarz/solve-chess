@@ -11,6 +11,8 @@ import SolveChess.Examples
 import SolveChess.Frozen
 import SolveChess.FrozenPlay
 import SolveChess.Phase
+import SolveChess.PhaseBounds
+import SolveChess.Roadmap
 import SolveChess.ClockProfile
 import SolveChess.ClockExamples
 
@@ -45,6 +47,9 @@ tournament procedures):
   that need no further history updates. The opening search remains infeasible.
 - `SolveChess.Phase` characterizes opening wins and defenses by sets of
   positions closed under bounded play to the next pawn move or capture.
+- `SolveChess.PhaseBounds` constructs covers from local clock bounds
+  and checked defense tables.
+- `SolveChess.Roadmap` states opening goals and bounds reduced search paths.
 - `SolveChess.ClockProfile` encodes the result for all clocks in a byte.
 - `SolveChess.ClockExamples` classifies a queen ending for every clock and history.
 - `SolveChess.Examples`: Executable strategies with proofs for a mate in one and a draw,

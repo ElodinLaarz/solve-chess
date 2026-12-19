@@ -1,83 +1,42 @@
-import SolveChess.Examples
-import SolveChess.Phase
+import SolveChess
 
-/-! Checked claims from ROADMAP.md. None of these tests evaluates the opening. -/
+/-! Regression checks for the opening goals and both ways to build covers. -/
 
-namespace SolveChess.Roadmap
+namespace SolveChess.RoadmapChecks
 
-open Frozen
+open Phase Examples
 
-/-- Keep the empty blocked set from the opening through the first move. -/
-def afterFirst (c : Color) (m : Move) : Prop :=
-  wins (fun _ => false) c (applyMove initialPosition m) (tick initialPosition 0 m) = true
+/-- A one-row lower bound. The mating destination is deliberately absent. -/
+private def start : Position :=
+  let p := queenEnding Square.c7 .white
+  { p with board := p.board.set Square.b7 (some ⟨.black, .rook⟩) }
 
-private theorem firstMove (c : Color) :
-    (∃ f, ForcesWin c f initialState) ↔
-    if Color.white = c then ∃ m, IsLegalMove initialPosition m ∧ afterFirst c m
-    else ∀ m, IsLegalMove initialPosition m → afterFirst c m := by
-  have moves : HasLegalMove initialPosition := ⟨_, Examples.e4_is_legal⟩
-  have no : ¬ Mate c initialPosition := fun mate => mate.1.2 moves
-  have pieces : ¬ OnlyNonAdjacentKings initialPosition.board := by decide
-  have step (m : Move) : Good (fun _ => false) c initialPosition 0 m ↔ afterFirst c m := by
-    have small : tick initialPosition 0 m < 100 := by unfold tick; split <;> decide
-    simp only [Good, small, and_self, if_true, afterFirst]
-  rw [← opening, wins_spec]
-  simp only [no, false_or, show 0 < 150 by decide, show 0 < 100 by decide, or_true,
-    moves, pieces, not_false_eq_true, true_and, step]
-  rfl
+private def capture : Move := ⟨Square.c7, Square.b7, none⟩
 
-theorem whiteWins : HasValue initialState .whiteWins ↔
-    ∃ m, IsLegalMove initialPosition m ∧ afterFirst .white m := by
-  rw [HasValue, firstMove, if_pos rfl]
+private def lower (p : Position) := if p = start then 100 else 0
 
-theorem blackWins : HasValue initialState .blackWins ↔
-    ∀ m, IsLegalMove initialPosition m → afterFirst .black m := by
-  rw [HasValue, firstMove, if_neg (by decide)]
+example : resetsHalfMoveClock start capture = true ∧ lower (applyMove start capture) = 0 := by
+  decide +kernel
 
-theorem draw : HasValue initialState .draw ↔
-    (∃ m, IsLegalMove initialPosition m ∧ ¬ afterFirst .black m) ∧
-    (∀ m, IsLegalMove initialPosition m → ¬ afterFirst .white m) := by
-  constructor
-  · intro h
-    have nb : ¬ HasValue initialState .blackWins := fun b => by cases h.unique b
-    have nw : ¬ HasValue initialState .whiteWins := fun w => by cases h.unique w
-    rw [blackWins] at nb
-    rw [whiteWins] at nw
-    simpa only [Classical.not_forall, exists_prop, not_exists, not_and] using And.intro nb nw
-  · rintro ⟨⟨m, hm, safe⟩, all⟩
-    have val := correct initialState
-    cases hval : value initialState <;> rw [hval] at val
-    case draw => exact val
-    case whiteWins =>
-      obtain ⟨a, ha, win⟩ := whiteWins.mp val
-      exact (all a ha win).elim
-    case blackWins => exact (safe (blackWins.mp val m hm)).elim
+private theorem lower_step : LowerStep .white lower := by
+  intro p pos _
+  by_cases h : p = start
+  · subst p
+    refine ⟨⟨capture, by decide +kernel⟩, by decide +kernel, ?_⟩
+    rw [if_pos (by rfl)]
+    exact ⟨capture, by decide +kernel, .inr (by decide +kernel)⟩
+  · simp [lower, h] at pos
 
-/-- Depart below 100. The last move may itself reach clock 100.
-    This overapproximates the paths inspected by the reduced opening test. -/
-def Line : GameState → List Move → Prop
-  | _, [] => True
-  | s, m :: ms => s.halfMoveClock < 100 ∧ IsLegalMove s.position m ∧ Line (stepState s m) ms
+example : AttackCover .white start :=
+  attackCover_of_lower lower_step (by decide +kernel)
 
-def budget (s : GameState) : Nat :=
-  boardPotential s.position.board * 100 + (100 - s.halfMoveClock)
+/-- Every admitted placement and turn has a cover from the 1,910-row defense. -/
+example {p : Position} (inside : Corner.Inside p) : DefenseCover .white p :=
+  defenseCover_of_check (Corner.accepted inside)
 
-theorem step_lt {s : GameState} {m : Move} (hc : s.halfMoveClock < 100)
-    (hm : IsLegalMove s.position m) : budget (stepState s m) < budget s := by
-  obtain ⟨weak, strict⟩ := Phase.potential hm
-  by_cases reset : resetsHalfMoveClock s.position m = true <;>
-    simp [budget, stepState, reset] at strict ⊢ <;> omega
+/-- A pawn move starts a fresh phase. A knight move consumes one ply. -/
+example : Frozen.tick initialPosition 0 move_e4 = 0 ∧
+    Frozen.tick initialPosition 0 ⟨Square.g1, Square.f3, none⟩ = 1 := by
+  decide +kernel
 
-theorem length_le {s : GameState} {ms : List Move} (h : Line s ms) : ms.length ≤ budget s := by
-  induction ms generalizing s with
-  | nil => exact Nat.zero_le _
-  | cons m ms ih =>
-    obtain ⟨hc, hm, tail⟩ := h
-    exact Nat.succ_le_of_lt (Nat.lt_of_le_of_lt (ih tail) (step_lt hc hm))
-
-theorem opening_budget : budget initialState = 12900 := by decide +kernel
-
-theorem opening_bound {ms : List Move} (h : Line initialState ms) : ms.length ≤ 12900 :=
-  opening_budget ▸ length_le h
-
-end SolveChess.Roadmap
+end SolveChess.RoadmapChecks

@@ -34,7 +34,7 @@ or claims to play, and proofs of the corresponding guarantees. We already
 have a [reference solver](SolveChess/FrozenPlay.lean) that would supply
 these if we could finish running it on the opening.
 
-[The first-move theorems](checks/Roadmap.lean) give three ways to finish.
+[The first-move theorems](SolveChess/Roadmap.lean) give three ways to finish.
 Each entry below includes **every later move** required by the strategy.
 
 | Result | What White must demonstrate | What Black must demonstrate |
@@ -102,7 +102,7 @@ point and add the number of ranks each pawn still has to travel to
 promote. A reset strictly lowers this [potential](SolveChess/Termination.lean),
 including a promotion or en passant capture. Other moves cannot raise it.
 The opening has 128 points, so even a loose bound gives at most 128 resets
-and 129 phases. [`opening_bound`](checks/Roadmap.lean) checks the resulting
+and 129 phases. [`opening_bound`](SolveChess/Roadmap.lean) checks the resulting
 12,900-ply bound on any single path in the reduced search. This bounds
 neither the number of paths nor the length of ordinary play under the rules.
 
@@ -139,12 +139,14 @@ cover the phase reduction independently of those PRs.
 Fix an attacker and use the opening's empty set of blocked keys.
 [PR 9](https://github.com/ElodinLaarz/solve-chess/pull/9) proves two [local tests](https://github.com/ElodinLaarz/solve-chess/blob/c38b74d3ccba1a304c7fcac4f433758b71f83feb/SolveChess/Bounds.lean)
 sound by induction on the remaining game. At a live position in the
-reduced search, a lower bound `L` proves a win when the halfmove clock
-`k` is below `L`. An upper bound `U` rules out that win when `k ≥ U`.
+reduced search, `lower_sound` proves a win when the halfmove clock `k`
+is below the lower bound `L`. The `upper_sound` theorem rules out that
+win when `k ≥ U`, where `U` is the upper bound.
 Missing entries default to `L = 0` and `U = 150`, so they say nothing
 useful at a live clock. The table allows up to 150 because an attacker
 can decline a claim at the start, before the automatic 75-move draw.
-Inside an opening phase the clock only runs up to 100.
+At clocks 100 through 149 an attacker to move can still mate or
+reset. Inside an opening phase the clock only runs up to 100.
 
 | Goal | Attacker to move | Defender to move |
 | --- | --- | --- |
@@ -161,15 +163,22 @@ moves or claim draws without rerunning the exhaustive solver. Lean's
 kernel checks [a four-entry win and a 28-entry defense](https://github.com/ElodinLaarz/solve-chess/blob/c38b74d3ccba1a304c7fcac4f433758b71f83feb/SolveChess/BoundExamples.lean)
 for the same ending at different clocks.
 
-This gives us a way to search for the [covers](#what-must-be-true-at-every-cut).
-At clock zero, collect the positions with a positive lower bound and
-include mates for the attacker. For a defense, collect the positions
-with upper bound zero and exclude those mates. A direct Lean proof that
-these sets pass the phase tests would connect the two approaches.
-We can already use the local checks to prove individual guarantees.
-Whether every complete table of exact values passes the optimized check
-is a separate
-[open question](https://github.com/ElodinLaarz/solve-chess/blob/ae4958bf9309a1d652cd5e04b7f9cb40b3cdfce6/BOUNDS.md#limits).
+[PR 8 connects these bounds to covers](SolveChess/PhaseBounds.lean)
+without depending on a particular table format. Each proof inducts
+on the plies remaining in a phase.
+
+- `attackCover_of_lower` uses the positions with a positive lower bound
+  **plus mates** for the attacker. A capture can deliver mate and reset
+  the clock even if the table omits the destination.
+- `defenseCover_of_upper` uses the positions with upper bound zero,
+  excluding those mates. `defenseCover_of_check` converts an accepted
+  [finite defense table](SolveChess/Defense.lean) directly into a cover.
+
+[The examples](checks/Roadmap.lean) check an unlisted mating capture
+and the whole corner defense. The local conditions only need to hold
+where the clock permits another move in the phase. Whether every
+complete table of exact values passes the [optimized checker](https://github.com/ElodinLaarz/solve-chess/blob/ae4958bf9309a1d652cd5e04b7f9cb40b3cdfce6/BOUNDS.md#limits)
+remains open.
 
 [PR 10](https://github.com/ElodinLaarz/solve-chess/pull/10) proves how to [combine tables and rules](https://github.com/ElodinLaarz/solve-chess/blob/92a4490b08b3f01afdc8b50eeaca1f939f522597/SolveChess/BoundRules.lean).
 Take the larger valid lower bound or the smaller valid upper bound.
@@ -182,7 +191,8 @@ saving we need from a middlegame rule.
 ### What the ending experiments measured
 
 [PR 11](https://github.com/ElodinLaarz/solve-chess/pull/11) proves [exactness for successful lookups](https://github.com/ElodinLaarz/solve-chess/blob/ae4958bf9309a1d652cd5e04b7f9cb40b3cdfce6/SolveChess/Exact.lean)
-in an accepted table. A compiled run tested 1,952,808 positions in
+in an accepted table. The compiled checks covered 375,676 positions
+in the queen and bare-king families and 1,952,808 positions in
 the white-pawn family, including all four promotion choices and bare
 kings. Lean's kernel checked the general theorem. Certifying that
 particular large table still requires a proof that it passed.
@@ -321,20 +331,29 @@ the lone-king rule. Give both sides a pawn and we have to handle
 competing promotion threats, refusal to trade, underpromotions and
 the possibility that both sides retain winning material.
 
-| Next complete game | Longer-term test |
-| --- | --- |
-| ![White king e1 and pawn d2 against black king e8 and pawn d7. White to play.](docs/boards/pawn-duel.svg) | ![Two kings and all 16 pawns on their starting squares. White to play.](docs/boards/pawn-start.svg) |
+| Four pieces | Five pieces | Target for general rules |
+| --- | --- | --- |
+| ![White king e1 and pawn d2 against black king e8 and pawn d7. White to play.](docs/boards/pawn-duel.svg) | ![White king e1 and pawns d2 and e2 against black king e8 and pawn d7. White to play.](docs/boards/pawn-two-one.svg) | ![Two kings and all 16 pawns on their starting squares. White to play.](docs/boards/pawn-start.svg) |
 
 Start each test with White to move, clock zero, one occurrence,
 no castling rights and no en passant target. These are specified
 starting states. We make no claim about reaching them from the
 ordinary opening with that history.
 
+**Test rules alongside tables from the first experiment.** Start with
+[the three-piece win](#what-the-ending-experiments-measured), then add
+one pawn at a time. If exact counts are available at three, four and
+five pieces, we can apply the [growth test](PLAN.md#which-experiments-could-change-the-plan)
+before trying six. Before each run, estimate memory and checking time
+from a pilot run that includes promotion exits. If either exceeds the
+budget, switch to rules or a smaller proof immediately. The 16-pawn
+game tests whether those rules generalize.
+
 | Milestone | What counts as progress | When to change course |
 | --- | --- | --- |
 | **1. Certify one extracted strategy** | Export the 251-entry defense, verify the root and every required reply in Lean, add the lone-king guarantee and run both players. Repeat for the 5,658-entry win. | If the kernel cannot replay a small certificate affordably, measure lookup and move generation separately before adding pieces. |
 | **2. Solve the two-pawn start** | Publish a checked win or both defenses. Cover every promotion choice and allow either side to decline exchanges. Reuse smaller endings after captures. | If a full four-piece table is too large, compute only the exits the proof needs and keep the others open. |
-| **3. Test whether the proof scales** | [Add pawn files](PLAN.md#which-experiments-could-change-the-plan) toward the 16-pawn game. Publish proof size and cost at each completed size. | Apply the growth test only with comparable, exact counts. If proof size grows too quickly, replace repeated groups of entries with rules. |
+| **3. Test whether the proof scales** | Add White's second pawn. Measure the change in proof size and cost with and without each rule. | If the rules save little proof work, examine uncovered replies before adding a sixth piece. |
 | **4. Close real middlegame gaps** | In parallel, track all 20 opening moves. Freeze [two samples](PLAN.md#which-experiments-could-change-the-plan) before tuning. Check at least five new goals in each under the same budget. | If the rules mostly solve easy cases, work from the first uncovered replies. |
 | **5. Settle one entire first-move branch** | Prove a win or defense after a legal opening move against all later play. State the exact implication for the opening. | If the proof barely fits or shares little with other branches, try a different policy. |
 | **6. Finish the opening** | Close one attack cover or both defense covers and check every mandatory reply. | Any uncovered reply leaves that proof unfinished. One checked winning strategy settles the result immediately. |
@@ -366,6 +385,7 @@ lake build --wfail
 lake env lean -DwarningAsError=true checks/Roadmap.lean
 ```
 
-These commands verify the phase reduction, first-move obligations and
-path bound. Each linked PR above has its own verification steps. Finding
-a cover for the opening small enough to publish and play remains open.
+These commands verify the phase reduction, local cover constructions,
+first-move obligations, path bound and examples. Each linked PR has its
+own verification steps. Finding a cover for the opening small enough
+to publish and play remains open.
