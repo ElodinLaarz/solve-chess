@@ -17,11 +17,11 @@ positions or end the game without losing. We can already play from
 checked tables. The open problem is finding a compact proof that covers
 the opening and every required reply.
 
-**[Neither side can force mate by its fourth move.](ROADMAP.md#how-soon-could-a-forced-win-end)**
-Lean checked both defenses from move one. A single proof handles a
-family of boards by specifying just the pieces needed to protect the
-king. A separate search and independent replay found replies that also
-survive the fifth attack. That extension still needs kernel verification.
+**[Neither side can force mate by its fifth move.](ROADMAP.md#how-soon-could-a-forced-win-end)**
+Lean checked both defenses from move one. An [independent replay](ROADMAP.md#does-the-player-survive-a-sixth-attack)
+also found replies that survive turn six. Lean verifies that extension
+in [four branches](ROADMAP.md#what-can-go-wrong-one-turn-later).
+The general sixth-turn proof and the full game remain open.
 
 **[A forced win must survive losing a piece.](ROADMAP.md#must-a-winning-player-give-up-a-piece)**
 For either color Lean proves that a winning strategy from move one
@@ -296,6 +296,11 @@ complete draw for every position in the family.
 | [Join](SolveChess/Horizon/Join.lean) and [Cuts](SolveChess/Horizon/Cuts.lean) | Transfer play to checked defenses after a fixed number of plies and check transposed paths |
 | [Extend](SolveChess/Horizon/Extend.lean) | Test one more defensive move and all attacking replies at each endpoint |
 | [Shelter](SolveChess/Shelter/Play.lean) and [Result](SolveChess/Shelter/Result.lean) | Prove king safety on partially specified boards and rule out forced mate by either fourth move |
+| [Fifth](SolveChess/Fifth/Result.lean) and [player](SolveChess/Fifth/Join.lean) | Prove both fifth-turn bounds and play through the opening with an arbitrary continuation |
+| [Continuation](SolveChess/Horizon/Continuation.lean) and [extension](SolveChess/Horizon/Extra.lean) | Determine when a bounded player has a non-losing continuation and how to check another turn |
+| [Forced replies](SolveChess/Horizon/Sequence.lean) and [two checks](SolveChess/Fifth/Diagonal.lean) | Prove unique defenses through the sixth attack in two reachable games |
+| [File checks](SolveChess/Fifth/FileCheck.lean) | Verify two more forced wins and the replies that avoid them through turn six |
+| [Capture deadlines](SolveChess/Tempo/Result.lean) | Prove both players can force a capture by their third move and neither can do so earlier |
 | [Contact](SolveChess/Contact/Necessary.lean) and [continuations](SolveChess/Contact/Criterion.lean) | Defend to a capture and reduce each remaining game to a position at clock zero |
 | [Restricted defenses](SolveChess/Contact/Choice.lean) and [counterchecks](SolveChess/Contact/Counter.lean) | Rule out a family of strategies and identify two open 30-piece games |
 | [Replacing losing captures](SolveChess/Contact/Preserve.lean) and [limits](SolveChess/Contact/Limit.lean) | Preserve successful defenses, exclude every such revision of two failed policies and solve a 24-piece game |

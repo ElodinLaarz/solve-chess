@@ -24,7 +24,7 @@ can stop at positions the smaller defenses already cover.
 | Composition | Prove the opening result by joining bounded parts of games | [Proved](SolveChess/Phase.lean) for existence of strategies |
 | Local verification | Check proposed moves and replies one step at a time | [Soundness and playable strategies](#from-a-local-bound-to-a-playable-strategy) proved in PRs 9 and 10 |
 | Small games | Extract and independently certify the proof for one start | Verified the [one-pawn](SolveChess/PawnDefense.lean) and [two-pawn](SolveChess/Duel/Proof.lean) draws. The extracted win still needs kernel replay |
-| Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fourth move](#how-soon-could-a-forced-win-end). Both sides still need continuations |
+| Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fifth move](#how-soon-could-a-forced-win-end). Both sides still need continuations |
 | Capture | Survive until the number of pieces falls | [Proved from move one for both colors](#can-the-defense-last-until-a-capture). The continuation can use a fresh history |
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
@@ -283,12 +283,16 @@ prove next.
 
 ### How soon could a forced win end?
 
-**If White can force a win, the strategy needs at least nine plies
-in the worst case. For Black the lower bound is ten.** A ply is one
-player's move. [Lean proves both bounds](SolveChess/Shelter/Result.lean)
+**If White can force a win, the strategy needs at least 11 plies
+in the worst case. For Black the lower bound is 12.** A ply is one
+player's move. [Lean proves both bounds](SolveChess/Fifth/Result.lean)
 from the standard opening. Either player can lose sooner by cooperating.
 The bounds leave all three outcomes possible.
 
+#### How does the fourth-turn defense work?
+
+The [fourth-turn proof](SolveChess/Shelter/Result.lean) introduces
+the pattern used in the [fifth-turn proof](#how-can-the-defense-survive-the-fifth-attack).
 Against White, Black plays `Nf6` then `Ng8`. Against Black, White
 plays `a3`, `Nf3`, then `Ng1`. After the third attacking move the
 defender normally moves the knight to the edge of the board, where
@@ -345,7 +349,8 @@ that clock would also cover every later clock for that key.
 
 The independent [python-chess replay](checks/cuts.py) verified the
 exported replies, all paths and the minimum clocks. The fifth turn
-is a computational result. The kernel proves the [extension theorem](SolveChess/Shelter/Cuts.lean)
+for this earlier policy is a computational result. The kernel proves
+the [extension theorem](SolveChess/Shelter/Cuts.lean)
 but has yet to check its two large finite hypotheses for these tables.
 
 [Joining the two opening policies](SolveChess/Shelter/Join.lean) to
@@ -359,6 +364,163 @@ lake build SolveChess.Shelter.Result cuts --wfail
 lake env lean -j1 -M2048 -DwarningAsError=true checks/Shelter.lean
 lake exe cuts --shelter --rows > .lake/shelter.tsv
 uv run checks/cuts.py .lake/shelter.tsv
+```
+
+#### How can the defense survive the fifth attack?
+
+Keep the king's knight in reserve for one more move whenever it is
+safe to do so. [The new policy](SolveChess/Fifth/Play.lean) starts
+the same way as the fourth-turn defense. Then it normally develops
+the other knight toward the center. That leaves the move to the
+edge available to protect the king against the fifth attack.
+
+| Black can play `3...Nc6` | The same reply would allow mate here |
+| --- | --- |
+| ![After e4 Nf6 Nf3 Ng8 Nc3. Black can develop the queen's knight.](docs/boards/fifth-usual.svg) | ![After e4 Nf6 Bc4 Ng8 Qh5. Black must address the threat to f7. The arrow shows Nh6.](docs/boards/fifth-urgent.svg) |
+
+Both clocks read four. On the right the bishop protects the queen's
+destination. Black can play `3...Nh6` immediately. This early knight move
+occurs on eight lines for each defending color.
+
+| The knight answers the fourth attack | The king can escape the fifth |
+| --- | --- |
+| ![After Qxf7+ Black can play Nxf7.](docs/boards/shelter-black.svg) | ![After Nxf7 Bxf7+ Black can take the bishop with Kxf7.](docs/boards/fifth-king.svg) |
+
+These clocks read zero. All four positions are first occurrences
+with all castling rights and no en passant target.
+
+[The key restriction](SolveChess/Shelter/Filter.lean) applies to any
+strategy that could force mate by turn five. After **each** third
+reply that restores the pattern and clears en passant, the winning
+strategy would have to break the pattern on the very next move.
+Otherwise the same knight move handles all fifth attacks. We can even
+[rule out a break](SolveChess/Shelter/Threat.lean) by checking threats
+to the fixed pieces, the two forbidden knight jumps and the landing
+square for the defending knight.
+
+| Independent replay of the new defense | Black defending | White defending |
+| --- | ---: | ---: |
+| Third attacks | 11,048 | 11,046 |
+| Third replies that leave the pattern unthreatened | 9,251 | 9,249 |
+| Fourth attacks that preserve the pattern | 298,166 | 297,990 |
+| Fourth attacks that break it | 2,319 | 2,319 |
+| Fourth attacks after the 47 exceptional replies | 1,223 | 1,223 |
+
+The last three rows partition the fourth attacks. For the last two
+rows [the checker](SolveChess/Fifth/Test.lean) requires a legal
+response that survives every fifth attack. The executable player
+can find a response from the current position. It uses history
+length to switch stages even when the clock resets.
+
+[Lean proves that the player always has a legal action](SolveChess/Fifth/Join.lean)
+on each live defending turn before the deadline and cannot be mated
+up to and including the fifth attack. No assumption about a later
+strategy is needed. To extend this to a draw, the two hypotheses of
+[`Fifth.finish`](SolveChess/Fifth/Result.lean) require checked defenses
+for **all** live positions left by both policies.
+
+For either of these particular openings we also have an
+[exact test for whether any continuation works](SolveChess/Horizon/Continuation.lean).
+Keep the history at each live endpoint, including earlier occurrences
+of possible destinations. If the attacker wins even one of those
+games by force, the defender must change a move earlier. Conversely,
+if the attacker cannot force a win from any endpoint, one player can
+defend them all. It recalculates the reference defense on each turn.
+The proof shows that switching defenses this way preserves the guarantee.
+
+The two tests are `black_criterion` and `white_criterion` in
+[Fifth.Result](SolveChess/Fifth/Result.lean). Both hypotheses of
+`finish_exact` are open. The reference computation is finite and far
+too expensive to run for the rest of the game.
+
+CI checks the proof of soundness, runs the finite tests and
+independently replays the moves. The separate kernel replay splits
+the calculation by attacking move. It can take hours on one core.
+The script uses Lake's build cache and defaults to one branch at a
+time. Use `--jobs` to increase parallelism if memory allows.
+
+```sh
+lake build SolveChess.Fifth.FileCheck SolveChess.Horizon.Extra --wfail
+lake env lean -j1 -M2048 -DwarningAsError=true checks/Fifth.lean
+uv run checks/fifth.py --deep
+python tools/verify_fifth.py
+```
+
+#### What can go wrong one turn later?
+
+| Black must block with `g6` | White must block with `g3` |
+| --- | --- |
+| ![After e4 Nf6 Bc4 Ng8 Bxf7+ Kxf7 Qh5+, Black to play.](docs/boards/fifth-block.svg) | ![After a3 e5 Nf3 Bc5 Ng1 Bxf2+ Kxf2 Qh4+, White to play.](docs/boards/fifth-mirror.svg) |
+
+Each king has lost both castling rights. The other king retains
+both. Both clocks read one. In each game the defender has exactly
+three legal moves and no draw claim. [Lean proves](SolveChess/Fifth/Diagonal.lean)
+that any non-losing player reaching the check must block it with the
+g-pawn. Both king moves lose.
+
+On the left, `4...Kf6` allows `5.Qf5#`. The other king move,
+`4...Ke6`, passes the fifth-turn test. The next two boards show why
+that test alone can lead the defender into a forced loss.
+
+| After `4...Ke6`, White has `5.Qf5+` | After the only reply, White plays `6.Qd5#` |
+| --- | --- |
+| ![White checks on f5. The halfmove clock reads two.](docs/boards/fifth-walk.svg) | ![After Kd6 the queen can mate on d5. The halfmove clock reads four.](docs/boards/fifth-finish.svg) |
+
+White still has both castling rights. All four boards in this section
+are first occurrences without an en passant target.
+
+The fifth-turn certificate can use any reply that survives one more
+attack. The player now prefers the pawn block. In both games a
+[checked continuation](SolveChess/Fifth/Block.lean) then returns
+the king to its starting square unless the queen can be taken on the
+g-pawn's destination or on the h-pawn's starting square. This survives
+every attack through turn six **in these two branches**. The value
+after the block remains unknown.
+
+#### Can the queen reach the same mate a different way?
+
+| Black can play `Ke8` | White can play `Ke1` |
+| --- | --- |
+| ![After e4 Nf6 Bc4 Ng8 Bxf7+ Kxf7 Qf3+, Black can return home.](docs/boards/fifth-file.svg) | ![After a3 e5 Nf3 Bc5 Ng1 Bxf2+ Kxf2 Qf6+, White can return home.](docs/boards/fifth-reverse-file.svg) |
+
+Both boards are first occurrences at clock one with no en passant
+target. Only the attacking side retains castling rights. The checks
+now come along the f-file. On the left, walking to e6 leads to the
+same forced mate on d5. Returning to e8 is legal here because the
+queen no longer controls it. [Lean checks the two forced wins and
+the two defenses through turn six](SolveChess/Fifth/FileCheck.lean).
+The defenses return the king home. Other replies may also work.
+
+#### Does the player survive a sixth attack?
+
+The independent replay found a defense on every tested line.
+[The exporter](tools/FifthExport.lean) records the actual third and
+fourth replies chosen by the player. [The replay](checks/sixth.py)
+rebuilds all the paths from the opening, checks the moves and the
+minimum clock for each key, then tries every fifth attack once per
+fourth key. For each such attack it searches for a legal reply
+that leaves no mate in one, or recognizes stalemate.
+
+| Replay from the opening | Black defending | White defending |
+| --- | ---: | ---: |
+| Third keys | 3,036 | 3,044 |
+| Fourth keys | 30,800 | 31,061 |
+| Paths to those fourth keys | 301,708 | 301,532 |
+| Fifth attacks checked | 934,732 | 942,709 |
+| Fifth attacks with no defense | 0 | 0 |
+
+This is a **computational result**. Lean proves that
+[a successful search at each live endpoint extends the defense](SolveChess/Horizon/Extra.lean)
+for two more plies. Checking that hypothesis in the kernel for
+these two openings remains open. The independent replay shares work
+between identical position keys because the test only uses move
+legality and checkmate. It makes no claims about the game value of
+different histories sharing a key.
+
+```sh
+lake build SolveChess.Fifth.Join SolveChess.Horizon.Cuts --wfail
+lake env lean --run tools/FifthExport.lean > .lake/fifth.tsv
+uv run checks/sixth.py .lake/fifth.tsv --jobs 2
 ```
 
 #### Why change the earlier policy?

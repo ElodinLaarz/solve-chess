@@ -30,6 +30,8 @@ import SolveChess.Forward
 import SolveChess.Frontier
 import SolveChess.Horizon.Extend
 import SolveChess.Shelter.Cuts
+import SolveChess.Fifth.Join
+import SolveChess.Horizon.Extra
 import SolveChess.Contact.Criterion
 import SolveChess.Contact.Refute
 import SolveChess.Contact.Fallback
@@ -100,6 +102,7 @@ tournament procedures):
 - `SolveChess.Frontier` adds forward search results to previously checked defenses.
 - `SolveChess.Horizon` bounds how quickly either side can force mate.
 - `SolveChess.Horizon.Join` switches from a checked policy to an existing defense.
+- `SolveChess.Horizon.Continuation` characterizes which bounded defenses can be extended.
 - `SolveChess.Horizon.Cuts` checks clock requests after transpositions.
 - `SolveChess.Horizon.Extend` checks a further reply and every following attack.
 - `SolveChess.Horizon.Result` verifies the opening bounds in a separate build.
@@ -117,6 +120,8 @@ tournament procedures):
 - `SolveChess.Entry.Play` tests a defense based on checked captures with 15 attackers left.
 - `SolveChess.Entry.Rook` and `Center` test two choices before that capture in separate builds.
 - `SolveChess.Entry.Result` rules out the whole restriction in a separate build.
+- `SolveChess.Fifth.Sound` checks fifth-turn defenses. `Fifth.Result` replays both in a separate build.
+- `SolveChess.Fifth.Diagonal` proves unique defenses through turn six on two lines in a separate build.
 - `SolveChess.Tempo.Play` plays the opening up to a capture with a checked continuation.
 - `SolveChess.Tempo.Result` proves sharp deadlines for that capture in a separate build.
 - `SolveChess.ForwardExamples` replays a forced win after four opening plies.
