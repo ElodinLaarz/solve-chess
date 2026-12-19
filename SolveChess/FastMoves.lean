@@ -1542,6 +1542,169 @@ theorem mem_movesPacked {pos : Position} {pb : PBoard} (h : pb.toBoard = pos.boa
       exact ⟨(mem_pseudoMoves hp hfrom.1).mpr ⟨rfl, hleg.1⟩,
         (safe_iff h hkings hchk hleg.1 hp).mpr hleg.2⟩
 
+/-! ## No move is generated twice
+
+The destinations listed from one square are distinct, which the kernel checks
+by enumerating squares. Moves from different squares differ in their origin. -/
+
+/-- Whether no square occurs twice in the list. -/
+def nodupSq : List Square → Bool
+  | [] => true
+  | x :: xs => !elemSq x xs && nodupSq xs
+
+theorem nodup_of_nodupSq {l : List Square} (h : nodupSq l = true) : l.Nodup := by
+  induction l with
+  | nil => exact List.nodup_nil
+  | cons x xs ih =>
+    simp only [nodupSq, Bool.and_eq_true, Bool.not_eq_true', ← Bool.not_eq_true, elemSq_iff] at h
+    exact List.nodup_cons.mpr ⟨h.1, ih h.2⟩
+
+/-- From every square, the destinations listed for each kind of piece are distinct.
+    The eight rays are tested together, so no two of them share a square. -/
+def destsNodup : Bool :=
+  Square.all.all fun t =>
+    nodupSq (kingSquares t ++ castleDests t) && nodupSq (knightSquares t) &&
+      nodupSq ((orthoDirs ++ diagDirs).flatMap (ray t)) &&
+      nodupSq (pawnDests .white t) && nodupSq (pawnDests .black t)
+
+theorem destsNodup_true : destsNodup = true := by decide +kernel
+
+theorem nodup_dests (t : Square) :
+    (kingSquares t ++ castleDests t).Nodup ∧ (knightSquares t).Nodup ∧
+      ((orthoDirs ++ diagDirs).flatMap (ray t)).Nodup ∧
+      (pawnDests .white t).Nodup ∧ (pawnDests .black t).Nodup := by
+  have h := destsNodup_true
+  simp only [destsNodup, List.all_eq_true, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h t (Square.mem_all t)
+  exact ⟨nodup_of_nodupSq h1, nodup_of_nodupSq h2, nodup_of_nodupSq h3, nodup_of_nodupSq h4,
+    nodup_of_nodupSq h5⟩
+
+theorem slide_sublist (board : Board) (l : List Square) : (slide board l).Sublist l := by
+  induction l with
+  | nil => exact List.Sublist.refl _
+  | cons sq rest ih =>
+    unfold slide
+    split
+    · exact List.singleton_sublist.mpr List.mem_cons_self
+    · exact ih.cons₂ sq
+
+theorem slides_sublist (board : Board) (src : Square) (dirs : List (Nat × Nat)) :
+    (dirs.flatMap fun d => slide board (ray src d)).Sublist (dirs.flatMap (ray src)) := by
+  induction dirs with
+  | nil => exact List.Sublist.refl _
+  | cons d ds ih =>
+    simp only [List.flatMap_cons]
+    exact (slide_sublist board _).append ih
+
+/-- Sliding along all eight rays reaches no square twice. -/
+theorem nodup_slides (board : Board) (src : Square) :
+    ((orthoDirs ++ diagDirs).flatMap fun d => slide board (ray src d)).Nodup :=
+  (nodup_dests src).2.2.1.sublist (slides_sublist board src _)
+
+theorem nodup_plain {src : Square} {dsts : List Square} (h : dsts.Nodup) :
+    (plain src dsts).Nodup := by
+  unfold plain
+  refine List.Pairwise.map _ ?_ h
+  intro a b hne heq
+  exact hne (congrArg Move.toSq heq)
+
+/-- A pawn's candidates differ in their destination or in the promotion piece. -/
+theorem nodup_pawn_candidates {board : Board} {src : Square} {piece : Piece}
+    (hk : piece.kind = .pawn) : (candidates board src piece).Nodup := by
+  simp only [candidates, hk, ↓reduceIte, dests]
+  have hto : ∀ (dst : Square) (m : Move),
+      m ∈ (if dst.rank = pawnPromoRank piece.color then
+        PromotionPiece.all.map fun pk => (⟨src, dst, some pk⟩ : Move)
+      else [⟨src, dst, none⟩]) → m.toSq = dst := by
+    intro dst m hm
+    split at hm
+    · obtain ⟨pk, -, rfl⟩ := List.mem_map.mp hm
+      rfl
+    · rw [List.mem_singleton.mp hm]
+  have hdests : (pawnDests piece.color src).Nodup := by
+    cases piece.color
+    · exact (nodup_dests src).2.2.2.1
+    · exact (nodup_dests src).2.2.2.2
+  apply List.pairwise_flatMap.mpr
+  constructor
+  · intro dst _
+    split
+    · have h : PromotionPiece.all.Nodup := by decide
+      refine List.Pairwise.map _ ?_ h
+      intro a b hne heq
+      exact hne (Option.some.inj (congrArg Move.promotion heq))
+    · exact List.pairwise_singleton _ _
+  · refine List.Pairwise.imp ?_ hdests
+    intro a b hne x hx y hy heq
+    subst heq
+    exact hne ((hto a x hx).symm.trans (hto b x hy))
+
+theorem nodup_pseudoMoves (pos : Position) (src : Square) (piece : Piece) :
+    (pseudoMoves pos src piece).Nodup := by
+  have hrays := nodup_slides pos.board src
+  rw [List.flatMap_append] at hrays
+  cases hk : piece.kind with
+  | king =>
+    simp only [pseudoMoves, hk]
+    refine List.Nodup.sublist ?_ (nodup_plain (src := src) (nodup_dests src).1)
+    unfold plain
+    rw [List.map_append]
+    exact (List.filter_sublist.map _).append List.filter_sublist
+  | knight =>
+    simp only [pseudoMoves, hk]
+    exact nodup_plain (List.Pairwise.filter _ (nodup_dests src).2.1)
+  | rook =>
+    simp only [pseudoMoves, hk]
+    exact nodup_plain (List.Pairwise.filter _ (hrays.sublist (List.sublist_append_left _ _)))
+  | bishop =>
+    simp only [pseudoMoves, hk]
+    exact nodup_plain (List.Pairwise.filter _ (hrays.sublist (List.sublist_append_right _ _)))
+  | queen =>
+    simp only [pseudoMoves, hk]
+    exact nodup_plain (List.Pairwise.filter _ (nodup_slides pos.board src))
+  | pawn =>
+    simp only [pseudoMoves, hk]
+    exact List.Pairwise.filter _ (nodup_pawn_candidates hk)
+
+theorem fromSq_of_mem_pseudoMoves {pos : Position} {src : Square} {piece : Piece} {m : Move}
+    (h : m ∈ pseudoMoves pos src piece) : m.fromSq = src := by
+  cases hk : piece.kind <;> simp only [pseudoMoves, hk] at h
+  case king =>
+    rcases List.mem_append.mp h with h | h
+    · exact (mem_plain.mp h).1
+    · exact (mem_plain.mp (List.mem_filter.mp h).1).1
+  case pawn => exact fromSq_of_mem_candidates (List.mem_filter.mp h).1
+  all_goals exact (mem_plain.mp h).1
+
+theorem nodup_movesFrom (pos : Position) (pb : PBoard) (kings : List Square) (inCheck : Bool)
+    (src : Square) : (movesFrom pos pb kings inCheck src).Nodup := by
+  unfold movesFrom
+  split
+  · split
+    · exact List.Pairwise.filter _ (nodup_pseudoMoves pos src _)
+    · exact List.nodup_nil
+  · exact List.nodup_nil
+
+theorem fromSq_of_mem_movesFrom {pos : Position} {pb : PBoard} {kings : List Square}
+    {inCheck : Bool} {src : Square} {m : Move}
+    (h : m ∈ movesFrom pos pb kings inCheck src) : m.fromSq = src := by
+  unfold movesFrom at h
+  split at h
+  · split at h
+    · exact fromSq_of_mem_pseudoMoves (List.mem_filter.mp h).1
+    · simp at h
+  · simp at h
+
+/-- Each square lists its moves once, and moves from different squares differ.
+    This needs no relation between `pb` and the board of `pos`. -/
+theorem nodup_movesPacked (pos : Position) (pb : PBoard) : (movesPacked pos pb).Nodup := by
+  unfold movesPacked
+  apply List.pairwise_flatMap.mpr
+  refine ⟨fun src _ => nodup_movesFrom .., List.Pairwise.imp ?_ Square.nodup_all⟩
+  intro a b hne x hx y hy heq
+  subst heq
+  exact hne ((fromSq_of_mem_movesFrom hx).symm.trans (fromSq_of_mem_movesFrom hy))
+
 end Fast
 
 /-- The same board with its 64 entries stored as data, for constant-time lookups. -/
@@ -1563,6 +1726,22 @@ theorem mem_fastLegalMoves_iff (pos : Position) (m : Move) :
     (pos := { pos with board := (Fast.PBoard.ofBoard pos.board).toBoard })
     (pb := Fast.PBoard.ofBoard pos.board) rfl m
   exact this.trans (by rw [hpos])
+
+/-- Each move occurs at most once. With `mem_fastLegalMoves_iff`, every legal
+    move, including each promotion choice, occurs exactly once. -/
+theorem nodup_fastLegalMoves (pos : Position) : (fastLegalMoves pos).Nodup :=
+  Fast.nodup_movesPacked _ _
+
+/-- The fast generator returns the moves of `legalMoves`, in another order. -/
+theorem fastLegalMoves_perm (pos : Position) : (fastLegalMoves pos).Perm (legalMoves pos) := by
+  rw [List.perm_iff_count]
+  intro m
+  rw [(nodup_fastLegalMoves pos).count, (nodup_legalMoves pos).count]
+  simp only [mem_fastLegalMoves_iff, mem_legalMoves_iff]
+
+theorem length_fastLegalMoves (pos : Position) :
+    (fastLegalMoves pos).length = (legalMoves pos).length :=
+  (fastLegalMoves_perm pos).length_eq
 
 
 /-! ## Checks on small examples -/
