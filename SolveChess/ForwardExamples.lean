@@ -19,7 +19,8 @@ def whiteWin : List Row :=
 
 def certificate : OpeningCertificate := .win .white (table target.position whiteWin)
 
-theorem accepted : certificate.check target = true := by decide +kernel
+set_option Elab.async false in
+theorem accepted : certificate.check target = true := by checkAttack whiteWin
 
 theorem reachable : ReachableState target :=
   .replay .initial (legal (ms := moves) (by decide +kernel) accepted)

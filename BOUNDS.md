@@ -345,14 +345,21 @@ check and needs no such closure.
 
 ## Two pawns on one file
 
-![White king e1, pawn d2, Black king e8, pawn d7. White to move.](docs/boards/pawn-duel.svg)
+**[Lean proves a draw](SolveChess/Duel/Proof.lean) for this position
+with any halfmove clock and repetition history.** White has a strategy
+against every Black reply and Black has one against every White move.
 
-Start at clock zero with one occurrence, White to play, no castling
-rights and no en passant target. **The compiled solver found a defense
-for each side.** A separate compiled check read both exported tables,
-checked them against the start and played the first move and reply.
-The kernel has verified the general rules and a small example. The two
-specific tables still need kernel replay.
+| Fresh start, clock 0 | After 42 plies from the opening, clock 2 |
+| --- | --- |
+| ![White to play with the kings and d-pawns on their starting squares.](docs/boards/pawn-duel.svg) | ![The same position after Black returned the king to e8.](docs/boards/pawn-duel-reached.svg) |
+
+Both have White to move, one occurrence of the current position, no
+castling rights and no en passant target. On the right the history
+includes 42 earlier positions. The [replay](SolveChess/Duel/Route.lean)
+checks every exchange and rules out earlier automatic endings. For
+dead positions it uses a cooperative continuation to checkmate. If
+mate is still possible at the end of the exchanges, it was possible
+all along. Neither player has to cooperate in the draw proof itself.
 
 The two pawns cannot pass each other or capture anything while both
 are on the board. There are 15 choices of ranks with White behind
@@ -400,12 +407,24 @@ The [compact data](SolveChess/Duel.lean) divide the 9,071 rows into 71
 groups by side to move and placement of the non-king pieces. One bit
 per pair of king squares marks the covered positions. The [group
 checker](SolveChess/Bands.lean) compares the entire reconstructed key.
-Run it directly, without building the full endgame graph.
-[Small kernel checks](checks/Bands.lean) cover the starting keys,
-three groups and rejection of a missing reply. They leave the rest
-of the draw certificate unchecked in the kernel.
+The [sparse checker](SolveChess/SparseBands.lean) proves the same
+obligations using a list that contains every occupied square. To
+compare two boards it checks the union of the lists. To check a move
+it includes the destination and accounts for the rook in castling.
+[Lean proves](SolveChess/Support.lean) that this gives exactly the
+same legal moves, even if the list has repeated or empty squares.
+
+The kernel checks the [defense against White](SolveChess/Duel/White.lean)
+and the [defense against Black](SolveChess/Duel/Black.lean) in small
+batches. Each batch splits off some attacking king squares. The last
+batch checks the entire remaining list, so changing the batch size
+cannot skip a position. A local run with one Lean thread and
+`-M1600` took about three and five minutes respectively. These times
+exclude finding the defenses. The compiled test is faster.
 
 ```sh
+lake build SolveChess.Duel.Proof --wfail
+lake env lean -j1 -M2048 -DwarningAsError=true checks/Duel.lean
 lake build endings --wfail
 lake exe endings check-duel
 ```
@@ -424,6 +443,26 @@ lake exe endings verify-duel .lake/small.tsv
 lake exe endings check-duel --rows > .lake/grouped.tsv
 ```
 
+### Reusing a defense after a capture
+
+![White in check. The king on a1 can capture the black queen on b2.](docs/boards/duel-capture.svg)
+
+Here a second legal game has reached move 25 with the clock at four.
+The two games share their first 28 plies. White's only legal move
+in the diagram is `Kxb2`. With a pawn on each side, the
+material rules leave the result open. The position after the capture
+already belongs to both checked defenses, away from their original
+start. [One new row per side](checks/Duel.lean) proves the draw
+from the diagram. The test plays the capture and Black's reply.
+Lean proves that a winning strategy from the opening, for either
+side, must deviate on one of its own turns from each of these games.
+
+The [forward search](SolveChess/Frontier.lean) can stop at any bound
+proved earlier. Each new table still has to cover its own required
+replies. The final check asks whether both combined bounds apply at
+the target clock and rules out checkmate there. An empty new table
+can pass its local checks while leaving the target uncovered.
+
 ## Limits
 
 - The solver stores each position in full. That fits three pieces.
@@ -435,8 +474,8 @@ lake exe endings check-duel --rows > .lake/grouped.tsv
   8.9 s for the 28. The compiled check handles about 1,200 to 1,700
   entries per second on each of 24 threads with the reference move
   generator and about 4,900 to 5,700 with `fastLegalMoves`.
-- The tables assume the empty blocked set. They apply to games in which
-  no stored position has yet occurred twice.
+- An attack using the empty blocked set needs a separate check for past
+  repetitions. A defense against that attack applies with any history.
 
 ## Reproduce the results
 

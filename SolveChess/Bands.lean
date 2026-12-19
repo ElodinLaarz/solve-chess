@@ -29,6 +29,17 @@ def Band.position (g : Band) (w b : Square) : Position :=
 private def locate (k : PositionKey) (c : Color) : Square :=
   (Square.all.find? fun s => k.board s == some ⟨c, .king⟩).getD Square.a1
 
+private theorem located {k : PositionKey} {c : Color} {s : Square}
+    (unique : ∀ t, k.board t = some ⟨c, .king⟩ ↔ t = s) : locate k c = s := by
+  unfold locate
+  cases eq : Square.all.find? (fun t => k.board t == some ⟨c, .king⟩) with
+  | none =>
+    exact (List.find?_eq_none.mp eq s (Square.mem_all _)
+      (beq_iff_eq.mpr ((unique s).mpr rfl))).elim
+  | some t =>
+    have found := List.find?_some eq
+    exact (unique t).mp (beq_iff_eq.mp found)
+
 def hit (gs : Region) (k : PositionKey) : Bool :=
   let w := locate k .white
   let b := locate k .black
@@ -38,6 +49,20 @@ def hit (gs : Region) (k : PositionKey) : Bool :=
 
 def upper (c : Color) (gs : Region) : Upper :=
   fun p => if hit gs (positionKey p) then 0 else materialBound c p
+
+/-- A verifier that already knows both king squares can avoid finding
+    them again. It must justify the locations and full key equality. -/
+theorem hit_of {gs : Region} {g : Band} {k : PositionKey} {w b : Square}
+    (white : ∀ s, k.board s = some ⟨.white, .king⟩ ↔ s = w)
+    (black : ∀ s, k.board s = some ⟨.black, .king⟩ ↔ s = b)
+    (mem : g ∈ gs) (turn : g.turn = k.sideToMove)
+    (pieces : g.pieces.all (fun x => k.board x.1 == some x.2) = true)
+    (marked : g.marked w b = true) (eq : positionKey (g.position w b) = k) :
+    hit gs k = true := by
+  unfold hit
+  rw [located white, located black]
+  exact List.any_eq_true.mpr ⟨g, mem, by simp only [turn, beq_self_eq_true,
+    pieces, marked, sameKey_iff.mpr eq, Bool.and_self]⟩
 
 theorem respects (c : Color) (gs : Region) : Respects (upper c gs) := by
   intro p q eq

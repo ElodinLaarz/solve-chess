@@ -31,6 +31,29 @@ def Row.entry (p : Position) (r : Row) : Entry :=
 def table (p : Position) (rows : List Row) : Table :=
   Table.ofList (rows.map (Row.entry p))
 
+/-- Expose the rows before kernel evaluation so a large attack can be
+    checked in separate reductions while retaining the complete index. -/
+theorem checkWin {s : GameState} {c : Color} {rows : List Row}
+    (root : (decide (s.halfMoveClock < (table s.position rows).lower s.position) &&
+      OpeningCertificate.once s) = true)
+    (all : (rows.map (Row.entry s.position)).all (fun e =>
+      (table s.position rows).shows e &&
+      decide (LowerOK noKeys c (table s.position rows).lower e.position)) = true) :
+    (OpeningCertificate.win c (table s.position rows)).check s = true := by
+  refine (Bool.and_eq_true _ _).mpr ⟨root, ?_⟩
+  unfold Table.checkLower
+  change (rows.map (Row.entry s.position)).toArray.toList.all _ = true
+  rwa [List.toList_toArray]
+
+/-- Replay a named list of attack rows one at a time. -/
+macro "checkAttack " rows:ident : tactic =>
+  `(tactic| (
+    apply Forward.checkWin
+    · as_aux_lemma => decide +kernel
+    unfold $rows
+    simp only [List.map_cons, List.map_nil, List.all_cons, Bool.and_eq_true]
+    repeat' first | apply And.intro | as_aux_lemma => decide +kernel))
+
 /-- Use a hash only to locate possible transpositions. Even different keys
     with colliding hashes get separate entries. Keep the strongest claim
     for each key. The winning witness for the largest lower bound still
@@ -70,7 +93,7 @@ private def returnsTo (p : Position) (k : Nat) (ancestors : List Entry) : Bool :
     the rows required by its parent. A mating child is checked directly by
     the parent. A nonmating child at clock 100 allows a claim on the move
     or immediately afterwards, even when the new player could win. -/
-private def visit (goal : Goal) (c : Color) (p : Position) (k : Nat)
+private def visit (goal : Goal) (c : Color) (prior : Option Upper) (p : Position) (k : Nat)
     (rev : List Move) (ancestors : List Entry) (depth : Nat) :
     StateM Nat (Option (List Row)) := do
   let left ← get
@@ -80,7 +103,10 @@ private def visit (goal : Goal) (c : Color) (p : Position) (k : Nat)
   let ours := p.sideToMove == c
   -- With one ply left on the defender's turn only a mate already
   -- on the board can prove an attack. A legal reply returns the turn.
-  if (!rev.isEmpty && k ≥ 100) || (win && (depth == 0 || (!ours && depth == 1))) then
+  -- At a covered position the old defense supplies the continuation.
+  -- Check for mate even there. No earlier defense can justify a win.
+  let covered := !win && prior.any fun hi => decide (hi p ≤ k)
+  if covered || (!rev.isEmpty && k ≥ 100) || (win && (depth == 0 || (!ours && depth == 1))) then
     let mate := !ours && checked p && (fastLegalMoves p).isEmpty
     if mate then
       if !win then return none
@@ -105,7 +131,7 @@ private def visit (goal : Goal) (c : Color) (p : Position) (k : Nat)
     for m in moves do
       if (← get) == 0 then return none
       let q := if win && d ≤ 1 then applyMove p m else next p m
-      let result ← visit goal c q (tick p k m) (m :: rev) history d
+      let result ← visit goal c prior q (tick p k m) (m :: rev) history d
       match result with
       | none => if !choose then return none
       | some children =>
@@ -118,8 +144,14 @@ structure Attempt where
   rows : Option (List Row)
 
 def search (goal : Goal) (c : Color) (s : GameState) (depth budget : Nat) : Attempt :=
-  let (rows, left) := (visit goal c s.position s.halfMoveClock [] [] depth).run budget
+  let (rows, left) := (visit goal c none s.position s.halfMoveClock [] [] depth).run budget
   ⟨budget - left, rows.map (combine goal s.position)⟩
+
+/-- Search for the missing rows above a previously proved defense.
+    These rows still need a joint check with the supplied bound. -/
+def searchWith (c : Color) (prior : Upper) (s : GameState) (depth budget : Nat) : Attempt :=
+  let (rows, left) := (visit .hold c (some prior) s.position s.halfMoveClock [] [] depth).run budget
+  ⟨budget - left, rows.map (combine .hold s.position)⟩
 
 /-- An unchecked candidate must pass the independent checker at the
     original state. A single defense is never enough to submit a draw. -/

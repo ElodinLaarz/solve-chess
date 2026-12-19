@@ -12,9 +12,10 @@ we already know how to play. The hard question is **how many different
 arguments we need to cover all those positions**.
 
 We now have [local proofs and small certificates](#what-can-we-already-check)
-to build on. The kernel has replayed the 251-row defense. Next, replay
-the extracted win and [solve a game with a pawn on each side](#which-milestones-would-change-our-odds).
-Keep testing those same rules against replies from the real opening.
+to build on. The kernel has replayed the 251-row defense and both
+defenses in the [two-pawn draw](BOUNDS.md#two-pawns-on-one-file).
+Next, replay the extracted win and test how much of a larger proof
+can stop at positions the smaller defenses already cover.
 
 | Part of the proof | What would settle it | Status |
 | --- | --- | --- |
@@ -22,7 +23,7 @@ Keep testing those same rules against replies from the real opening.
 | History | Replace the opening game tree by position and clock queries | [Proved](HISTORY.md) |
 | Composition | Prove the opening result by joining bounded parts of games | [Proved](SolveChess/Phase.lean) for existence of strategies |
 | Local verification | Check proposed moves and replies one step at a time | [Soundness and playable strategies](#from-a-local-bound-to-a-playable-strategy) proved in PRs 9 and 10 |
-| Small games | Extract and independently certify the proof for one start | [251-row draw verified](SolveChess/PawnDefense.lean). The larger win still needs kernel replay |
+| Small games | Extract and independently certify the proof for one start | Verified the [one-pawn](SolveChess/PawnDefense.lean) and [two-pawn](SolveChess/Duel/Proof.lean) draws. The extracted win still needs kernel replay |
 | Coverage | Exhibit a compact proof that includes the opening and survives every required reply | **Open. This is the main gap.** |
 | Delivery | Name the result, run the strategies and independently check their guarantees | Open |
 
@@ -312,14 +313,16 @@ along the prefix has occurred once. The clock is zero on both boards.
 
 ```sh
 lake exe opening 3 2000 e2e4 f7f6 d2d4 h7h6 > .lake/opening-proof.lean
-lake env lean -DwarningAsError=true .lake/opening-proof.lean
+lake env lean -j1 -M2048 -DwarningAsError=true .lake/opening-proof.lean
 ```
 
-The executable prints Lean source. A completed attack includes a proof
-of legal replay from the start. A draw on a supplied prefix still needs
-a separate reachability proof. An unresolved run emits no solution.
-Only the [checker](SolveChess/OpeningCertificate.lean) and the rows
-enter the proof. The kernel does not repeat the search.
+The executable prints Lean source. For an attack, `checkAttack`
+verifies the target and checks each row separately against the entire
+table. The export also proves the opening moves legal. A draw on a
+supplied prefix needs a separate proof that the game was still live.
+The [two-pawn replay](SolveChess/Duel/Route.lean) does this by showing
+one possible continuation to mate. An unresolved run emits no solution.
+The kernel checks the certificate without repeating the search.
 
 The [checked branch](SolveChess/ForwardExamples.lean) excludes this
 pair of replies from every non-losing Black strategy against those White
@@ -410,12 +413,13 @@ the possibility that both sides retain winning material.
 | --- | --- | --- |
 | ![White king e1 and pawn d2 against black king e8 and pawn d7. White to play.](docs/boards/pawn-duel.svg) | ![White king e1 and pawns d2 and e2 against black king e8 and pawn d7. White to play.](docs/boards/pawn-two-one.svg) | ![Two kings and all 16 pawns on their starting squares. White to play.](docs/boards/pawn-start.svg) |
 
-The [two-pawn experiment](BOUNDS.md#two-pawns-on-one-file) found
-two defenses under compiled checks. The kernel now proves why we can
-omit positions with just kings and a single minor. Together with the
-lone-king rule this reduced the proposed draw to 22,105 rows. Pruning
-left [9,071 stored positions](SolveChess/Duel.lean). Checking these
-particular rows in the kernel is still open.
+The [two-pawn experiment](BOUNDS.md#two-pawns-on-one-file) proves
+a draw. The lone-king and single-minor rules cut the certificate
+to 22,105 rows. Pruning left [9,071 entries](SolveChess/Duel.lean).
+Lean checked every entry and the start for each defense. It also
+verified [a legal route](SolveChess/Duel/Route.lean) to the same
+position with a different clock and history. Reaching the position
+once leaves open all the other choices along the route.
 
 Start each test with White to move, clock zero, one occurrence,
 no castling rights and no en passant target. These are specified
@@ -434,7 +438,7 @@ game tests whether those rules generalize.
 | Milestone | What counts as progress | When to change course |
 | --- | --- | --- |
 | **1. Certify both extracted strategies** | The 251-row defense passed, including the root, every required reply and a run of both players. Repeat for the 5,658-entry win. | If the larger proof is too slow, measure lookup and move generation separately before adding pieces. |
-| **2. Solve the two-pawn start** | Replay both extracted defenses in the kernel. The compiled run included every promotion and allowed either side to decline exchanges. | If kernel checking is too slow, try smaller strategies or prove more positions by rule. |
+| **2. Solve the two-pawn start** | Both kernel checks passed, including promotions and alternatives to exchanges. | Keep the two defenses as stopping points for larger proofs. |
 | **3. Test whether the proof scales** | Add White's second pawn. Measure the change in proof size and cost with and without each rule. | If the rules save little proof work, examine uncovered replies before adding a sixth piece. |
 | **4. Close real middlegame gaps** | In parallel, track all 20 opening moves. Freeze [two samples](PLAN.md#which-experiments-could-change-the-plan) before tuning. Check at least five new goals in each under the same budget. | If the rules mostly solve easy cases, work from the first uncovered replies. |
 | **5. Settle one entire first-move branch** | Prove a win or defense after a legal opening move against all later play. State the exact implication for the opening. | If the proof barely fits or shares little with other branches, try a different policy. |

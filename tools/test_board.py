@@ -16,6 +16,16 @@ class Boards(unittest.TestCase):
         shuffle = "k7/2Q5/2K5/8/8/8/8/8 w - - 91 87"
         pawns = "4k3/pppppppp/8/8/8/8/PPPPPPPP/4K3 w - - 0 1"
         line = "Qh2 Ka7 Qc7+ Ka8 Qh2 Ka7".split()
+        exchanges = (
+            "e2e4 e7e5 a2a3 a7a6 f1a6 f8a3 a6b7 a3b2 c1b2 c8b7 b2e5 b7e4 "
+            "e5c7 e4c2 c7b8 c2b1 d1b1 d8b8 b1h7 b8h2 h7g7 h2g2 g7h8 g2h1 "
+            "f2f3 f7f6 h8f6 h1f3 g1f3 g8f6 a1a4 a8a5 a4g4 a5g5 f3g5 f6g4 "
+            "g5f7 g4f2 e1f2 e8f7 f2e1 f7e8"
+        ).split()
+        capture = exchanges[:28] + (
+            "d2d3 g8e7 f6e7 e8e7 e1d2 a8a1 d2c3 e7d6 c3b2 d6c5 "
+            "b2a1 d7d5 g1h3 d5d4 h3f2 f3f2 a1b1 c5b4 b1a1 f2b2"
+        ).split()
         for name, fen, moves, arrow in [
             ("queen-ka7", queen, [], "Ka7"),
             ("queen-qb7", queen, ["Ka7"], "Qb7#"),
@@ -30,6 +40,8 @@ class Boards(unittest.TestCase):
             ("start-d-pawn", "4k3/8/8/8/8/8/3P4/4K3 w - - 0 1", [], None),
             ("corner-draw", "k7/8/8/8/P7/8/8/4K3 b - - 0 1", [], "Kb8"),
             ("pawn-duel", "4k3/3p4/8/8/8/8/3P4/4K3 w - - 0 1", [], None),
+            ("pawn-duel-reached", None, exchanges, None),
+            ("duel-capture", None, capture, "Kxb2"),
             ("pawn-two-one", "4k3/3p4/8/8/8/8/3PP3/4K3 w - - 0 1", [], None),
             ("pawn-start", pawns, [], None),
         ]:

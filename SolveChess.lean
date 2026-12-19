@@ -27,6 +27,7 @@ import SolveChess.TableIndex
 import SolveChess.FastMoves
 import SolveChess.OpeningCertificate
 import SolveChess.Forward
+import SolveChess.Frontier
 import SolveChess.ForwardExamples
 import SolveChess.ExactComplete
 import SolveChess.PawnDefense
@@ -34,7 +35,9 @@ import SolveChess.Minor
 import SolveChess.MaterialDraw
 import SolveChess.Prune
 import SolveChess.Bands
+import SolveChess.SparseBands
 import SolveChess.Duel
+import SolveChess.Duel.Route
 
 /-!
 # SolveChess: A Lean 4 Formalization of Weakly Solving Chess
@@ -85,6 +88,7 @@ tournament procedures):
 - `SolveChess.FastMoves` generates the same legal moves from each piece's reachable squares.
 - `SolveChess.OpeningCertificate` turns a checked win or pair of defenses into playable strategies.
 - `SolveChess.Forward` searches for certificates from the opening with explicit resource limits.
+- `SolveChess.Frontier` adds forward search results to previously checked defenses.
 - `SolveChess.ForwardExamples` replays a forced win after four opening plies.
 - `SolveChess.ExactComplete` proves completeness for exact tables closed under legal moves.
 - `SolveChess.PawnDefense` verifies an extracted 251-entry defense and proves a draw.
@@ -92,7 +96,11 @@ tournament procedures):
 - `SolveChess.MaterialDraw` plays from two defenses using proved material rules as exits.
 - `SolveChess.Prune` proposes smaller defense tables by deleting rows.
 - `SolveChess.Bands` checks groups of king placements with shared material.
-- `SolveChess.Duel` stores proposed defenses for the two-pawn start.
+- `SolveChess.Support` checks attacks and moves from a list containing all occupied squares.
+- `SolveChess.SparseBands` proves that sparse checks suffice for the group checker.
+- `SolveChess.Duel` stores both defenses for the two-pawn start.
+- `SolveChess.Duel.Route` replays legal exchanges from the opening to the two-pawn game.
+- `SolveChess.Duel.Proof` checks both defenses in a separate build.
 - `SolveChess.Examples`: Executable strategies with proofs for a mate in one and a draw,
   plus checks for special moves, automatic endings, and draw claims.
 -/

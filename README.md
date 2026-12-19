@@ -183,12 +183,15 @@ stored position into a complete solution when Black has only a king,
 the position is not checkmate and the game starts there. The run itself
 is compiled code, so it tests the tables without certifying them.
 
-For [two opposing d-pawns](BOUNDS.md#two-pawns-on-one-file), a compiled
-run found both defenses. The kernel proves that the search can stop at
-a lone attacking king or at kings with just one bishop or knight. Those
-rules cut the proposed proof from 589,287 rows to 22,105. Pruning left
-9,071 rows. `lake exe endings check-duel` checks those rows and plays
-both sides in compiled code. Kernel verification remains open.
+**Lean proves a draw for [two opposing d-pawns](BOUNDS.md#two-pawns-on-one-file).**
+The kernel checked 3,905 positions for Black's defense and 5,166 for
+White's. The proof works with any clock and history at this position.
+It includes a game from the opening that reaches it after 42 plies.
+Either player could have chosen other moves along the way.
+
+Run `lake build SolveChess.Duel.Proof --wfail` to check both defenses
+and play the first two moves. This separate build takes several minutes.
+The faster `lake exe endings check-duel` tests the data in compiled code.
 
 ### Defensive certificates
 
@@ -251,6 +254,7 @@ complete draw for every position in the family.
 | [Exact](SolveChess/Exact.lean) | One-pass check of exact tables, exactness of each stored number and solutions from a table |
 | [ExactComplete](SolveChess/ExactComplete.lean) | The converse for exact tables covering every legal successor |
 | [OpeningCertificate](SolveChess/OpeningCertificate.lean) | Check a proposed solution, prove reachability of a winning branch and refute a strategy |
+| [Frontier](SolveChess/Frontier.lean) | Search up to previously checked defenses and verify new rows against them |
 | [Forward](SolveChess/Forward.lean) | Search for attacks and defenses under explicit depth and node limits |
 | [ForwardExamples](SolveChess/ForwardExamples.lean) | A forced mate from a legal four-ply prefix and a restriction on Black's opening strategy |
 | [PawnDefense](SolveChess/PawnDefense.lean) | A kernel-checked draw from the 251-row defense exported by the endgame solver |
@@ -258,7 +262,8 @@ complete draw for every position in the family.
 | [MaterialDraw](SolveChess/MaterialDraw.lean) | Play from two checked defenses that stop at material rules |
 | [Prune](SolveChess/Prune.lean) | Remove unnecessary rows from a proposed defense |
 | [Bands](SolveChess/Bands.lean) | A checker for groups of positions that differ only in the king squares |
-| [Duel](SolveChess/Duel.lean) | Two compact proposed defenses for the d-pawn start |
+| [Support](SolveChess/Support.lean) and [SparseBands](SolveChess/SparseBands.lean) | Check moves and full position keys using lists that include every occupied square |
+| [Duel](SolveChess/Duel.lean) and [Duel.Proof](SolveChess/Duel/Proof.lean) | A two-pawn draw and playable defenses, including after [legal exchanges from the opening](SolveChess/Duel/Route.lean) |
 | [TableIndex](SolveChess/TableIndex.lean) | A hash index for tables that needs no proof |
 | [FastMoves](SolveChess/FastMoves.lean) | A faster legal move generator proved to list the reference moves once each, in another order |
 | [Examples](SolveChess/Examples.lean) | Verified mate and draw strategies, move counts, castling, en passant, promotions, stalemate, dead positions, and draw rules |

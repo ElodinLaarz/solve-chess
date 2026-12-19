@@ -45,11 +45,14 @@ jobs:
       - run: lake env lean -DwarningAsError=true checks/Material.lean
       - run: lake env lean -j1 -M2048 -DwarningAsError=true checks/Bands.lean
       - run: lake exe endings check-duel
+      - name: Certify both two-pawn defenses and replay a game from move one
+        run: lake build SolveChess.Duel.Proof --wfail
+      - run: lake env lean -j1 -M2048 -DwarningAsError=true checks/Duel.lean
       - name: Replay an exported attack in the kernel
         run: |
           .lake/build/bin/opening 3 2000 e2e4 f7f6 d2d4 h7h6 > .lake/opening-proof.lean
           echo 'example : HasValue target .whiteWins := value' >> .lake/opening-proof.lean
-          lake env lean -DwarningAsError=true .lake/opening-proof.lean
+          lake env lean -j1 -M2048 -DwarningAsError=true .lake/opening-proof.lean
       # The two starts exercise certificate extraction for a win and for a defense.
       - run: lake exe endings Q --start "8/8/8/5k2/8/8/1Q6/K7 w" --start "7K/8/8/8/8/8/1Qk5/8 b"
       - if: github.event_name == 'workflow_dispatch'

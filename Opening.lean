@@ -59,7 +59,12 @@ private def emitSolution (kind : Outcome) (opening : Bool) : IO Unit := do
     | .draw =>
       (".draw (table target.position againstWhite) (table target.position againstBlack)", ".draw")
   IO.println ("def certificate : OpeningCertificate := " ++ a)
-  IO.println "theorem accepted : certificate.check target = true := by decide +kernel"
+  let replay := match kind with
+    | .whiteWins => "checkAttack whiteWin"
+    | .blackWins => "checkAttack blackWin"
+    | .draw => "decide +kernel"
+  IO.println "set_option Elab.async false in"
+  IO.println ("theorem accepted : certificate.check target = true := by " ++ replay)
   if opening then
     IO.println "def solution : WeakSolution := certificate.solve accepted"
   else

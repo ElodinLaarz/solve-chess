@@ -108,6 +108,28 @@ private theorem back {s : GameState} {ms : List Move} (ok : prefixOK s ms = true
     have ongoing := Ongoing.of_legalMove (s := s) (m := m) ok.1.2 alive (by omega) ok.1.1
     exact ⟨⟨⟨ongoing, ok.1.2⟩, line⟩, ongoing.not_deadPosition, prev⟩
 
+/-- A draw certificate alone does not show that a game was still live
+    before reaching the target. Any continuation to checkmate suffices,
+    even if it requires cooperation by both players. -/
+def matePath : Position → List Move → Bool
+  | p, [] => decide (IsCheckmate p)
+  | p, m :: ms => decide (IsLegalMove p m) && matePath (applyMove p m) ms
+
+theorem live_of_path {p : Position} {ms : List Move} (h : matePath p ms = true) :
+    ¬ IsDeadPosition p := by
+  suffices ∃ q, LegalReachable p q ∧ IsCheckmate q from fun dead => dead this
+  induction ms generalizing p with
+  | nil => exact ⟨p, .refl _, of_decide_eq_true h⟩
+  | cons m ms ih =>
+    obtain ⟨legal, tail⟩ := (Bool.and_eq_true _ _).mp h
+    obtain ⟨q, line, mate⟩ := ih tail
+    exact ⟨q, .step m (of_decide_eq_true legal) line, mate⟩
+
+theorem legal_to_live {s : GameState} {ms : List Move} (path : prefixOK s ms = true)
+    (unique : once (ms.foldl stepState s) = true)
+    (live : ¬ IsDeadPosition (ms.foldl stepState s).position) : LegalLine s ms :=
+  (back path (count_lt unique) live).1
+
 theorem legal {ms : List Move} {c : Color} {t : Table}
     (path : prefixOK initialState ms = true)
     (ok : check (ms.foldl stepState initialState) (.win c t) = true) :
@@ -139,6 +161,17 @@ theorem restrict {c : Color} {f : Strategy c} {s : GameState} {ms : List Move}
       cases Action.move.inj (act.symm.trans (chose turn))
       exact next
     | oppTurn _ _ _ _ all => exact all m leg
+
+/-- A forced win from an earlier state must deviate on at least one
+    of its own turns from any legal line ending in a proved draw. -/
+theorem must_deviate {s : GameState} {ms : List Move} {c : Color} {f : Strategy c}
+    (line : LegalLine s ms) (draw : HasValue (ms.foldl stepState s) .draw)
+    (win : ForcesWin c f s) : ¬ Permits c f s ms := by
+  intro follows
+  have here := restrict win line follows
+  cases c with
+  | white => cases draw.unique (o₂ := .whiteWins) ⟨f, here⟩
+  | black => cases draw.unique (o₂ := .blackWins) ⟨f, here⟩
 
 /-- Turn an extracted attack into an unconditional constraint on every
     non-losing strategy for the other side from the actual opening. -/
