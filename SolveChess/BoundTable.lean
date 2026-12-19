@@ -7,8 +7,9 @@ over the entries. Each entry is compared with the entries one move away.
 
 The index is not trusted. A lookup counts only when the stored key equals
 the requested key, so a hash table, a sorted array or a perfect index can
-serve without any proof about that structure. A wrong index can only lose
-entries, which makes the check fail.
+serve without any proof about that structure. A wrong index can only hide
+entries. The checks reject a table with a hidden entry, so an accepted
+table proves every bound it stores.
 -/
 
 namespace SolveChess.Bounds
@@ -86,13 +87,21 @@ theorem lower_respects (t : Table) : Respects t.lower :=
 theorem upper_respects (t : Table) : Respects t.upper :=
   fun _ _ eq => by simp only [upper, t.find?_congr eq]
 
-/-- Check every entry against the entries one move away. The list form
-    lets the kernel evaluate the check as well. -/
+/-- The index finds this entry with its own bound. An index that returns
+    nothing, or a second entry for the same key with another bound, would
+    otherwise hide the entry from every check. -/
+def shows (t : Table) (e : Entry) : Bool := t.find? e.position == some e.bound
+
+theorem shows_iff {t : Table} {e : Entry} : t.shows e = true ↔ t.find? e.position = some e.bound := by
+  simp [shows]
+
+/-- Check every entry against the entries one move away, and that the
+    index finds it. The list form lets the kernel evaluate the check. -/
 def checkLower (b : Blocked) (c : Color) (t : Table) : Bool :=
-  t.entries.toList.all fun e => decide (LowerOK b c t.lower e.position)
+  t.entries.toList.all fun e => t.shows e && decide (LowerOK b c t.lower e.position)
 
 def checkUpper (b : Blocked) (c : Color) (t : Table) : Bool :=
-  t.entries.toList.all fun e => decide (UpperOK b c t.upper e.position)
+  t.entries.toList.all fun e => t.shows e && decide (UpperOK b c t.upper e.position)
 
 private theorem covered {t : Table} {p : Position} (h : (t.find? p).isSome) :
     ∃ q ∈ t.entries.toList.map (·.position), positionKey q = positionKey p := by
@@ -113,7 +122,7 @@ theorem lower_ok (h : t.checkLower b c = true) (p : Position) : LowerOK b c t.lo
   · intro q hq
     obtain ⟨e, he, rfl⟩ := List.mem_map.mp hq
     exact of_decide_eq_true
-      (List.all_eq_true.mp h e he)
+      ((Bool.and_eq_true _ _).mp (List.all_eq_true.mp h e he)).2
 
 theorem upper_ok (h : t.checkUpper b c = true) (p : Position) : UpperOK b c t.upper p := by
   refine upperOK_of_cover t.upper_respects (t.entries.toList.map (·.position)) ?_ ?_ p
@@ -125,7 +134,20 @@ theorem upper_ok (h : t.checkUpper b c = true) (p : Position) : UpperOK b c t.up
   · intro q hq
     obtain ⟨e, he, rfl⟩ := List.mem_map.mp hq
     exact of_decide_eq_true
-      (List.all_eq_true.mp h e he)
+      ((Bool.and_eq_true _ _).mp (List.all_eq_true.mp h e he)).2
+
+/-- An accepted table reads every stored entry back with its own bound. -/
+theorem lower_entry (h : t.checkLower b c = true) {e : Entry} (he : e ∈ t.entries) :
+    t.lower e.position = e.bound := by
+  have found := shows_iff.mp
+    ((Bool.and_eq_true _ _).mp (List.all_eq_true.mp h e (Array.mem_toList_iff.mpr he))).1
+  simp [lower, found]
+
+theorem upper_entry (h : t.checkUpper b c = true) {e : Entry} (he : e ∈ t.entries) :
+    t.upper e.position = e.bound := by
+  have found := shows_iff.mp
+    ((Bool.and_eq_true _ _).mp (List.all_eq_true.mp h e (Array.mem_toList_iff.mpr he))).1
+  simp [upper, found]
 
 /-- An accepted table gives the search result below each stored bound. -/
 theorem lower_wins (h : t.checkLower b c = true) {p : Position} {k : Nat}
@@ -135,6 +157,16 @@ theorem lower_wins (h : t.checkLower b c = true) {p : Position} {k : Nat}
 theorem upper_fails (h : t.checkUpper b c = true) {p : Position} {k : Nat}
     (le : t.upper p ≤ k) (nm : ¬ Mate c p) : wins b c p k = false :=
   upper_sound b c (upper_ok h) le nm
+
+/-- Every entry of an accepted table is proved, not only the entries
+    that some lookup happens to reach. -/
+theorem entry_wins (h : t.checkLower b c = true) {e : Entry} (he : e ∈ t.entries) {k : Nat}
+    (lt : k < e.bound) : wins b c e.position k = true :=
+  lower_wins h (by rw [lower_entry h he]; exact lt)
+
+theorem entry_fails (h : t.checkUpper b c = true) {e : Entry} (he : e ∈ t.entries) {k : Nat}
+    (le : e.bound ≤ k) (nm : ¬ Mate c e.position) : wins b c e.position k = false :=
+  upper_fails h (by rw [upper_entry h he]; exact le) nm
 
 /-- A playable win from any history in which the other stored keys have
     each occurred at most once. -/

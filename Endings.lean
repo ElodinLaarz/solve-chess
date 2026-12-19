@@ -50,7 +50,12 @@ def fen (p : Position) : String := Id.run do
         out := out.push (letter piece)
     if gap > 0 then out := out ++ toString gap
     if r < 7 then out := out.push '/'
-  return out ++ (if p.sideToMove == .white then " w" else " b") ++ " - -"
+  let rights := effectiveCastling p
+  let flags := String.ofList ((if rights.whiteKingSide then ['K'] else []) ++
+    (if rights.whiteQueenSide then ['Q'] else []) ++ (if rights.blackKingSide then ['k'] else []) ++
+    (if rights.blackQueenSide then ['q'] else []))
+  return out ++ (if p.sideToMove == .white then " w " else " b ") ++
+    (if flags.isEmpty then "-" else flags) ++ " -"
 
 def rankOfPiece (p : Piece) : Nat :=
   (if p.color == .white then 0 else 6) + (match p.kind with
@@ -108,15 +113,28 @@ def parMap {α β : Type} (xs : Array α) (f : α → β) (chunks : Nat := 48) :
       (xs.extract (i * step) (min xs.size ((i + 1) * step))).map f
   tasks.foldl (fun acc t => acc ++ t.get) #[]
 
+/-- Every set of castling rights the board can hold. A right needs its
+    king and rook on their home squares, as in `effectiveCastling`. -/
+def rightsOn (board : Board) : List CastlingRights :=
+  let most := effectiveCastling ⟨board, .white, .all, none⟩
+  let choices (held : Bool) : List Bool := if held then [false, true] else [false]
+  (choices most.whiteKingSide).flatMap fun wk =>
+    (choices most.whiteQueenSide).flatMap fun wq =>
+      (choices most.blackKingSide).flatMap fun bk =>
+        (choices most.blackQueenSide).map fun bq => ⟨wk, wq, bk, bq⟩
+
 /-- Both turns of every placement in which the side that just moved is
-    not in check. This also removes adjacent kings. -/
+    not in check, with every set of castling rights the board can hold.
+    The check test also removes adjacent kings. No en passant target is
+    listed. A capture en passant needs a pawn of each color, and `solveFor`
+    stops if any move leaves the listed positions. -/
 def positions (m : Material) : Array Position :=
   let boards := place (⟨.white, .king⟩ :: ⟨.black, .king⟩ :: m) (Array.replicate 64 none) #[]
   let both := parMap boards fun cells =>
     let board := boardOf cells
-    [Color.white, Color.black].filterMap fun turn =>
-      if InCheck board turn.opponent then none
-      else some (⟨board, turn, .none, none⟩ : Position)
+    [Color.white, Color.black].flatMap fun turn =>
+      if InCheck board turn.opponent then []
+      else (rightsOn board).map fun rights => (⟨board, turn, rights, none⟩ : Position)
   both.foldl (fun acc ps => acc ++ ps.toArray) #[]
 
 /-- What the solver keeps for one position. Successors store twice the row
@@ -236,7 +254,8 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
   let solved ← IO.monoMsNow
   let entries := (all.zip values).map fun (p, n) => (⟨p, n⟩ : Entry)
   let table := Table.hashed entries
-  let verdicts := parMap entries fun e => table.exactOkWith c e.position (legalMoves e.position)
+  -- Each entry must be found through the index with its own number, and pass.
+  let verdicts := parMap entries fun e => table.exactEntryOk c e (legalMoves e.position)
   let bad := (verdicts.filter (!·)).size
   let checked ← IO.monoMsNow
   unless bad == 0 do fail s!"{label}: the checker rejected {bad} of {entries.size} entries"
@@ -244,10 +263,19 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
   match entries.findIdx? (fun e => 0 < e.bound && e.bound < 99) with
   | none => pure ()
   | some i =>
-    let wrong := Table.hashed (entries.modify i fun e => { e with bound := e.bound + 1 })
-    let caught := (parMap entries fun e =>
+    let changed := entries.modify i fun e => { e with bound := e.bound + 1 }
+    let wrong := Table.hashed changed
+    -- The index must show the changed entry, so that the numbers are what fails.
+    unless (changed[i]?.map wrong.shows).getD false do
+      fail s!"{label}: the index hides the corrupted entry"
+    let caught := (parMap changed fun e =>
       !wrong.exactOkWith c e.position (legalMoves e.position)).any id
     unless caught do fail s!"{label}: a bound one too high was accepted"
+  -- An index that hides its entries must be rejected as well. A few entries
+  -- suffice, because the test does not depend on the position.
+  let blind : Table := ⟨entries, fun _ => none⟩
+  if (entries.extract 0 64).any fun e => blind.exactEntryOk c e (legalMoves e.position) then
+    fail s!"{label}: an entry hidden by its index was accepted"
   let won (own : Bool) := (entries.filter fun e =>
     0 < e.bound && decide (e.position.sideToMove = c) == own).size
   let mates := (nodes.filter fun nd => nd.fixed == some 150).size
