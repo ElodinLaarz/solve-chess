@@ -12,3 +12,9 @@ root = "PlanChecks"
 [[lean_exe]]
 name = "endings"
 root = "Endings"
+
+# Certificates replayed by the kernel. `lake build Certs` checks the four
+# small ones. `lake build Certs.ThreePawn` and `lake build Certs.FourPawn`
+# check the two large ones. Allow about 1 GB of memory for each core.
+[[lean_lib]]
+name = "Certs"
