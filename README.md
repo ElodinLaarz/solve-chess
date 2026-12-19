@@ -9,12 +9,17 @@ player can follow from the first move. Proving the outcome alone would be an
 *ultra-weak solution*. A *strong solution* would also give optimal play from
 every legal position.
 
-**[We can remove evolving repetition history from the search.](HISTORY.md)**
-From the opening, the search needs only the position and halfmove clock.
-From a game already in progress, it also uses a fixed set of previously
-repeated positions and checks claims at the root. The opening result
-remains unknown. The [research plan](PLAN.md) explains how to test
-whether these reductions can scale.
+**[Read the roadmap for the whole proof.](ROADMAP.md)** The opening result
+remains unknown. Lean proves we can split the search at every pawn move
+or capture. A win needs one set of positions that the attacker can keep
+reaching until mate. A draw needs two defenses that keep reaching safe
+positions or end the game without losing. We can already play from
+checked tables. The open problem is finding a compact proof that covers
+the opening and every required reply.
+
+The [history reduction](HISTORY.md) explains why the opening search can
+use only the position and halfmove clock. The [research plan](PLAN.md)
+describes experiments to test whether our methods can scale.
 
 **[A proposed solution can be checked one position at a time.](BOUNDS.md)**
 A table gives each position a bound on the last halfmove clock at which
@@ -210,6 +215,9 @@ complete draw for every position in the family.
 | [Corner](SolveChess/Corner.lean) | Proofs for the prescribed and automatically generated corner defenses |
 | [Frozen](SolveChess/Frozen.lean) | Reference search and strategies with a fixed repetition set |
 | [FrozenPlay](SolveChess/FrozenPlay.lean) | Soundness, completeness, strategy translations and executable solver |
+| [Phase](SolveChess/Phase.lean) | Necessary and sufficient conditions for a win or defense using phases of at most 100 plies |
+| [PhaseBounds](SolveChess/PhaseBounds.lean) | Construction of phase covers from local bounds and finite defense checks |
+| [Roadmap](SolveChess/Roadmap.lean) | First-move obligations for each outcome and the length bound on reduced search paths |
 | [ClockProfile](SolveChess/ClockProfile.lean) | Clock monotonicity, one-byte encoding and boundary verification |
 | [ClockExamples](SolveChess/ClockExamples.lean) | One queen ending classified for all clocks and histories |
 | [Bounds](SolveChess/Bounds.lean) | Lower and upper bounds on the last winning clock, with local conditions and soundness |
