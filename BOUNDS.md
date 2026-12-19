@@ -157,5 +157,7 @@ evaluate that when two equal boards were built by different moves.
 ## Reproduce the results
 
 Run the [standard checks](PLAN.md#reproduce-the-checks). The library build
-has the kernel check both tables. `lake exe planChecks` also rejects three
-corrupted tables and plays both strategies against every reply.
+has the kernel check both tables. `lake exe planChecks` also rejects five
+bad tables and plays both strategies against every reply. Three of the
+five hold a wrong or missing bound. The other two hide an entry from the
+index.
