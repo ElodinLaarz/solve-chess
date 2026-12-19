@@ -72,6 +72,12 @@ class Boards(unittest.TestCase):
         ).split()
         delayed = wall[:44] + "d2c2 d7d5 c2d1".split() + wall[47:] + ["a2a4"]
         for name, fen, moves, arrow in [
+            ("split-direct", None, "e2e4 d7d5".split(), None),
+            ("split-delayed", None, "d2d3 e7e5 d3d4".split(), None),
+            ("split-trap-direct", None,
+             "e2e4 d7d5 d1h5 d5e4 g1f3 e4f3 f1c4 f3g2".split(), "c4f7"),
+            ("split-trap-delayed", None,
+             "d2d3 e7e5 d3d4 d8h4 d4e5 g8f6 e5f6 f8c5 f6g7".split(), "c5f2"),
             ("perpetual-first", None, PERPETUAL, "a6c7"),
             ("perpetual-second", None, PERPETUAL + ["a6c7"], "a8b8"),
             ("perpetual-third", None, PERPETUAL + "a6c7 a8b8".split(), "c7a6"),

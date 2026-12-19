@@ -42,8 +42,9 @@ jobs:
           lake env lean -j1 -M2048 -DwarningAsError=true checks/Fifth.lean
       - name: Check the return rule and minimum-clock lookups
         run: |
-          lake build requests --wfail
+          lake build requests SolveChess.Reflect.Choice SolveChess.Reflect.Trap --wfail
           lake env lean -j1 -M2048 -DwarningAsError=true checks/Direct.lean
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Reflect.lean
       - name: Verify the full-material perpetual from the opening
         run: |
           lake build opening SolveChess.Perpetual.Forced SolveChess.Perpetual.Repetition SolveChess.Perpetual.Bound --wfail
@@ -59,6 +60,10 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/fifth-tests"
           "$RUNNER_TEMP/fifth-tests/bin/python" -m pip install "chess==1.11.2"
           "$RUNNER_TEMP/fifth-tests/bin/python" checks/fifth.py --deep
+      - name: Pair all pawn openings and check the d-file table
+        run: |
+          "$RUNNER_TEMP/fifth-tests/bin/python" checks/split.py > .lake/split.tsv
+          .lake/build/bin/requests --split d .lake/split.tsv
       - name: Check one more attack against the exported player
         if: github.event_name == 'workflow_dispatch'
         run: |

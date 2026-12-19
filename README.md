@@ -17,6 +17,15 @@ positions or end the game without losing. We can already play from
 checked tables. The open problem is finding a compact proof that covers
 the opening and every required reply.
 
+**[One defense could settle both colors.](ROADMAP.md#can-one-defense-cover-both-colors)**
+If Black can draw or win after answering every first move with the
+same double pawn push, White can use that defense too. White splits
+the pawn move over two turns, then reverses ranks and colors. Lean
+proves the equivalence on all eight files. One experimental defense
+leaves 30,715 pairs of positions after four replies. It suffices to
+defend one side of each pair. Whether any file works for the whole
+game remains open.
+
 **[A live position with all 32 pieces is a proved draw.](ROADMAP.md#can-a-perpetual-force-a-draw-with-all-32-pieces)**
 White must keep checking. All 55 alternatives on the first circuit
 allow mate in one. Lean verifies the route from the opening, both
@@ -314,6 +323,7 @@ complete draw for every position in the family.
 | [Fifth](SolveChess/Fifth/Result.lean) and [player](SolveChess/Fifth/Join.lean) | Prove both fifth-turn bounds and play through the opening with an arbitrary continuation |
 | [Return rule](SolveChess/Horizon/Direct.lean), [coverage](SolveChess/Horizon/Requests.lean) and [application](SolveChess/Fifth/Reduced.lean) | Reduce both openings to one clock per retained position |
 | [Replies](SolveChess/Horizon/Replies.lean) | Check an opening table containing only attacking turns and reconstruct the defensive replies |
+| [Reflection](SolveChess/Reflect/Bounds.lean), [opening equivalence](SolveChess/Reflect/Criterion.lean) and [table](SolveChess/Reflect/Table.lean) | Construct both defenses from one set of clock bounds against White |
 | [Perpetual](SolveChess/Perpetual.lean), [search](SolveChess/Perpetual/Search.lean) and [knights](SolveChess/Perpetual/Knights.lean) | Discover a forced cycle and solve a live 32-piece game |
 | [Continuation](SolveChess/Horizon/Continuation.lean) and [extension](SolveChess/Horizon/Extra.lean) | Determine when a bounded player has a non-losing continuation and how to check another turn |
 | [Forced replies](SolveChess/Horizon/Sequence.lean) and [two checks](SolveChess/Fifth/Diagonal.lean) | Prove unique defenses through the sixth attack in two reachable games |

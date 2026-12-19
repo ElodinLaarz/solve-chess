@@ -1,8 +1,8 @@
 import SolveChess.Horizon.Requests
-import SolveChess.Horizon.Replies
+import SolveChess.Reflect.Paired
 import SolveChess.Fifth.Return
 
-/-! Check the clock requests exported by checks/direct.py or checks/replies.py.
+/-! Check the clock requests exported by checks/direct.py, replies.py or split.py.
     This run checks coverage only. Solving the requested positions
     and replaying coverage in the kernel are separate obligations. -/
 
@@ -19,19 +19,27 @@ private def uci (m : Move) : String :=
     | some .bishop => "b"
     | some .knight => "n"
 
-private def readRow (clock line : String) (color : Option Color := none) : IO Entry := do
+private def readRow (clock line : String) (color : Option Color := none)
+    (pair : Option (Fin 8) := none) : IO Entry := do
   let moves := if line.isEmpty then [] else line.splitOn " "
   if let some c := color then
     unless moves.length = Fifth.depth c do
       throw (IO.userError s!"Wrong number of plies in {line}")
   let mut s := initialState
+  let mut played := []
   for token in moves do
     let some move := (fastLegalMoves s.position).find? (fun m => uci m == token) |
       throw (IO.userError s!"Illegal move {token} in {line}")
     s := stepState s move
+    if pair.isSome then played := move :: played
   unless clock.toNat? == some s.halfMoveClock do
     throw (IO.userError s!"Wrong clock after {line}")
-  return ⟨{ s.position with board := s.position.board.pack }, s.halfMoveClock⟩
+  let entry : Entry := ⟨{ s.position with board := s.position.board.pack }, s.halfMoveClock⟩
+  if let some f := pair then
+    let m :: d :: tail := played.reverse | throw (IO.userError s!"Missing opening in {line}")
+    unless d == Reflect.Split.jump f && Reflect.Split.pairOK f entry m tail do
+      throw (IO.userError s!"Failed to pair exit after {line}")
+  return entry
 
 private def checkDirect (file : String) : IO Unit := do
   let mut white := #[]
@@ -50,20 +58,30 @@ private def checkDirect (file : String) : IO Unit := do
       throw (IO.userError s!"Missing key or clock too high against {side}")
     IO.println s!"Covered all retained paths against {side} with {entries.size} requests"
 
-private def checkReplies (file : String) : IO Unit := do
+private def checkReplies (file : String) (split : Option (Fin 8) := none) : IO Unit := do
   let mut wh := #[]
   let mut we := #[]
   let mut bh := #[]
   let mut be := #[]
   for row in ← IO.FS.lines file do
     let [side, kind, clock, line] := row.splitOn "\t" | throw (IO.userError s!"Bad row {row}")
-    let entry ← readRow clock line
+    let entry ← readRow clock line (pair := if kind == "exit" then split else none)
     match side, kind with
     | "White", "home" => wh := wh.push entry
     | "White", "exit" => we := we.push entry
     | "Black", "home" => bh := bh.push entry
     | "Black", "exit" => be := be.push entry
     | _, _ => throw (IO.userError s!"Unknown side or kind in {row}")
+  if let some f := split then
+    unless bh.isEmpty && be.isEmpty do
+      throw (IO.userError "Split tables should contain only White attacks")
+    let home := Table.hashed wh
+    unless Reflect.Split.roots f home do
+      throw (IO.userError "Missing opening after the double push or clock too high")
+    unless Replies.check .white home (Table.hashed we) do
+      throw (IO.userError "Missing reply or bad internal row against White")
+    IO.println s!"Checked the split opening with {wh.size} internal positions and {we.size} paired exits"
+    return
   for (c, rows, leaves) in [(Color.white, wh, we), (.black, bh, be)] do
     let side := if c = .white then "White" else "Black"
     let home := Table.hashed rows
@@ -78,4 +96,8 @@ def main (args : List String) : IO Unit := do
   match args with
   | [file] => checkDirect file
   | ["--replies", file] => checkReplies file
-  | _ => throw (IO.userError "Usage: lake exe requests [--replies] FILE.tsv")
+  | ["--split", letter, file] =>
+    let i := ["a", "b", "c", "d", "e", "f", "g", "h"].idxOf letter
+    if h : i < 8 then checkReplies file (some ⟨i, h⟩)
+    else throw (IO.userError "Expected a file letter from a to h")
+  | _ => throw (IO.userError "Usage: lake exe requests [--replies | --split LETTER] FILE.tsv")

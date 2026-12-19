@@ -44,6 +44,7 @@ import SolveChess.Entry.Play
 import SolveChess.Tempo.Play
 import SolveChess.ForwardExamples
 import SolveChess.ExactComplete
+import SolveChess.Reflect.Bounds
 import SolveChess.PawnDefense
 import SolveChess.Minor
 import SolveChess.MaterialDraw
@@ -114,6 +115,11 @@ tournament procedures):
 - `SolveChess.Horizon.Minimum` reduces the test to the smallest clock at each key.
 - `SolveChess.Horizon.Requests` verifies coverage by a proposed list of keys and clocks.
 - `SolveChess.Horizon.Replies` reconstructs a defense from a table of attacking turns.
+- `SolveChess.Reflect.Bounds` transfers clock bounds and winning tests across colors.
+- `SolveChess.Reflect.Choice` constrains both players' opening moves in a separate build.
+- `SolveChess.Reflect.Trap` verifies a forced mate in both move orders in a separate build.
+- `SolveChess.Reflect.Table` constructs both defenses from a single checked table and exit bounds.
+- `SolveChess.Reflect.Paired` lets each exit use a proof from either of its two move orders.
 - `SolveChess.Perpetual` proves draws where leaving a region allows immediate mate.
 - `SolveChess.Perpetual.Search` discovers forced cycles and checks the recorded moves.
 - `SolveChess.Perpetual.Knights` solves a live 32-piece position in a separate build.

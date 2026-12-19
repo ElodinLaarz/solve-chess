@@ -25,6 +25,7 @@ can stop at positions the smaller defenses already cover.
 | Local verification | Check proposed moves and replies one step at a time | [Soundness and playable strategies](#from-a-local-bound-to-a-playable-strategy) proved in PRs 9 and 10 |
 | Small games | Extract and independently certify the proof for one start | Verified the [one-pawn](SolveChess/PawnDefense.lean) and [two-pawn](SolveChess/Duel/Proof.lean) draws. The extracted win still needs kernel replay |
 | Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fifth move](#how-soon-could-a-forced-win-end). Both sides still need continuations |
+| Symmetry | Reuse one defense to play both colors | [One fixed pawn file would suffice](#can-one-defense-cover-both-colors). It remains open whether any file works |
 | Capture | Survive until the number of pieces falls | [Proved from move one for both colors](#can-the-defense-last-until-a-capture). The continuation can use a fresh history |
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
@@ -646,6 +647,101 @@ uv run checks/replies.py .lake/fifth.tsv > .lake/replies.tsv
 lake exe requests --replies .lake/replies.tsv
 uv run checks/perpetual.py .lake/replies.tsv
 ```
+
+#### Can one defense cover both colors?
+
+**Yes, if Black can hold with one fixed double pawn push against all
+20 first moves.** Pick a file in advance. As Black, move that pawn
+two squares on the first turn. As White, move the corresponding pawn
+one square on each of the first two turns, whatever Black plays.
+The opponent moves once in each case.
+
+| Direct, `1.e4 d5` | Split, `1.d3 e5 2.d4` |
+| --- | --- |
+| ![White to move, clock 0, all castling rights, raw en passant target d6, first occurrence.](docs/boards/split-direct.svg) | ![Black to move, clock 0, all castling rights, no en passant target, first occurrence.](docs/boards/split-delayed.svg) |
+
+Reflect the ranks and swap colors, including the player to move.
+The files stay fixed, so kings and queens keep their files and
+castling stays on the same wing. The double push sets a raw en
+passant target. No opposing pawn can capture there, so the
+[repetition keys match](SolveChess/Reflect/Routes.lean). Every key in
+each history occurs once and the last pawn move resets both clocks.
+[Lean checks](SolveChess/Reflect/Match.lean) both move orders on all
+eight files and proves that a forced win for either color on one
+side is equivalent to a forced win for the opposite color on the other.
+
+For any fixed file, [these three statements are equivalent](SolveChess/Reflect/Criterion.lean).
+
+1. Black has a non-losing strategy that always starts with that double push.
+2. White has a non-losing strategy that starts with those two single steps.
+3. In all 20 direct positions, White cannot force a win.
+
+Any one would prove a draw. **We have yet to establish any of them
+for even one file.** Chess could still be drawn if all eight plans fail.
+
+The [converse gives constraints on winning strategies](SolveChess/Reflect/Choice.lean).
+If White wins, one first move must beat all eight double pushes. If
+Black wins, take its actual answer to each single step and reflect that
+answer. This gives White a first move that beats the double push on that
+file. Black's winning strategy must therefore avoid that push against
+the reflected move. The witnesses for different files can differ.
+
+[One table](SolveChess/Reflect/Table.lean) can now supply both players.
+It starts at the 20 direct positions and stores turns with White
+attacking. After the split opening, White consults the same defense
+with [ranks and colors reversed](SolveChess/Reflect/Bounds.lean).
+The [d-file experiment](checks/split.py) gives the following counts.
+
+| Stage | Distinct positions |
+| --- | ---: |
+| After Black's first reply | 20 |
+| After the second | 269 |
+| After the third | 3,020 |
+| After the fourth, with White to play | 30,715 |
+
+The compiled checker verified the 20 starts and every attack from the
+3,309 internal positions. At each exit it replayed both move orders,
+eight plies for the direct line and nine for the split line. Every
+pair had matching clocks and reflected keys, with no repeated key in
+either history. The generator rejects replies that allow immediate mate.
+The **30,715 pairs remain open**, compared with 60,554 individual exits
+for the earlier defenses. The players choose different moves in these
+experiments. Neither set of exits has been proved safe.
+
+If either color wins chess, [`decisive_pair`](SolveChess/Reflect/Paired.lean)
+proves that every table passing these checks must contain a pair of
+reachable positions where White wins the direct game and Black wins
+the split game. A single lost exit could reflect a poor reply earlier
+in the table.
+
+To prove a draw, `solve_pairs` lets us choose which side to defend in
+each pair. Prove that Black can hold the direct game or that White can
+hold the split game. This construction uses the expensive reference
+search. For a player that uses only local lookups and move generation,
+`finish_table` needs a verified clock bound against White covering all
+direct exits. Both routes still require a kernel replay of the concrete
+table checks.
+
+```sh
+lake build requests SolveChess.Reflect.Choice SolveChess.Reflect.Trap --wfail
+lake env lean -j1 -M2048 -DwarningAsError=true checks/Reflect.lean
+uv run checks/split.py > .lake/split.tsv
+lake exe requests --split d .lake/split.tsv
+```
+
+**Why be careful about captures?** An earlier policy sent the d-pawn
+after three pieces. The [verified counterexample](SolveChess/Reflect/Trap.lean)
+works in both move orders. Each target has occurred once, with clock
+zero, all castling rights and no en passant target.
+
+| `1.e4 d5 2.Qh5 dxe4 3.Nf3 exf3 4.Bc4 fxg2` | `1.d3 e5 2.d4 Qh4 3.dxe5 Nf6 4.exf6 Bc5 5.fxg7` |
+| --- | --- |
+| ![White to move. The bishop can take on f7 with check.](docs/boards/split-trap-direct.svg) | ![Black to move. The bishop can take on f2 with check.](docs/boards/split-trap-delayed.svg) |
+| `5.Bxf7+ Kd7 6.Qd5#` | `5...Bxf2+ 6.Kd2 Qd4#` |
+
+The king has only one legal reply to the bishop check in each case.
+Any non-losing strategy must depart from this sequence earlier.
+The d-file table above chooses a different continuation.
 
 #### Why change the earlier policy?
 
