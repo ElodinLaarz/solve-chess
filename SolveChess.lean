@@ -34,6 +34,8 @@ import SolveChess.Fifth.Join
 import SolveChess.Horizon.Extra
 import SolveChess.Horizon.Requests
 import SolveChess.Horizon.Replies
+import SolveChess.Horizon.CounterPlay
+import SolveChess.Horizon.Packing
 import SolveChess.Perpetual
 import SolveChess.Perpetual.Search
 import SolveChess.Contact.Criterion
@@ -115,11 +117,14 @@ tournament procedures):
 - `SolveChess.Horizon.Minimum` reduces the test to the smallest clock at each key.
 - `SolveChess.Horizon.Requests` verifies coverage by a proposed list of keys and clocks.
 - `SolveChess.Horizon.Replies` reconstructs a defense from a table of attacking turns.
+- `SolveChess.Horizon.CounterPlay` turns a short counterattack into an executable win.
+- `SolveChess.Horizon.Packing` proves lower bounds on exit counts for fixed internal rows.
 - `SolveChess.Reflect.Bounds` transfers clock bounds and winning tests across colors.
 - `SolveChess.Reflect.Choice` constrains both players' opening moves in a separate build.
 - `SolveChess.Reflect.Trap` verifies a forced mate in both move orders in a separate build.
 - `SolveChess.Reflect.Table` constructs both defenses from a single checked table and exit bounds.
 - `SolveChess.Reflect.Paired` lets each exit use a proof from either of its two move orders.
+- `SolveChess.Reflect.QueenResult` solves 289 pairs of opening positions in a separate build.
 - `SolveChess.Perpetual` proves draws where leaving a region allows immediate mate.
 - `SolveChess.Perpetual.Search` discovers forced cycles and checks the recorded moves.
 - `SolveChess.Perpetual.Knights` solves a live 32-piece position in a separate build.

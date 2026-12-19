@@ -26,6 +26,7 @@ can stop at positions the smaller defenses already cover.
 | Small games | Extract and independently certify the proof for one start | Verified the [one-pawn](SolveChess/PawnDefense.lean) and [two-pawn](SolveChess/Duel/Proof.lean) draws. The extracted win still needs kernel replay |
 | Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fifth move](#how-soon-could-a-forced-win-end). Both sides still need continuations |
 | Symmetry | Reuse one defense to play both colors | [One fixed pawn file would suffice](#can-one-defense-cover-both-colors). It remains open whether any file works |
+| Counterattack | Close branches by forcing mate | [289 pairs of wins](#can-the-defender-finish-the-game-instead) proved. [29,930 pairs remain open](#how-small-can-this-reply-table-get) for the revised defense |
 | Capture | Survive until the number of pieces falls | [Proved from move one for both colors](#can-the-defense-last-until-a-capture). The continuation can use a fresh history |
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
@@ -704,9 +705,10 @@ The compiled checker verified the 20 starts and every attack from the
 eight plies for the direct line and nine for the split line. Every
 pair had matching clocks and reflected keys, with no repeated key in
 either history. The generator rejects replies that allow immediate mate.
-The **30,715 pairs remain open**, compared with 60,554 individual exits
-for the earlier defenses. The players choose different moves in these
-experiments. Neither set of exits has been proved safe.
+The first version leaves **30,715 pairs**, compared with 60,554
+individual exits for the earlier defenses. The players choose different
+moves in these experiments. Neither set of exits has been proved safe.
+We can [change some replies and finish by force](#can-the-defender-finish-the-game-instead).
 
 If either color wins chess, [`decisive_pair`](SolveChess/Reflect/Paired.lean)
 proves that every table passing these checks must contain a pair of
@@ -742,6 +744,91 @@ zero, all castling rights and no en passant target.
 The king has only one legal reply to the bishop check in each case.
 Any non-losing strategy must depart from this sequence earlier.
 The d-file table above chooses a different continuation.
+
+#### Can the defender finish the game instead?
+
+Yes. [Lean proves](SolveChess/Reflect/QueenResult.lean) that **289
+pairs of positions are won by the player whose turn it is**. These
+positions arise just before the fourth reply in the d-file experiment.
+Black wins in the direct game and White wins in the split game. Any
+non-losing strategy for the other player must avoid playing its part
+of the corresponding line.
+
+| Direct, `1.d3 d5 2.Kd2 c6 3.Kc3 e6 4.Qd2` | Split, `1.d3 d6 2.d4 Kd7 3.c3 Kc6 4.e3 Qd7` |
+| --- | --- |
+| ![Black to move. Qa5 checks the king on c3. Clock one, only Black may castle, no en passant target, first occurrence.](docs/boards/queen-counter-black.svg) | ![White to move. Qa4 checks the king on c6. Clock one, only White may castle, no en passant target, first occurrence.](docs/boards/queen-counter-white.svg) |
+
+The exposed king has lost both castling rights. Both clocks are one.
+Every position in both histories has occurred once. Here are all the
+answers to the queen check and one way to finish against each.
+
+| After `4...Qa5+` | After `5.Qa4+` |
+| --- | --- |
+| `5.b4 Qxb4#` | `5...b5 6.Qxb5#` |
+| `5.Kd4 Qc5+ 6.Ke5 Bd6#` | `5...Kd5 6.Qc4+ Ke4 7.Bd3#` |
+| `5.Kb3 Qb5+ 6.Kc3 Qb4#` | `5...Kb6 6.Qb4+ Kc6 7.Qb5#` |
+| `5.Kb3 Qb5+ 6.Qb4 Qxb4#` | `5...Kb6 6.Qb4+ Qb5 7.Qxb5#` |
+
+The [counterattack test](SolveChess/Horizon/Counter.lean) tries a
+short list of attacking moves and covers every legal reply. A
+stalemate fails. Even if the actual clock or an earlier occurrence
+permits a claim, the successful test gives a defense for every clock.
+To prove a win, we also check the clock and history. The
+[player](SolveChess/Horizon/CounterPlay.lean) uses the first depth at
+which the test succeeds. Every chosen move and every legal reply
+must shorten the remaining mate, even when a pawn move or capture
+resets the clock. Lean proves the player meets its deadline.
+[`counterChecks`](checks/Counter.lean) also plays out every reply.
+
+The kernel checks [each case](SolveChess/Reflect/QueenData.lean).
+Of the 289 pairs, 143 have a one-ply certificate, 127 have a
+three-ply certificate and 19 have a five-ply certificate. These
+are upper bounds on the number of plies needed. The paths require
+cooperation before the counterattack starts.
+
+#### How small can this reply table get?
+
+The [generator](checks/counter.py) found the counterattacks among
+34,666 distinct fourth attacks. It replaced the old replies on those
+lines and added 499 internal positions, including the checkmates.
+This leaves 30,435 open pairs. The decrease is 280 because different
+attacks can lead to the same position.
+
+Keeping those **3,808 internal rows fixed**, the smallest number
+of exits is **29,930**. There are two checks on that number.
+
+1. [Choose replies](checks/pack.py) so that multiple attacks lead to
+   the same exit. Of the fourth attacks, 379 have a reply inside the
+   table. Group the others by shared legal destinations. Each group
+   can be optimized independently. The compiled checker accepts the
+   result, including the clock on every lookup and both histories
+   at each exit.
+2. Exhibit 29,930 attacks that cannot return to an internal row at
+   the required clock. Label every legal reply position by its
+   attack number. No position can carry two labels, so those attacks
+   require separate exits. [Lean proves this counting argument](SolveChess/Horizon/Packing.lean)
+   for any labeling. The compiled checker verifies the labels for
+   this particular table. A hash collision between attacks would
+   fail the check.
+
+The minimum applies to this choice of internal positions, clocks
+and reply checker. The revised table includes 56 exits absent from
+the original 30,715. The defender avoids some old exits without
+having to solve them. Changing earlier play or proving a rule for a
+family of positions could reduce the work further. The numerical
+coverage and minimum checks run as compiled programs. Kernel replay
+of the entire table and defenses for the 29,930 remaining pairs are
+still open.
+
+```sh
+lake build counterChecks requests --wfail
+lake exe counterChecks
+uv run checks/split.py > .lake/split.tsv
+uv run checks/counter.py .lake/split.tsv > .lake/counter.tsv
+lake exe requests --split d .lake/counter.tsv
+uv run checks/pack.py .lake/counter.tsv --witness .lake/disjoint.txt > .lake/packed.tsv
+lake exe requests --split d .lake/packed.tsv --minimum .lake/disjoint.txt
+```
 
 #### Why change the earlier policy?
 

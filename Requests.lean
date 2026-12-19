@@ -1,8 +1,9 @@
 import SolveChess.Horizon.Requests
+import SolveChess.Horizon.Packing
 import SolveChess.Reflect.Paired
 import SolveChess.Fifth.Return
 
-/-! Check the clock requests exported by checks/direct.py, replies.py or split.py.
+/-! Check the clock requests exported by the opening searches in checks/.
     This run checks coverage only. Solving the requested positions
     and replaying coverage in the kernel are separate obligations. -/
 
@@ -58,7 +59,32 @@ private def checkDirect (file : String) : IO Unit := do
       throw (IO.userError s!"Missing key or clock too high against {side}")
     IO.println s!"Covered all retained paths against {side} with {entries.size} requests"
 
-private def checkReplies (file : String) (split : Option (Fin 8) := none) : IO Unit := do
+private def checkMinimum (home : Table) (index : Std.HashMap String Nat) (file : String)
+    (size : Nat) : IO Unit := do
+  let mut rows : Array Packing.Attack := #[]
+  let mut labels : Std.HashMap UInt64 Nat := {}
+  for line in ← IO.FS.lines file do
+    let token :: rest := (line.splitOn " ").reverse | throw (IO.userError "Missing attack")
+    let some i := index.get? (String.intercalate " " rest.reverse) |
+      throw (IO.userError s!"No internal row for {line}")
+    let some entry := home.entries[i]? | throw (IO.userError "Bad source index")
+    let some a := (fastLegalMoves entry.position).find? (fun m => uci m == token) |
+      throw (IO.userError s!"Illegal attack in {line}")
+    let p := applyMove entry.position a
+    for d in fastLegalMoves p do
+      labels := labels.insert (keyHash (positionKey (applyMove p d))) rows.size
+    rows := rows.push ⟨i, a⟩
+  unless rows.size == size do
+    throw (IO.userError s!"Found {rows.size} attacks for {size} exits")
+  -- A collision or shared reply can only make this check fail.
+  let label := fun k => labels.getD (keyHash k) rows.size
+  unless Packing.check home label rows do
+    throw (IO.userError "The attacks share a reply or can return to an internal row")
+  IO.println s!"Verified a minimum of {size} exits for these internal rows"
+
+private def checkReplies (file : String) (split : Option (Fin 8) := none)
+    (packing : Option String := none) : IO Unit := do
+  let mut index : Std.HashMap String Nat := {}
   let mut wh := #[]
   let mut we := #[]
   let mut bh := #[]
@@ -67,7 +93,9 @@ private def checkReplies (file : String) (split : Option (Fin 8) := none) : IO U
     let [side, kind, clock, line] := row.splitOn "\t" | throw (IO.userError s!"Bad row {row}")
     let entry ← readRow clock line (pair := if kind == "exit" then split else none)
     match side, kind with
-    | "White", "home" => wh := wh.push entry
+    | "White", "home" =>
+      if packing.isSome then index := index.insert line wh.size
+      wh := wh.push entry
     | "White", "exit" => we := we.push entry
     | "Black", "home" => bh := bh.push entry
     | "Black", "exit" => be := be.push entry
@@ -81,6 +109,7 @@ private def checkReplies (file : String) (split : Option (Fin 8) := none) : IO U
     unless Replies.check .white home (Table.hashed we) do
       throw (IO.userError "Missing reply or bad internal row against White")
     IO.println s!"Checked the split opening with {wh.size} internal positions and {we.size} paired exits"
+    if let some path := packing then checkMinimum home index path we.size
     return
   for (c, rows, leaves) in [(Color.white, wh, we), (.black, bh, be)] do
     let side := if c = .white then "White" else "Black"
@@ -96,8 +125,12 @@ def main (args : List String) : IO Unit := do
   match args with
   | [file] => checkDirect file
   | ["--replies", file] => checkReplies file
-  | ["--split", letter, file] =>
+  | "--split" :: letter :: file :: rest =>
+    let packing ← match rest with
+      | [] => pure none
+      | ["--minimum", path] => pure (some path)
+      | _ => throw (IO.userError "Expected --minimum FILE after the split table")
     let i := ["a", "b", "c", "d", "e", "f", "g", "h"].idxOf letter
-    if h : i < 8 then checkReplies file (some ⟨i, h⟩)
+    if h : i < 8 then checkReplies file (some ⟨i, h⟩) packing
     else throw (IO.userError "Expected a file letter from a to h")
-  | _ => throw (IO.userError "Usage: lake exe requests [--replies | --split LETTER] FILE.tsv")
+  | _ => throw (IO.userError "Usage: lake exe requests [--replies | --split LETTER] FILE.tsv [--minimum FILE]")

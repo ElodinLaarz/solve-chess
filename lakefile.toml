@@ -24,3 +24,7 @@ root = "Cuts"
 [[lean_exe]]
 name = "requests"
 root = "Requests"
+
+[[lean_exe]]
+name = "counterChecks"
+root = "checks.Counter"
