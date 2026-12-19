@@ -272,7 +272,9 @@ The kernel gap is the main obstacle to certifying a large table.
    certificate and Lean check at every step. Record timeouts as unsolved.
    **Status.** [Every three-piece ending](BOUNDS.md#every-three-piece-ending)
    is solved and checked with this pipeline, including all promotions.
-   None of the starts above is done. One pawn per side already reaches
+   The first start, with White's d-pawn alone, has a
+   [checked certificate](BOUNDS.md#from-a-start-to-a-certificate).
+   None of the later starts is done. One pawn per side already reaches
    four-piece endings with promotions on both sides. Those families
    hold several hundred million positions. The solver stores each
    position in full and spends most of its time generating moves, so
@@ -291,6 +293,23 @@ The kernel gap is the main obstacle to certifying a large table.
    with exact counts, stop scaling the explicit tables and test symbolic
    rules. Treat this as a decision rule. Small starts cannot establish a
    scaling law for chess.
+   **First measurements.** Two three-piece starts were measured with
+   [`lake exe endings P --start`](BOUNDS.md#from-a-start-to-a-certificate).
+
+   | Start | Result | N | C | log C / log N |
+   | --- | --- | ---: | ---: | ---: |
+   | Ke1 and Pd2 against Ke8, White to move | White wins below clock 92 | 818,905 | 5,658 | 0.63 |
+   | Ke1 and Pa4 against Ka8, Black to move | Draw | 805,449 | 251 | 0.41 |
+
+   Each `N` counts keys reachable in the position graph, stopping at
+   mate, stalemate, bare kings and a lone bishop or knight. It ignores
+   the clock, repetition and other dead positions, so it is an upper
+   bound on legal game reachability and not an exact game count.
+   Each `C` is an upper bound on the smallest certificate, since the
+   holder plays the first accepted move. In the draw, White's defense
+   is the lone-king rule and adds no entries. Both ratios are far above
+   0.20. The decision rule compares successive starts, so it needs a
+   four-piece start before it applies.
 3. **Test coverage.** Freeze two samples before tuning rules. Use 100
    unsolved leaves from opening searches and 100 positions with 8-10
    pieces. Publish the legal prefixes, goals and baseline search limits.

@@ -248,6 +248,45 @@ White is to move and wins at every clock below the bound.
 | --- | --- |
 | ![White to move with king a1 and queen b2 against king f5.](docs/boards/ending-queen-longest.svg) | ![White to move with king a1 and rook b2 against king c3, which attacks the rook.](docs/boards/ending-rook-longest.svg) |
 
+### From a start to a certificate
+
+A solution from one start needs far fewer positions than the ending
+holds. The side with the guarantee plays one move per position and the
+other side plays all of them. `lake exe endings P --start` extracts that
+set from the solved table and checks it as a table of its own, with the
+reference conditions and no entries outside the set.
+
+| Start | Result | Reachable keys N | Certificate C | log C / log N |
+| --- | --- | ---: | ---: | ---: |
+| Ke1 and Pd2 against Ke8, White to move | White wins below clock 92 | 818,905 | 5,658 | 0.63 |
+| Ke1 and Pa4 against Ka8, Black to move | Draw | 805,449 | 251 | 0.41 |
+
+**`N` is an upper bound on the keys a game can reach.** It counts the
+keys reachable from the start in the position graph, and the walk stops
+where the game has ended on the board. That means checkmate, stalemate,
+bare kings, and a lone bishop or knight, which a promotion can leave.
+The walk ignores the clock, repetition and any other dead position, so
+a real game may reach fewer keys. The solver's own graph plays on after
+a promotion to a bishop or knight. It holds 1,449,714 and 1,436,454 keys
+from these starts.
+
+| Kings and a white d-pawn | The corner defense |
+| --- | --- |
+| ![White to move with king e1 and pawn d2 against king e8, at clock 0.](docs/boards/start-d-pawn.svg) | ![Black to move with king a8 against king e1 and pawn a4, at clock 0.](docs/boards/corner-draw.svg) |
+
+Neither position has occurred before. On the left White wins from any
+clock up to 91. On the right the 251 entries are Black's defense. White's
+guarantee needs no entries, because Black has only a king. The arrow on
+the right marks `Kb8`, the move of the earlier [corner rule](PLAN.md#calibrate-the-checker-on-the-corner-defense).
+The extracted certificate takes the first move its table accepts, which
+may be another one.
+
+The holder plays the first move the table accepts, so each `C` is an
+upper bound on the smallest certificate. `C` still counts entries after
+a promotion to a bishop or knight, because the checker has no rule yet
+for those dead positions. The [corner table](PLAN.md#calibrate-the-checker-on-the-corner-defense)
+covers the whole family with 1,910 rows. One start needs 251.
+
 ### How one pass suffices
 
 The reference conditions ask whether the attacker has mated after each
@@ -291,6 +330,7 @@ the index.
 ```sh
 lake exe endings Q
 lake exe endings R P p
+lake exe endings P --start "4k3/8/8/8/8/8/3P4/4K3 w" --start "k7/8/8/8/P7/8/8/4K3 b"
 ```
 
 Upper case is a white piece and lower case a black one. The queen run
