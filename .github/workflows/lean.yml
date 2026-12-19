@@ -40,5 +40,7 @@ jobs:
       - run: lake env lean -DwarningAsError=true checks/Roadmap.lean
       - if: github.event_name != 'workflow_dispatch'
         run: lake exe planChecks
+      - run: lake build endings --wfail
+      - run: lake exe endings Q
       - if: github.event_name == 'workflow_dispatch'
         run: lake exe planChecks --deep

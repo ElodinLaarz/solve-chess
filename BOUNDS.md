@@ -180,19 +180,119 @@ builds two values of `SolutionFrom` with executable strategies for both.
   is a draw at every clock and after every history. Before this, only
   Black's guarantee was proved.
 
+## Every three-piece ending
+
+[`lake exe endings`](Endings.lean) solves a family of positions and checks
+the result. A family is closed under captures and promotions. For a white
+pawn it holds the pawn ending, the four endings a promotion can reach and
+the bare kings.
+
+A family lists both turns of every placement in which the side that just
+moved is not in check, with every set of castling rights the board can
+hold. Only a rook ending has such rights. A king on e1 with a rook on a1
+or h1 adds 211 positions to it. No en passant capture exists with three
+pieces. The run stops if any legal move leaves the listed positions.
+
+**The solver is not trusted.** It iterates the bound equations until
+nothing changes. [`Table.exactEntryOk`](SolveChess/Exact.lean) then checks
+every entry. The index must find the entry with its own number, and the
+number must satisfy both local conditions. `exact_ok` proves that an
+accepted table is a valid lower bound and a valid upper bound at once.
+Each stored number is therefore exact. By `exact_entry` the attacker wins
+from a stored position at a clock exactly when the clock is below its
+number.
+
+`solveLone` turns a stored position into a complete solution at every
+clock under three conditions. Black has only a king, the position is not
+checkmate, and the game starts there with no earlier occurrences. Other
+histories need the conditions of `Table.attack_wins` and
+`Table.defend_safe`.
+
+One local run on 24 threads gave these results. Positions count both turns.
+
+| Family | Positions | Won, attacker to move | Won, defender to move | Mates | Check time | Entries per second |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| KQK and KK | 375,676 | 144,508 | 200,896 | 364 | 13.6 s | 27,700 |
+| KRK and KK | 406,547 | 175,265 | 201,808 | 216 | 10.2 s | 39,800 |
+| KBK and KK | 424,452 | 0 | 0 | 0 | 9.1 s | 46,500 |
+| KNK and KK | 436,664 | 0 | 0 | 0 | 8.5 s | 51,600 |
+| KPK, KQK, KRK, KBK, KNK and KK | 1,953,019 | 444,733 | 500,308 | 580 | 50.6 s | 38,600 |
+| The same family with a black pawn | 1,953,019 | 444,733 | 500,308 | 580 | 50.1 s | 39,000 |
+
+- **Every position is accepted.** Each run also raises one bound by one
+  and confirms that the check rejects the copy. It confirms that the
+  index shows the changed entry, and that an index hiding every entry is
+  rejected.
+- **The longest wins match the known values.** With White to move and no
+  capture or pawn move available, a bound of `102 - 2d` means mate in `d`
+  moves for `d` of at least 2. The smallest positive bounds are 82 with
+  the queen and 70 with the rook, which are mate in 10 and mate in 16.
+- **The queen wins from every position with White to move.** All 144,508
+  such positions have a positive bound.
+- **A lone bishop or knight never wins.** Every position in those two
+  endings has bound zero and none is a mate.
+- **A castling right rarely matters.** Of the 211 rook positions with a
+  right, 205 are wins. White is to move in 97 of them and wins all 97.
+- **The mirror family agrees.** Solving for Black with a black pawn
+  reproduces every count.
+- **The side with the lone king never wins.** That follows from the
+  [rule](#rules-beside-tables) with no table.
+
+The runs also play sampled wins from their last winning clock against
+the reply that leaves the smallest bound. Every sampled game ends in mate.
+
+The runs print one position with the smallest positive bound. In both,
+White is to move and wins at every clock below the bound.
+
+| Queen. Bound 82, mate in 10 | Rook. Bound 70, mate in 16 |
+| --- | --- |
+| ![White to move with king a1 and queen b2 against king f5.](docs/boards/ending-queen-longest.svg) | ![White to move with king a1 and rook b2 against king c3, which attacks the rook.](docs/boards/ending-rook-longest.svg) |
+
+### How one pass suffices
+
+The reference conditions ask whether the attacker has mated after each
+move. Answering that directly would generate the legal moves of every
+successor. Instead a mated position carries the label 150 with the
+defender to move, and the check verifies the label at each entry. A
+later entry reads it from the table. Each entry then needs one list of
+legal moves and one lookup per move.
+
+### What an accepted run means
+
+The check that ran is compiled code. Under the [project's trust rules](README.md#lean-4-formalization)
+a compiled run tests a table and does not certify it. The kernel-checked
+part is the theorem that an accepted table is correct. At the measured
+kernel speed of 1 to 3 entries per second, the queen ending alone would
+take one to four core-days, and the kernel would also need an index it
+can evaluate.
+
 ## Limits
 
-- The check verifies a table. It does not find one.
+- The solver stores each position in full. That fits three pieces.
+  A four-piece ending has up to 30 million placements and needs an
+  index computed from the squares.
 - Lean proves that an accepted table is correct. The converse is tested
-  on examples and not yet proved. The exact table should pass,
+  on these runs and not yet proved. The exact table should pass,
   because the move that wins at the last winning clock also wins earlier.
 - Kernel checking is slow. One local run took 4.8 s for the 4 entries and
-  8.9 s for the 28. The compiled check of both takes under 0.1 s.
+  8.9 s for the 28. The compiled check handles about 1,200 to 1,700
+  entries per second on each of 24 threads.
+- The tables assume the empty blocked set. They apply to games in which
+  no stored position has yet occurred twice.
 
 ## Reproduce the results
 
 Run the [standard checks](PLAN.md#reproduce-the-checks). The library build
-has the kernel check both tables. `lake exe planChecks` also rejects five
-bad tables and plays both strategies against every reply. Three of the
-five hold a wrong or missing bound. The other two hide an entry from the
-index.
+has the kernel check both queen tables. `lake exe planChecks` also rejects
+five bad tables and plays both strategies against every reply. Three of
+the five hold a wrong or missing bound. The other two hide an entry from
+the index.
+
+```sh
+lake exe endings Q
+lake exe endings R P p
+```
+
+Upper case is a white piece and lower case a black one. The queen run
+takes about half a minute on 24 threads and each pawn run a little over
+two minutes.

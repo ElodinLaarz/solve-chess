@@ -251,6 +251,14 @@ At an assumed 64 bytes per entry, they occupy 64 GB before indexing.
 Measure actual bytes, including indices and shared proofs. These are
 proposed limits for comparing designs. The size of a chess solution is unknown.
 
+**Measured so far.** The [compiled check of an exact table](BOUNDS.md#every-three-piece-ending)
+handled 28,900 to 40,300 entries per second on 24 threads, or about
+1,200 to 1,700 per thread. That meets the target for compiled code.
+The kernel still checks 1 to 3 entries per second on the small tables
+above. At that speed the queen ending alone would take one to four
+core-days, and the kernel would also need an index it can evaluate.
+The kernel gap is the main obstacle to certifying a large table.
+
 ## Which experiments could change the plan?
 
 1. **Solve smaller starts end to end.** On the standard board keep kings
@@ -262,6 +270,14 @@ proposed limits for comparing designs. The size of a chess solution is unknown.
    a separate rook ending with only the kings and a rook per side on a1
    and a8. Keep ordinary moves and promotions. Use the same search,
    certificate and Lean check at every step. Record timeouts as unsolved.
+   **Status.** [Every three-piece ending](BOUNDS.md#every-three-piece-ending)
+   is solved and checked with this pipeline, including all promotions.
+   None of the starts above is done. One pawn per side already reaches
+   four-piece endings with promotions on both sides. Those families
+   hold several hundred million positions. The solver stores each
+   position in full and spends most of its time generating moves, so
+   it needs an index computed from the squares and a faster proved
+   move generator first.
 2. **Measure growth.** For each completed start, record distinct reachable
    position keys `N`, entries `C` in the smallest verified certificate
    found, total bytes, peak memory, search time and verification time.
@@ -305,6 +321,8 @@ for constructing endgame databases inside a theorem prover.
 lake build --wfail
 lake build planChecks --wfail
 lake exe planChecks
+lake build endings --wfail
+lake exe endings Q
 lake env lean -j1 --profile -DwarningAsError=true checks/Kernel.lean
 lake env lean -DwarningAsError=true checks/Roadmap.lean
 ```
@@ -313,7 +331,8 @@ lake env lean -DwarningAsError=true checks/Roadmap.lean
 The latter include both endgames, both [bound tables](BOUNDS.md) with three
 corrupted copies, and 19 [reference perft counts](https://www.chessprogramming.org/Perft_Results)
 across six positions. Perft counts legal move sequences while ignoring
-draws. Run `lake exe planChecks --deep` for the initial position through
+draws. CI also solves and checks the queen ending with `lake exe endings Q`.
+Run `lake exe planChecks --deep` for the initial position through
 depth five (4,865,609 leaves). The manual workflow also runs this test.
 
 For an optional independent comparison, run

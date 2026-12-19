@@ -169,6 +169,15 @@ concern one side. [`BoundExamples.drawFrom98`](SolveChess/DrawExamples.lean) add
 White's guarantee from the [lone-king rule](BOUNDS.md#rules-beside-tables) and
 returns a complete draw.
 
+`lake exe endings P` solves the pawn ending with every promotion and
+checks all 1,953,019 positions with [`Table.exactEntryOk`](SolveChess/Exact.lean).
+[Every three-piece ending](BOUNDS.md#every-three-piece-ending) passes,
+with castling rights included. `Table.exact_ok` proves that an accepted
+table gives the exact last winning clock. `Table.solveLone` turns a
+stored position into a complete solution when Black has only a king,
+the position is not checkmate and the game starts there. The run itself
+is compiled code, so it tests the tables without certifying them.
+
 ### Defensive certificates
 
 A defense table gives one move on each live defender turn and covers every
@@ -227,6 +236,8 @@ complete draw for every position in the family.
 | [LoneKing](SolveChess/LoneKing.lean) | Proof that a side with only a king never wins |
 | [BoundRules](SolveChess/BoundRules.lean) | Combining rules with tables, and defense tables as upper bounds |
 | [DrawExamples](SolveChess/DrawExamples.lean) | Complete draws for the queen ending and the corner defense |
+| [Exact](SolveChess/Exact.lean) | One-pass check of exact tables, exactness of each stored number and solutions from a table |
+| [TableIndex](SolveChess/TableIndex.lean) | A hash index for tables that needs no proof |
 | [Examples](SolveChess/Examples.lean) | Verified mate and draw strategies, move counts, castling, en passant, promotions, stalemate, dead positions, and draw rules |
 
 Run the proofs and examples with the pinned Lean toolchain. The project
