@@ -318,6 +318,11 @@ before the sixth ply is done.** `lake exe endings --from startpos --limit 300000
 walks every legal move from the standard start, as it did for the two
 pawns. It must list every position play can reach before it solves any.
 
+![The standard start. White to move at clock 0 with all four castling rights.](docs/boards/opening-start.svg)
+
+The board shows the standard start with one occurrence and no en passant
+target.
+
 | Plies from the start | Positions first reached |
 | ---: | ---: |
 | 1 | 20 |

@@ -532,6 +532,11 @@ this search lists six to nine times fewer positions than the walk. Its
 certificates are larger, because it keeps the first defense it finds. It
 runs on one thread and took 3 to 4 minutes for each side there.
 
+![White to move with king e1 and pawns c2, d2 and e2 against king e8 and pawns c7, d7 and e7, at clock 0.](docs/boards/pawn-six.svg)
+
+The board shows White to move at clock zero with one occurrence, no
+castling rights and no en passant target.
+
 **Three pawns each is not done.** With the c-pawns added the start has
 eight pieces, and this search has not finished it. Its longest run
 stopped with an out of memory error after 49 minutes. By its last
