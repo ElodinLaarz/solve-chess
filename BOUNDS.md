@@ -300,7 +300,10 @@ from these starts.
 
 Neither position has occurred before. On the left White wins from any
 clock up to 91. On the right the 251 entries are Black's defense. White's
-guarantee needs no entries, because Black has only a king.
+guarantee needs no entries, because Black has only a king. The arrow on
+the right marks `Kb8`, the move of the earlier [corner rule](PLAN.md#calibrate-the-checker-on-the-corner-defense).
+The extracted certificate takes the first move its table accepts, which
+may be another one.
 
 The holder plays the first move the table accepts, so each `C` is an
 upper bound on the smallest certificate. `C` still counts entries after

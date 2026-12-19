@@ -224,7 +224,10 @@ def parseStart (text : String) : Except String Position := do
     for (row, r) in ranks.zipIdx do
       let mut file := 0
       for ch in row.toList do
-        if ch.isDigit then file := file + (ch.toNat - '0'.toNat)
+        if ch.isDigit then
+          let empty := ch.toNat - '0'.toNat
+          unless 1 ≤ empty && empty ≤ 8 do return ← bad s!"{ch} cannot count empty squares"
+          file := file + empty
         else
           let piece : Option Piece :=
             if ch.toLower == 'k' then some ⟨if ch.isUpper then .white else .black, .king⟩
@@ -347,18 +350,30 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
       let chosen := fun i =>
         let nd := nodes[i]!
         let p := all[i]!
+        let n := values[i]!
         if nd.fixed.isSome then #[]
+        -- A defense can drift upward by one per quiet move. `UpperOK` accepts 150
+        -- anywhere, and 100 where the defender is to move and can claim. No move
+        -- is needed there, and `reply` would have none to offer.
+        else if !attacking && (n ≥ 150 || (!nd.own && n ≥ 100)) then #[]
         else if nd.own == attacking then
           let m := if attacking then choose p fun m => decide (Keeps noKeys c table.lower p m)
             else reply noKeys c table.upper p
           #[(index (positionKey (applyMove p m))).getD missing]
+        -- From 99 on, a quiet move by the attacker is stopped by the clock, so
+        -- only captures and pawn moves need their destination in the table.
+        else if !attacking && n ≥ 99 then (nd.next.filter (· % 2 == 1)).map (· / 2)
         else nd.next.map (· / 2)
       let rows := reach all.size chosen row
       let part := Table.hashed (rows.map fun i => entries[i]!)
+      -- Each row must be visible in the smaller table and pass there.
       let good := (parMap part.entries fun e =>
-        if attacking then decide (LowerOK noKeys c part.lower e.position)
-        else decide (UpperOK noKeys c part.upper e.position)).all id
+        part.shows e && (if attacking then decide (LowerOK noKeys c part.lower e.position)
+        else decide (UpperOK noKeys c part.upper e.position))).all id
       unless good do fail s!"{label} {side}: the certificate from {fen s} was rejected"
+      -- The certificate must hold the start itself, with the solved bound.
+      unless part.find? s == some bound do
+        fail s!"{label} {side}: the certificate from {fen s} does not hold its start"
       -- With one reachable key the logarithm is zero and the ratio has no value.
       let ratio := if everything.size ≤ 1 then "undefined"
         else toString (Float.log rows.size.toFloat / Float.log everything.size.toFloat)
@@ -397,5 +412,7 @@ def main (args : List String) : IO Unit := do
   match split args with
   | .error message => Endings.fail message
   | .ok (specs, starts) =>
+    if specs.isEmpty then
+      Endings.fail "Name at least one family, such as P, before or after the starts."
     for spec in specs do
       Endings.run spec starts

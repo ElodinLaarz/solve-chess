@@ -41,6 +41,7 @@ jobs:
       - if: github.event_name != 'workflow_dispatch'
         run: lake exe planChecks
       - run: lake build endings --wfail
-      - run: lake exe endings Q
+      # The two starts exercise certificate extraction for a win and for a defense.
+      - run: lake exe endings Q --start "8/8/8/5k2/8/8/1Q6/K7 w" --start "7K/8/8/8/8/8/1Qk5/8 b"
       - if: github.event_name == 'workflow_dispatch'
         run: lake exe planChecks --deep
