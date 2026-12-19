@@ -187,27 +187,42 @@ the result. A family is closed under captures and promotions. For a white
 pawn it holds the pawn ending, the four endings a promotion can reach and
 the bare kings.
 
+A family lists both turns of every placement in which the side that just
+moved is not in check, with every set of castling rights the board can
+hold. Only a rook ending has such rights. A king on e1 with a rook on a1
+or h1 adds 211 positions to it. No en passant capture exists with three
+pieces. The run stops if any legal move leaves the listed positions.
+
 **The solver is not trusted.** It iterates the bound equations until
-nothing changes. [`Table.exactOkWith`](SolveChess/Exact.lean) then checks
-every entry, and `exact_ok` proves that an accepted table is a valid
-lower bound and a valid upper bound at once. Each stored number is
-therefore exact. By `exact_value` the attacker wins at a clock exactly
-when the clock is below the number. `solveLone` turns any stored position
-into a complete solution at every clock.
+nothing changes. [`Table.exactEntryOk`](SolveChess/Exact.lean) then checks
+every entry. The index must find the entry with its own number, and the
+number must satisfy both local conditions. `exact_ok` proves that an
+accepted table is a valid lower bound and a valid upper bound at once.
+Each stored number is therefore exact. By `exact_entry` the attacker wins
+from a stored position at a clock exactly when the clock is below its
+number.
+
+`solveLone` turns a stored position into a complete solution at every
+clock under three conditions. Black has only a king, the position is not
+checkmate, and the game starts there with no earlier occurrences. Other
+histories need the conditions of `Table.attack_wins` and
+`Table.defend_safe`.
 
 One local run on 24 threads gave these results. Positions count both turns.
 
 | Family | Positions | Won, attacker to move | Won, defender to move | Mates | Check time | Entries per second |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| KQK and KK | 375,676 | 144,508 | 200,896 | 364 | 13.0 s | 28,900 |
-| KRK and KK | 406,336 | 175,168 | 201,700 | 216 | 10.1 s | 40,300 |
-| KBK and KK | 424,452 | 0 | 0 | 0 | 9.0 s | 47,300 |
-| KNK and KK | 436,664 | 0 | 0 | 0 | 8.3 s | 52,800 |
-| KPK, KQK, KRK, KBK, KNK and KK | 1,952,808 | 444,636 | 500,200 | 580 | 49.9 s | 39,100 |
-| The same family with a black pawn | 1,952,808 | 444,636 | 500,200 | 580 | 49.4 s | 39,500 |
+| KQK and KK | 375,676 | 144,508 | 200,896 | 364 | 13.6 s | 27,700 |
+| KRK and KK | 406,547 | 175,265 | 201,808 | 216 | 10.2 s | 39,800 |
+| KBK and KK | 424,452 | 0 | 0 | 0 | 9.1 s | 46,500 |
+| KNK and KK | 436,664 | 0 | 0 | 0 | 8.5 s | 51,600 |
+| KPK, KQK, KRK, KBK, KNK and KK | 1,953,019 | 444,733 | 500,308 | 580 | 50.6 s | 38,600 |
+| The same family with a black pawn | 1,953,019 | 444,733 | 500,308 | 580 | 50.1 s | 39,000 |
 
 - **Every position is accepted.** Each run also raises one bound by one
-  and confirms that the check rejects the copy.
+  and confirms that the check rejects the copy. It confirms that the
+  index shows the changed entry, and that an index hiding every entry is
+  rejected.
 - **The longest wins match the known values.** With White to move and no
   capture or pawn move available, a bound of `102 - 2d` means mate in `d`
   moves for `d` of at least 2. The smallest positive bounds are 82 with
@@ -216,6 +231,8 @@ One local run on 24 threads gave these results. Positions count both turns.
   such positions have a positive bound.
 - **A lone bishop or knight never wins.** Every position in those two
   endings has bound zero and none is a mate.
+- **A castling right rarely matters.** Of the 211 rook positions with a
+  right, 205 are wins. White is to move in 97 of them and wins all 97.
 - **The mirror family agrees.** Solving for Black with a black pawn
   reproduces every count.
 - **The side with the lone king never wins.** That follows from the

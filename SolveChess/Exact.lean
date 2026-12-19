@@ -59,12 +59,22 @@ def exactOkWith (c : Color) (t : Table) (p : Position) (moves : List Move) : Boo
 def exactOk (c : Color) (t : Table) (p : Position) : Bool :=
   exactOkWith c t p (legalMoves p)
 
-/-- Every stored position passes with the move lists that `gen` supplies. -/
+/-- Check one stored entry. The index must find it with its own number.
+    `exactOkWith` alone accepts a position the lookup misses, so an entry
+    the index hides would otherwise pass unchecked. -/
+def exactEntryOk (c : Color) (t : Table) (e : Entry) (moves : List Move) : Bool :=
+  t.shows e && t.exactOkWith c e.position moves
+
+/-- Every stored entry passes with the move lists that `gen` supplies. -/
 def Accepted (c : Color) (t : Table) (gen : Position → List Move) : Prop :=
   (∀ p m, m ∈ gen p ↔ IsLegalMove p m) ∧
-    ∀ e ∈ t.entries.toList, exactOkWith c t e.position (gen e.position) = true
+    ∀ e ∈ t.entries.toList, exactEntryOk c t e (gen e.position) = true
 
 variable {c : Color} {t : Table}
+
+private theorem Accepted.passes {gen : Position → List Move} (ok : Accepted c t gen) {e : Entry}
+    (he : e ∈ t.entries.toList) : exactOkWith c t e.position (gen e.position) = true :=
+  ((Bool.and_eq_true _ _).mp (ok.2 e he)).2
 
 private theorem mate_congr {p q : Position} (eq : positionKey p = positionKey q) :
     Mate c p ↔ Mate c q := by
@@ -128,7 +138,7 @@ private theorem label (ok : Accepted c t gen) {q : Position} {n : Nat}
     (h : t.find? q = some n) : Mate c q ↔ n = 150 ∧ q.sideToMove ≠ c := by
   obtain ⟨e, he, eq, _⟩ := find?_mem h
   have same : t.find? e.position = some n := by rw [t.find?_congr eq, h]
-  have here := label_here (ok.1 e.position) same (ok.2 e (Array.mem_toList_iff.mpr he))
+  have here := label_here (ok.1 e.position) same (ok.passes (Array.mem_toList_iff.mpr he))
   have side : e.position.sideToMove = q.sideToMove := congrArg PositionKey.sideToMove eq
   rw [← mate_congr eq, here, side]
 
@@ -241,7 +251,7 @@ theorem exact_ok (ok : Accepted c t gen) :
     | some n =>
       obtain ⟨e, he, eq, _⟩ := find?_mem h
       have same : t.find? e.position = some n := by rw [t.find?_congr eq, h]
-      have here := entry_ok ok (ok.1 e.position) same (ok.2 e (Array.mem_toList_iff.mpr he))
+      have here := entry_ok ok (ok.1 e.position) same (ok.passes (Array.mem_toList_iff.mpr he))
       exact ⟨(lowerOK_congr t.lower_respects eq).mp here.1,
         (upperOK_congr t.upper_respects eq).mp here.2⟩
   exact ⟨fun p => (each p).1, fun p => (each p).2⟩
@@ -267,10 +277,20 @@ theorem exact_value (ok : Accepted c t gen) {p : Position} {n : Nat}
     · exact mate_wins mate _ _
     · exact lower_sound noKeys c low (by rw [lower_eq h]; exact lt)
 
+/-- Every stored number of an accepted table is exact, whatever the index
+    does. -/
+theorem exact_entry (ok : Accepted c t gen) {e : Entry} (he : e ∈ t.entries) (k : Nat) :
+    wins noKeys c e.position k = true ↔ Mate c e.position ∨ k < e.bound :=
+  exact_value ok (shows_iff.mp
+    ((Bool.and_eq_true _ _).mp (ok.2 e (Array.mem_toList_iff.mpr he))).1) k
 
-/-- A complete solution for a stored position when Black has only a king.
-    Below the stored number White wins from the table. From there on
-    Black draws from the same table and White cannot lose to a lone king. -/
+/-- A complete solution for a stored position, under three conditions.
+    Black has only a king, the position is not checkmate, and the game
+    starts here, so the history holds this position alone. The clock may
+    be anything. Below the stored number White wins from the table. From
+    there on Black draws from the same table and White cannot lose to a
+    lone king. A position reached with earlier occurrences needs
+    `Table.attack_wins` or `Table.defend_safe` and their conditions. -/
 def solveLone {gen : Position → List Move} (ok : Accepted .white t gen) {p : Position} {n : Nat}
     (h : t.find? p = some n) (k : Nat) (only : OnlyKing .black p.board)
     (alive : ¬ IsCheckmate p) : SolutionFrom ⟨p, k, [positionKey p]⟩ :=

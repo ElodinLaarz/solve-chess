@@ -165,12 +165,13 @@ White's guarantee from the [lone-king rule](BOUNDS.md#rules-beside-tables) and
 returns a complete draw.
 
 `lake exe endings P` solves the pawn ending with every promotion and
-checks all 1,952,808 positions with [`Table.exactOkWith`](SolveChess/Exact.lean).
-[Every three-piece ending](BOUNDS.md#every-three-piece-ending) passes.
-`Table.exact_ok` proves that an accepted table gives the exact last
-winning clock, and `Table.solveLone` turns each stored position into a
-complete solution. The run itself is compiled code, so it tests the
-tables without certifying them.
+checks all 1,953,019 positions with [`Table.exactEntryOk`](SolveChess/Exact.lean).
+[Every three-piece ending](BOUNDS.md#every-three-piece-ending) passes,
+with castling rights included. `Table.exact_ok` proves that an accepted
+table gives the exact last winning clock. `Table.solveLone` turns a
+stored position into a complete solution when Black has only a king,
+the position is not checkmate and the game starts there. The run itself
+is compiled code, so it tests the tables without certifying them.
 
 ### Defensive certificates
 
