@@ -284,7 +284,9 @@ can evaluate.
 
 Run the [standard checks](PLAN.md#reproduce-the-checks). The library build
 has the kernel check both queen tables. `lake exe planChecks` also rejects
-three corrupted tables and plays both strategies against every reply.
+five bad tables and plays both strategies against every reply. Three of
+the five hold a wrong or missing bound. The other two hide an entry from
+the index.
 
 ```sh
 lake exe endings Q

@@ -14,16 +14,43 @@ class Boards(unittest.TestCase):
     def test_examples_match_their_sources(self):
         queen = "k7/8/2K5/1Q6/8/8/8/8 b - - 98 50"
         shuffle = "k7/2Q5/2K5/8/8/8/8/8 w - - 91 87"
+        pawns = "4k3/pppppppp/8/8/8/8/PPPPPPPP/4K3 w - - 0 1"
         line = "Qh2 Ka7 Qc7+ Ka8 Qh2 Ka7".split()
         for name, fen, moves, arrow in [
             ("queen-ka7", queen, [], "Ka7"),
             ("queen-qb7", queen, ["Ka7"], "Qb7#"),
             ("queen-qc7", shuffle, line, "Qc7+"),
             ("queen-ka8", shuffle, line + ["Qc7+"], "Ka8"),
+            ("opening-e4", None, [], "e4"),
+            ("opening-e5", None, ["e4"], "e5"),
+            ("opening-after-e5", None, ["e4", "e5"], None),
+            ("start-d-pawn", "4k3/8/8/8/8/8/3P4/4K3 w - - 0 1", [], None),
+            ("corner-draw", "k7/8/8/8/P7/8/8/4K3 b - - 0 1", [], "Kb8"),
+            ("pawn-duel", "4k3/3p4/8/8/8/8/3P4/4K3 w - - 0 1", [], None),
+            ("pawn-two-one", "4k3/3p4/8/8/8/8/3PP3/4K3 w - - 0 1", [], None),
+            ("pawn-start", pawns, [], None),
         ]:
             with self.subTest(name=name):
                 expected = (ROOT / path_for(name)).read_text(encoding="utf-8")
                 self.assertEqual(render(fen, moves, arrow, fresh=True), expected)
+
+    def test_bound_examples(self):
+        # The bound tables and the larger endings arrive in separate PRs.
+        guide = ROOT / "BOUNDS.md"
+        if not guide.exists():
+            self.skipTest("No bound tables in this revision")
+        text = guide.read_text(encoding="utf-8")
+        for name, fen, moves, arrow in [
+            ("bound-win", "8/k7/2K5/8/8/8/7Q/8 w - - 97 90", [], "Qc7+"),
+            ("bound-hold", "8/k7/2K5/8/8/8/7Q/8 w - - 98 90", ["Qc7+"], "Ka8"),
+            ("ending-queen-longest", "8/8/8/5k2/8/8/1Q6/K7 w - - 0 1", [], None),
+            ("ending-rook-longest", "8/8/8/8/8/2k5/1R6/K7 w - - 0 1", [], None),
+        ]:
+            path = path_for(name)
+            if path.as_posix() in text or (ROOT / path).exists():
+                with self.subTest(name=name):
+                    expected = (ROOT / path).read_text(encoding="utf-8")
+                    self.assertEqual(render(fen, moves, arrow, fresh=True), expected)
 
     def test_history_and_arrow(self):
         fen = "k7/2Q5/2K5/8/8/8/8/8 w - - 91 87"
