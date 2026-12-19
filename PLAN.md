@@ -64,9 +64,12 @@ fixed point **relative to the candidates and the allowed exits**.
 A removed position might have a defense outside the set or depend on a
 draw claim. Its value remains unknown.
 
-Next, let a table, a geometric rule and a verified ending each lead into
-**their union**. Fix a computable choice of rule on overlaps and check its
-move. This would let a forward proof use a backward result.
+A table, a rule and a verified ending can now each lead into **their
+union**. All three produce [clock bounds](BOUNDS.md#rules-beside-tables),
+and the smaller of two valid upper bounds is valid.
+[`Table.checkUpperWith`](SolveChess/BoundRules.lean) checks a table whose
+entries rely on a rule or on another table. This lets a forward proof use
+a backward result.
 
 ## Calibrate the checker on the corner defense
 
@@ -94,7 +97,8 @@ blocks a8 or would already be in check on b8 when it was White's turn.
 Captures leave bare kings. With no rooks or black pawns, even an en
 passant target left by a double push cannot change the available moves.
 `Corner.non_losing` proves Black's guarantee for every admitted position,
-clock and history.
+clock and history. [`Corner.solution`](SolveChess/DrawExamples.lean) adds
+White's guarantee and returns a complete draw for each of them.
 
 Erase the moves and [the search](SolveChess/DefenseSearch.lean) recovers
 all 1,910 positions. `Corner.search_non_losing` proves the resulting
@@ -153,11 +157,9 @@ the boundary for the 27-move fixture.
   for any history and any clock from 98 on. After each of White's 27
   first moves, Black declares a quiet king move that would reach 100
   under [FIDE Article 9.3.1](https://handbook.fide.com/chapter/E012023).
-
-**Complete the draw at 98.** White also needs a guarantee. Black has
-only a king and can never mate. Prove that as an upper bound of zero
-for any side with a lone king, then combine both guarantees into
-`SolutionFrom.draw`.
+- **The draw at 98.** [`BoundExamples.drawFrom98`](SolveChess/DrawExamples.lean)
+  adds White's guarantee and returns `SolutionFrom.draw`. Black has only
+  a king, and [a lone king never wins](SolveChess/LoneKing.lean).
 
 ### What the checker proves
 

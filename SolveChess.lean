@@ -19,6 +19,9 @@ import SolveChess.Bounds
 import SolveChess.BoundPlay
 import SolveChess.BoundTable
 import SolveChess.BoundExamples
+import SolveChess.LoneKing
+import SolveChess.BoundRules
+import SolveChess.DrawExamples
 
 /-!
 # SolveChess: A Lean 4 Formalization of Weakly Solving Chess
@@ -61,6 +64,9 @@ tournament procedures):
 - `SolveChess.BoundPlay` plays from such bounds without searching.
 - `SolveChess.BoundTable` checks finite tables through an untrusted index.
 - `SolveChess.BoundExamples` certifies a queen ending on both sides of its clock boundary.
+- `SolveChess.LoneKing` proves that a side with only a king never wins.
+- `SolveChess.BoundRules` combines rules, tables and the earlier defense tables.
+- `SolveChess.DrawExamples` gives complete draws for the queen ending and the corner defense.
 - `SolveChess.Examples`: Executable strategies with proofs for a mate in one and a draw,
   plus checks for special moves, automatic endings, and draw claims.
 -/

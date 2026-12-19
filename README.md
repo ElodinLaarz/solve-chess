@@ -165,7 +165,9 @@ example : ForcesWin .white (attack (fun _ => false) .white winTable.lower)
 
 `BoundExamples.win` allows other histories, and `BoundExamples.hold`
 proves Black's draw from halfmove 98 after any history. Both results
-concern one side. A draw also needs White's guarantee.
+concern one side. [`BoundExamples.drawFrom98`](SolveChess/DrawExamples.lean) adds
+White's guarantee from the [lone-king rule](BOUNDS.md#rules-beside-tables) and
+returns a complete draw.
 
 ### Defensive certificates
 
@@ -194,8 +196,9 @@ example (clock : Nat) (past : List PositionKey) :
 admissible White king square, a pawn on a2 through a7 and Black's king
 on a7, a8 or b8. [`Defense.search`](SolveChess/DefenseSearch.lean) also
 finds a defense from just those positions. `Corner.search_non_losing`
-proves its guarantee. Both results concern Black alone. A proof of a
-draw would also need a strategy for White.
+proves its guarantee. Both results concern Black alone.
+[`Corner.solution`](SolveChess/DrawExamples.lean) adds a strategy for White and returns a
+complete draw for every position in the family.
 
 ### Modules
 
@@ -221,6 +224,9 @@ draw would also need a strategy for White.
 | [BoundPlay](SolveChess/BoundPlay.lean) | Strategies that play from bounds, with proofs of a win and of a defense |
 | [BoundTable](SolveChess/BoundTable.lean) | Finite tables with an untrusted index and a one-pass check |
 | [BoundExamples](SolveChess/BoundExamples.lean) | A queen ending certified on both sides of its clock boundary |
+| [LoneKing](SolveChess/LoneKing.lean) | Proof that a side with only a king never wins |
+| [BoundRules](SolveChess/BoundRules.lean) | Combining rules with tables, and defense tables as upper bounds |
+| [DrawExamples](SolveChess/DrawExamples.lean) | Complete draws for the queen ending and the corner defense |
 | [Examples](SolveChess/Examples.lean) | Verified mate and draw strategies, move counts, castling, en passant, promotions, stalemate, dead positions, and draw rules |
 
 Run the proofs and examples with the pinned Lean toolchain. The project

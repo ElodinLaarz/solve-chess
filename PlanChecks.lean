@@ -1,6 +1,7 @@
 import SolveChess.Corner
 import SolveChess.ClockProfile
 import SolveChess.BoundExamples
+import SolveChess.DrawExamples
 
 /-! Executable regression checks for PLAN.md. These do not add axioms to the library. -/
 
@@ -190,6 +191,43 @@ def checkBounds : IO Unit := do
   let elapsed := (← IO.monoMsNow) - begin
   IO.println s!"Bound tables: 4 and 28 entries accepted, 5 bad tables rejected, play checked in {elapsed} ms"
 
+/-! ## Rules beside tables. Play the queen draw from both sides. -/
+
+def checkRules : IO Unit := do
+  let empty : Frozen.Blocked := fun _ => false
+  let s := fresh BoundExamples.root 98
+  check (Bounds.loneKing .black BoundExamples.root == 0 &&
+    Bounds.loneKing .white BoundExamples.root == 150) "Expected a bound only for the lone king"
+  -- White faces a lone king, so any legal move keeps the draw.
+  let white := Bounds.defend empty .black (Bounds.loneKing .black) (Frozen.claimLimit s)
+  let .move first := white s | throw (IO.userError "Expected White to move at halfmove 98")
+  check (decide (IsLegalMove s.position first)) "White's move is illegal"
+  let t := stepState s first
+  let black := Bounds.defend empty .white BoundExamples.drawTable.upper (Frozen.claimLimit s)
+  check (drawingReply t (black t)) "Black did not secure the draw"
+  -- The rule bounds every position of a full game fixture, not just this ending.
+  let lone := (legalMoves BoundExamples.root).all fun m =>
+    Bounds.loneKing .black (applyMove BoundExamples.root m) == 0
+  check lone "A White move gave Black a second piece"
+  -- One proof can need another to discharge a move. Split the first entry
+  -- off each example table and let the remaining entries serve as the rule.
+  let split (name : String) (entries : List Bounds.Entry) (alone : Bounds.Table → Bool)
+      (beside : Bounds.Table → (Position → Nat) → Bool)
+      (read : Bounds.Table → Position → Nat) : IO Unit := do
+    let first := Bounds.Table.ofList (entries.take 1)
+    let rest := Bounds.Table.ofList (entries.drop 1)
+    let fewer := Bounds.Table.ofList (entries.drop 2)
+    check (!alone first) s!"{name}: the first entry passed without its support"
+    check (alone rest) s!"{name}: the supporting entries were rejected"
+    check (beside first (read rest)) s!"{name}: the first entry was rejected beside its support"
+    check (!beside first (read fewer)) s!"{name}: the first entry passed with one supporting entry missing"
+  split "Lower" BoundExamples.winTable.entries.toList (·.checkLower empty .white)
+    (fun t rule => t.checkLowerWith empty .white rule) (·.lower)
+  split "Upper" BoundExamples.drawTable.entries.toList (·.checkUpper empty .white)
+    (fun t rule => t.checkUpperWith empty .white rule) (·.upper)
+  IO.println "Rules: the lone-king bound and the 28-entry table give both sides of the draw at 98."
+  IO.println "Rules: each example table's first entry passes only beside all of its supporting entries."
+
 /-! ## Corner defense. Enumerate boards and turns, ignoring draw counters. -/
 
 def boardFor (wk bk pawn : Square) : Board :=
@@ -378,5 +416,6 @@ def main (args : List String) : IO Unit := do
   PlanChecks.check (args == [] || args == ["--deep"]) "Usage: lake exe planChecks [--deep|--games]"
   PlanChecks.checkQueen
   PlanChecks.checkBounds
+  PlanChecks.checkRules
   PlanChecks.checkCorner
   PlanChecks.referenceCounts (args == ["--deep"])

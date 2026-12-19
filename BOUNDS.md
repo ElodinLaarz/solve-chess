@@ -145,6 +145,41 @@ Keys are compared square by square with `sameKey`. The derived equality
 test transports a proof along the board equality. The kernel cannot
 evaluate that when two equal boards were built by different moves.
 
+## Rules beside tables
+
+A table lists positions. A rule gives a bound to every position that
+fits a description, with a single proof.
+
+- **A lone king never wins.** [`loneKing`](SolveChess/LoneKing.lean)
+  gives the upper bound zero wherever a side has no piece except kings.
+  No legal move by either side gives that side a second piece. A king
+  can only check from an adjacent square, where it would stand in check
+  itself, so the move would be illegal. `loneKing_ok` proves the local
+  condition for every raw position, including boards with several kings.
+- **A defense table is a bound.** [`ofDefense_ok`](SolveChess/BoundRules.lean)
+  shows that every valid [defense table](SolveChess/Defense.lean) is an
+  upper bound of zero wherever it applies. That format ignores the clock.
+  It is the special case of a bound that holds at every clock.
+
+Bounds from different sources combine. Raising the lower bounds of other
+positions keeps a local condition true, and so does lowering their upper
+bounds. So the larger of two valid lower bounds is valid, and the smaller
+of two valid upper bounds is valid. `Table.checkLowerWith` and
+`Table.checkUpperWith` check a table whose entries lead into positions
+that only a rule or another table covers.
+
+## Two complete draws
+
+A draw needs a guarantee for each side. [`DrawExamples`](SolveChess/DrawExamples.lean)
+builds two values of `SolutionFrom` with executable strategies for both.
+
+- `BoundExamples.drawFrom98`. The queen ending above is a draw from
+  halfmove 98 after any history. The 28-entry table gives Black's
+  guarantee. The lone-king rule gives White's.
+- `Corner.solution`. Each of the 1,910 [corner positions](PLAN.md#calibrate-the-checker-on-the-corner-defense)
+  is a draw at every clock and after every history. Before this, only
+  Black's guarantee was proved.
+
 ## Limits
 
 - The check verifies a table. It does not find one.
