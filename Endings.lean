@@ -94,23 +94,30 @@ partial def closure (todo : List Material) (seen : List Material) : List Materia
     if seen.contains m then closure rest seen
     else closure (children m ++ rest) (seen ++ [m])
 
-partial def place (pieces : List Piece) (cells : Array (Option Piece))
+/-- Every way to put the pieces on empty squares from `first` on. A family
+    is sorted, so identical pieces are neighbors in the list. The second of
+    two identical pieces goes on a later square than the first. Otherwise
+    swapping them would list the same board twice. -/
+partial def place (pieces : List Piece) (cells : Array (Option Piece)) (first : Nat)
     (acc : Array (Array (Option Piece))) : Array (Array (Option Piece)) :=
   match pieces with
   | [] => acc.push cells
   | piece :: rest => Id.run do
     let mut acc := acc
-    for i in [0:64] do
+    for i in [first:64] do
       let rank := i / 8
       if (cells.getD i none).isNone && !(piece.kind == .pawn && (rank == 0 || rank == 7)) then
-        acc := place rest (cells.set! i (some piece)) acc
+        let next := if rest.head? == some piece then i + 1 else 0
+        acc := place rest (cells.set! i (some piece)) next acc
     return acc
 
-/-- Run a pure function over chunks on separate threads. -/
-def parMap {α β : Type} (xs : Array α) (f : α → β) (chunks : Nat := 48) : Array β :=
+/-- Run a pure function over chunks on the task pool, which has one worker
+    per core. A small input gets fewer chunks, so no task starts without work. -/
+def parMap {α β : Type} (xs : Array α) (f : α → β) (limit : Nat := 48) : Array β :=
+  let chunks := max 1 (min limit (xs.size / 256))
   let step := (xs.size + chunks - 1) / chunks
   let tasks := (List.range chunks).map fun i =>
-    Task.spawn (prio := .dedicated) fun _ =>
+    Task.spawn fun _ =>
       (xs.extract (i * step) (min xs.size ((i + 1) * step))).map f
   tasks.foldl (fun acc t => acc ++ t.get) #[]
 
@@ -130,7 +137,7 @@ def rightsOn (board : Board) : List CastlingRights :=
     listed. A capture en passant needs a pawn of each color, and `solveFor`
     stops if any move leaves the listed positions. -/
 def positions (m : Material) : Array Position :=
-  let boards := place (⟨.white, .king⟩ :: ⟨.black, .king⟩ :: m) (Array.replicate 64 none) #[]
+  let boards := place (⟨.white, .king⟩ :: ⟨.black, .king⟩ :: m) (Array.replicate 64 none) 0 #[]
   let both := parMap boards fun cells =>
     let board := boardOf cells
     [Color.white, Color.black].flatMap fun turn =>
@@ -276,6 +283,10 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
     IO Unit := do
   let start ← IO.monoMsNow
   let rows := Bounds.hashIndex (all.map fun p => ⟨p, 0⟩)
+  -- The solver's index trusts the hash. Two positions with one key, or two
+  -- keys with one hash, would share a row and leave fewer rows than positions.
+  unless rows.size == all.size do
+    fail s!"{label}: {all.size - rows.size} of {all.size} positions share a key or a hash with an earlier one"
   let index := fun key => rows.get? (keyHash key)
   let nodes := parMap all (node c index)
   let lost := nodes.foldl (fun n nd => n + (nd.next.filter (· / 2 ≥ all.size)).size) 0
@@ -354,7 +365,7 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
         if nd.fixed.isSome then #[]
         -- A defense can drift upward by one per quiet move. `UpperOK` accepts 150
         -- anywhere, and 100 where the defender is to move and can claim. No move
-        -- is needed there, and `reply` would have none to offer.
+        -- is needed there, and `reply` may have none to offer.
         else if !attacking && (n ≥ 150 || (!nd.own && n ≥ 100)) then #[]
         else if nd.own == attacking then
           let m := if attacking then choose p fun m => decide (Keeps noKeys c table.lower p m)

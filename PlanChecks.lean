@@ -206,7 +206,8 @@ def checkRules : IO Unit := do
   let t := stepState s first
   let black := Bounds.defend empty .white BoundExamples.drawTable.upper (Frozen.claimLimit s)
   check (drawingReply t (black t)) "Black did not secure the draw"
-  -- The rule bounds every position of a full game fixture, not just this ending.
+  -- Black still has only a king after each of White's 27 moves, so the rule
+  -- keeps its bound of zero there.
   let lone := (legalMoves BoundExamples.root).all fun m =>
     Bounds.loneKing .black (applyMove BoundExamples.root m) == 0
   check lone "A White move gave Black a second piece"

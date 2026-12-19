@@ -247,7 +247,7 @@ similar checks take over four core-years.
 
 [`fastLegalMoves`](SolveChess/FastMoves.lean) lists only the squares each
 piece can reach, tests king safety by looking outward from the king and
-reads a board packed into an array. `mem_fastLegalMoves_iff` proves it
+reads a board stored as eight records of eight squares. `mem_fastLegalMoves_iff` proves it
 returns exactly the legal moves, for every raw position, and
 `fastLegalMoves_perm` that it lists each once, in another order than
 `legalMoves`. Compiled, it

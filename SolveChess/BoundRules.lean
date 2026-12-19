@@ -176,6 +176,15 @@ end Table
 /-- A defense table bounds the opponent at zero wherever it applies. -/
 def ofDefense (t : Defense.Table) : Upper := fun p => if Defense.Next t p then 0 else 150
 
+/-- The bound reads the repetition key alone, so it can stand beside a
+    table in `Table.upper_ok_with`. -/
+theorem ofDefense_respects (t : Defense.Table) : Respects (ofDefense t) := by
+  intro p q eq
+  have board : p.board = q.board := congrArg PositionKey.board eq
+  have same : Defense.Next t p ↔ Defense.Next t q := by
+    simp only [Defense.Next, Defense.Covers, eq, board]
+  simp only [ofDefense, same]
+
 private theorem alive {t : Defense.Table} (valid : Defense.Valid c t) {q : Position}
     (next : Defense.Next t q) (turn : q.sideToMove = c) : ¬ IsCheckmate q := by
   intro mate

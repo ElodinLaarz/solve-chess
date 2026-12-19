@@ -73,9 +73,10 @@ value at every clock.
 
 ## A worked example
 
-White has king c6 and queen h2. Black has king a7. White is to move with
-no earlier occurrence of either position shown. The boards differ in the
-clock and in whose move it is.
+White has king c6 and queen h2. Black has king a7. On the left White is
+to move at clock 97. The right board follows `Qc7+` played from clock 98,
+so the queen stands on c7, Black is to move and the clock reads 99.
+Neither position has occurred before.
 
 | Clock 97. `Qc7+` wins | Clock 98. After `Qc7+` Black declares `Ka8` |
 | --- | --- |
