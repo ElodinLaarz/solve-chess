@@ -45,6 +45,9 @@ jobs:
       - run: lake exe endings Q --start "8/8/8/5k2/8/8/1Q6/K7 w" --start "7K/8/8/8/8/8/1Qk5/8 b"
       # The same win, with the family listed by walking from the start.
       - run: lake exe endings --from "8/8/8/5k2/8/8/1Q6/K7 w"
+      # An export leaves other files alone, fails when its search finds no
+      # certificate, and writes modules that build.
+      - run: python3 checks/test_export.py -v
       - if: github.event_name == 'workflow_dispatch'
         run: lake exe planChecks --deep
 

@@ -351,17 +351,34 @@ longer limits small certificates.
    certificates](BOUNDS.md#smaller-certificates), which also prefer
    positions already covered. Every ratio is far above 0.20.
 
-   **The first successive step measures 4.5.** From the one-pawn draw to
-   the two-pawn draw, both beside the rule, `N` grows 2.15 times and `C`
-   grows 32.6 times, so `log(C₂/C₁) / log(N₂/N₁)` is 4.5. Without the
-   rule it is 10. The two starts differ in more than size, and the
-   decision rule asks for two successive increases. The second needs an
-   exact `N` for a later start, and the five- and six-piece starts have
-   none. Their proofs were found without listing what play can reach.
-   Against the positions the one-sided searches list, the entries grow
-   with exponents of 0.72 and 0.78. The [smaller certificates](BOUNDS.md#smaller-certificates)
+   **The planned first step measures 0.07.** Step 1 keeps the kings and
+   the turn and adds Black's d-pawn to White's. From that win to the
+   two-pawn draw `N` grows 2.12 times and `C` grows from 5,658 to 5,967,
+   so `log(C₂/C₁) / log(N₂/N₁)` is 0.07. That is below 0.20. Both `N` are
+   counts in the position graph, which stand in for exact counts of
+   legal game reachability, so this is a proxy for the rule's test. With
+   the first accepted move and no rule the draw needs 589,287 entries
+   and the figure is 6.2. The smaller certificates are what bring it
+   down.
+
+   **The rule has not been met.** It asks for two successive increases
+   above 0.20 with exact counts. The second step needs an `N` for the
+   five-piece start, and the five- and six-piece starts have none. Their
+   proofs were found without listing what play can reach. Against the
+   positions the one-sided searches list, the entries grow with
+   exponents of 0.72 and 0.78. Those figures are not the rule's test
+   either. The certificates themselves are 16 and 25 times larger than
+   those of the starts two pawns below them.
+
+   **A separate comparison of two draws measures 4.5.** The corner draw
+   is a benchmark outside the planned starts, with Black to move and the
+   pawn on a4. From it to the two-pawn draw, both beside the rule, `N`
+   grows 2.15 times and `C` grows 32.6 times, so the figure is 4.5.
+   Without the rule it is 10. The two starts differ in more than size.
+   This comparison is not one of the rule's successive increases, and
+   its `N` are graph counts as well. The [smaller certificates](BOUNDS.md#smaller-certificates)
    saved 99% of the entries, about 97% from the choice of move and the
-   rest from the rule. Explicit tables alone still grow far too fast.
+   rest from the rule.
 3. **Test coverage.** Freeze two samples before tuning rules. Use 100
    unsolved leaves from opening searches and 100 positions with 8-10
    pieces. Publish the legal prefixes, goals and baseline search limits.
@@ -394,17 +411,21 @@ lake build planChecks --wfail
 lake exe planChecks
 lake build endings --wfail
 lake exe endings Q
+python3 checks/test_export.py
 lake env lean -j1 --profile -DwarningAsError=true checks/Kernel.lean
 lake env lean -DwarningAsError=true checks/Roadmap.lean
 lake build Certs --wfail
 ```
 
 [CI](.github/workflows/lean.yml) runs the proofs and compiled checks.
-A separate job has the kernel [replay the four smallest certificates](BOUNDS.md#replaying-a-certificate-in-the-kernel).
-The latter include both endgames, both [bound tables](BOUNDS.md) with three
+The compiled checks include both endgames, both [bound tables](BOUNDS.md) with three
 corrupted copies, and 19 [reference perft counts](https://www.chessprogramming.org/Perft_Results)
 across six positions. Perft counts legal move sequences while ignoring
 draws. CI also solves and checks the queen ending with `lake exe endings Q`.
+[`checks/test_export.py`](checks/test_export.py) checks that an export
+leaves other files alone, fails when its search finds no certificate and
+writes modules that build. A separate job has the kernel [replay the four
+smallest certificates](BOUNDS.md#replaying-a-certificate-in-the-kernel).
 Run `lake exe planChecks --deep` for the initial position through
 depth five (4,865,609 leaves). The manual workflow also runs this test.
 

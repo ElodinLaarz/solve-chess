@@ -284,11 +284,14 @@ them to 3,919 and 2,048. With the first certificate's moves [the rule
 alone](BOUNDS.md#smaller-certificates) saves 1% to 3%. Here the rule
 paid only once the moves steered toward it.
 
-**The certificate still grows too fast.** From the one-pawn draw to the
-two-pawn draw, the reachable keys double and the entries grow 33 times.
-[The plan](PLAN.md#which-experiments-could-change-the-plan) stops scaling
-explicit tables when that exponent exceeds 0.20 twice. This first step
-measures 4.5.
+**The plan's growth test has not been met.** [The plan](PLAN.md#which-experiments-could-change-the-plan)
+stops scaling explicit tables when `log(C₂/C₁) / log(N₂/N₁)` exceeds 0.20
+on two successive increases. Its first step adds Black's d-pawn to the
+one-pawn win. The reachable keys grow 2.12 times and the entries from
+5,658 to 5,967, which gives 0.07. A separate comparison of two draws,
+from the corner benchmark to the two-pawn draw, gives 4.5 and is not one
+of those steps. The keys are counted in the position graph and are upper
+bounds on what legal games reach.
 
 **A proof for one side can be found without solving the game.** With
 White's e-pawn added, the walk over every reachable position passed 6
@@ -308,8 +311,7 @@ reply of the other side.
 From the two-pawn draw to the four-pawn draw the positions searched grow
 63 times and the entries 25 times, an exponent of 0.78. From the one-pawn
 win to the three-pawn win it is 0.72. Nobody has counted what play can
-reach from these starts, so the plan's test does not apply to them as
-written. Neither number is near 0.20.
+reach from these starts, so these figures are not the plan's test.
 
 ### How far does the opening search get?
 
@@ -501,7 +503,7 @@ game tests whether those rules generalize.
 | --- | --- | --- |
 | **1. Certify one extracted strategy** | **Done.** The kernel replays a 183-entry defense with the lone-king guarantee beside it, and the 5,658-entry win. | The kernel's cost per entry rose with the entries per theorem. Small theorems fixed it. |
 | **2. Solve the two-pawn start** | **Done for facing pawns.** Both defenses are kernel-checked, with every promotion choice and every refusal to exchange. | The full four-piece table was not needed. The positions play can reach were enough. |
-| **3. Test whether the proof scales** | **Done through six pieces.** With White's second pawn the start is a win with 90,403 entries. With Black's second pawn it is a draw with 149,034. Both are kernel-checked and both came from searches for one side alone. | The walk over every reachable position did not finish at five pieces. Entries grow with an exponent near 0.75 against the positions searched, where the plan's limit is 0.20. Add rules before adding pawns. |
+| **3. Test whether the proof scales** | **Done through six pieces.** With White's second pawn the start is a win with 90,403 entries. With Black's second pawn it is a draw with 149,034. Both are kernel-checked and both came from searches for one side alone. | The walk over every reachable position did not finish at five pieces. The eight-piece search ran out of memory and the six-piece replay takes 42 minutes. Add rules before adding pawns. |
 | **4. Close real middlegame gaps** | In parallel, track all 20 opening moves. Freeze [two samples](PLAN.md#which-experiments-could-change-the-plan) before tuning. Check at least five new goals in each under the same budget. | If the rules mostly solve easy cases, work from the first uncovered replies. |
 | **5. Settle one entire first-move branch** | Prove a win or defense after a legal opening move against all later play. State the exact implication for the opening. | If the proof barely fits or shares little with other branches, try a different policy. |
 | **6. Finish the opening** | Close one attack cover or both defense covers and check every mandatory reply. | Any uncovered reply leaves that proof unfinished. One checked winning strategy settles the result immediately. |

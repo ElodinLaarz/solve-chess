@@ -402,11 +402,18 @@ defense needs a table of its own.
 | Entries in both defenses, C | 183 | 5,967 |
 | log C / log N | 0.38 | 0.60 |
 
-From one draw to the other `N` doubles and `C` grows 33 times. That is
-`log(C₂/C₁) / log(N₂/N₁) = 4.5`, against the [0.20](PLAN.md#which-experiments-could-change-the-plan)
-at which the plan stops scaling explicit tables. The two starts differ in
-more than size, and one step is not a trend. It is still the first
-measured step, and it points away from tables alone.
+From one draw to the other `N` doubles and `C` grows 33 times, so
+`log(C₂/C₁) / log(N₂/N₁) = 4.5`. **This compares two draws and is not a
+step of the plan.** The corner draw is a separate benchmark, with Black
+to move and the pawn on a4, and the two starts differ in more than size.
+
+The [plan's first step](PLAN.md#which-experiments-could-change-the-plan)
+adds Black's d-pawn to the [one-pawn win](#from-a-start-to-a-certificate).
+From that win to this draw `N` grows 2.12 times and `C` grows from 5,658
+to 5,967. That gives 0.07, below the 0.20 at which the plan would stop
+scaling explicit tables after two such steps. Every `N` here counts keys
+in the position graph. It is an upper bound on what legal games reach
+and not an exact count, so both figures are proxies for the plan's test.
 
 ### Searching for one side alone
 
@@ -581,6 +588,14 @@ be [replayed in the kernel](#replaying-a-certificate-in-the-kernel).
 behind them.** Add `--export DIR` to a run with one start and it writes
 the smallest certificate that run checked as Lean modules. [`Replay`](SolveChess/Replay.lean)
 gives the format and proves it sound.
+
+**An export changes only its own modules.** The folder's path below the
+package root gives the module name, so `./Certs/TwoPawn` and
+`Certs/TwoPawn` are one export. Before it writes anything, the export
+stops if the side's module or its folder holds a file that an earlier
+export did not write. It then replaces its modules and removes the ones
+the new certificate no longer needs. A search that finds no certificate
+fails and leaves the folder as it was.
 
 - **One number per position.** `keyCode` writes the board in base 16 and
   puts the turn, the castling rights and the en passant square in the
