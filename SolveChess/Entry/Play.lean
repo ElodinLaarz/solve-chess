@@ -1,11 +1,15 @@
 import SolveChess.Entry.Necessary
 
-/-! # Playing from one certified capture per offer
+/-! # Testing the proposal to cover one capture per offer
 
 While the attacking army is intact, look for draw claims and then
 for a capture with a checked continuation. Otherwise play the
-checked suggestion or the planned knight or rook move. Once an attacker is gone the count
-cannot increase, so the bound strategy takes over permanently.
+checked suggestion or the planned knight or rook move. Once an
+attacker is gone the count cannot increase, so the bound strategy
+takes over permanently.
+
+`Entry.Result` uses the implication below to prove that the required
+coverage is impossible. Even perfect continuations would come too late.
 -/
 
 namespace SolveChess.Entry
@@ -112,11 +116,5 @@ theorem defend {s : GameState} (ok : ∀ p, UpperOK noKeys c hi p) (cover : Cove
       fun _ leg => defend ok cover (.step before over leg fun bad => (side bad).elim)
 termination_by stateMeasure s
 decreasing_by all_goals exact stateMeasure_lt_of_ongoing over leg
-
-def finish {w b : Hint} (base : Forward.Defenses)
-    (againstWhite : Covered .white w (base.bound .white))
-    (againstBlack : Covered .black b (base.bound .black)) : WeakSolution :=
-  .draw _ (defend (base.valid .black) againstBlack .start)
-    _ (defend (base.valid .white) againstWhite .start)
 
 end SolveChess.Entry

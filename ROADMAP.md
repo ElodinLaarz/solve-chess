@@ -26,7 +26,7 @@ can stop at positions the smaller defenses already cover.
 | Small games | Extract and independently certify the proof for one start | Verified the [one-pawn](SolveChess/PawnDefense.lean) and [two-pawn](SolveChess/Duel/Proof.lean) draws. The extracted win still needs kernel replay |
 | Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fourth move](#how-soon-could-a-forced-win-end). Both sides still need continuations |
 | Capture | Survive until the number of pieces falls | [Proved from move one for both colors](#can-the-defense-last-until-a-capture). The continuation can use a fresh history |
-| Material | Force the attacker to give up a piece | [Proved for either color](#must-a-winning-player-give-up-a-piece). Every legal capture at the first opportunity must leave a win for the attacker if the opening strategy wins |
+| Material | Force the attacker to give up a piece | [Proved for either color](#must-a-winning-player-give-up-a-piece). A non-losing strategy must also [break the waiting rule](#can-any-immediate-capture-threat-rescue-the-plan) on some line by move seven |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
 | Coverage | Exhibit a compact proof that includes the opening and survives every required reply | **Open. This is the main gap.** |
 | Delivery | Name the result, run the strategies and independently check their guarantees | Open |
@@ -691,19 +691,49 @@ The clock, occurrence count, castling rights and en passant target
 match the earlier mating examples. Moving the e-pawn one square
 leaves the d-pawn with one fewer target when it advances.
 
-**What would finish this route?** Choose the suggestions for each
-color. At each first capture opportunity that needs a move, find
-**one** capture with an upper bound of zero on the attacker's winning
-clock. [The strategy](SolveChess/Entry/Play.lean) can claim a draw
-first if available. Otherwise it plays the checked capture and uses
-the bound strategy from then on. The attacking army can never grow
-back to 16, even through promotion. Neither color has a complete
-cover. If all captures lose, the search needs an earlier change.
+#### Can any immediate capture threat rescue the plan?
+
+**No.** Even a strategy that reads the full history, takes any
+available draw and plays freely from the first chance to capture
+[has to break the rule](SolveChess/Entry/Result.lean). The defender
+must do so on at least one legal line that actually follows its
+strategy, by its seventh move. All 32 pieces are still on the board.
+
+The attacker advances the c-pawn and e-pawn one square each before
+developing the knight. The c-pawn can take a knight that tries to
+fork the two pawns on the queenside. The e-pawn opens the queen's
+diagonal while staying out of reach of the central pawn push.
+
+| White mates on move eight | Black mates on move eight |
+| --- | --- |
+| ![White to play Bxf7 mate with pawns on c3 and e3.](docs/boards/entry-delay-white.svg) | ![Black to play Bxf2 mate with pawns on c6 and e6.](docs/boards/entry-delay-black.svg) |
+
+The clock is zero. Each position has occurred once. The defender
+retains only kingside castling rights and the attacker retains both.
+There is no en passant target. In both cases the queen sacrifice
+gave the defender its first chance to capture, with only one legal
+reply.
+
+[Lean checks the earlier choices](SolveChess/Entry/Universal.lean)
+at every defending turn. For **each legal move** it checks at least
+one reply that leaves the defender without a legal capture. These
+replies are witnesses for rejecting proposed moves. The actual
+attacking line only has to play one move per turn.
+[Independent enumeration](checks/contact.py) checks 121 choices
+for Black and 143 for White across the two lines.
+
+This rules out [covering the first capture opportunities](SolveChess/Entry/Play.lean)
+under this rule, even with perfect information about every resulting
+game. The necessary condition on a winning attacker still holds.
+The next defense search must allow an earlier quiet move away from
+the plan **even when the opponent can deny a capture afterward**.
+The question is how to certify a longer continuation from such a move.
 
 ```sh
 lake build SolveChess.Entry.Rook --wfail
 lake build SolveChess.Entry.Slow --wfail
 lake build SolveChess.Entry.Center --wfail
+lake build SolveChess.Entry.Result --wfail
 lake env lean -j1 -M2048 -DwarningAsError=true checks/Entry.lean
 uv run checks/contact.py
 ```

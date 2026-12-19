@@ -142,7 +142,7 @@ def check_limits():
     print("After Nb3, Kxf2 wins with Qxf7# against all 16 replies")
 
 
-def center_attempt(board, move):
+def capture_replies(board, move):
     if move not in board.legal_moves:
         return None
     board.push(move)
@@ -175,7 +175,7 @@ def check_entry(attacker, line, setup_length, push, candidates, expected):
             elif any(board.generate_legal_captures()):
                 raise ValueError(f"Earlier capture at {board.fen()}")
             if i < len(moves) - 2 and (setup_length is None or i <= setup_length):
-                choices = center_attempt(board, push)
+                choices = capture_replies(board, push)
                 if (choices is not None) != (i == setup_length):
                     raise ValueError(f"Unexpected timing of {push} at {board.fen()}")
         board.push(move)
@@ -212,6 +212,33 @@ def check_entry(attacker, line, setup_length, push, candidates, expected):
     print(f"{push} gives a capture avoiding immediate mate against all {expected} replies")
 
 
+def check_all_suggestions(attacker, line, expected):
+    board = chess.Board()
+    total = 0
+    moves = line.split()
+    for i, uci in enumerate(moves):
+        if board.is_game_over(claim_draw=True) or board.is_repetition(2):
+            raise ValueError(f"Premature ending or repetition at {board.fen()}")
+        move = board.parse_uci(uci)
+        if board.turn != attacker:
+            if i == len(moves) - 2:
+                if list(board.legal_moves) != [move] or not board.is_capture(move):
+                    raise ValueError(f"Expected one legal recapture at {board.fen()}")
+            else:
+                if any(board.generate_legal_captures()):
+                    raise ValueError(f"Premature capture at {board.fen()}")
+                for suggestion in list(board.legal_moves):
+                    if capture_replies(board, suggestion) is not None:
+                        raise ValueError(f"{suggestion} guarantees a capture at {board.fen()}")
+                    total += 1
+        board.push(move)
+    if not board.is_checkmate() or board.turn == attacker:
+        raise ValueError(f"Expected mate at {board.fen()}")
+    if total != expected:
+        raise ValueError(f"Expected {expected} legal suggestions, found {total}")
+    print(f"{chess.COLOR_NAMES[attacker]} mates after ruling out {total} suggestions")
+
+
 def main():
     for color, script, expected in [
         (chess.WHITE, "b2b4 b4b5 e2e4 f1c4 g1h3 h3g5 d1h5 h5f7 c4f7", 7),
@@ -223,6 +250,12 @@ def main():
         print(f"{chess.COLOR_NAMES[color]} mates on move nine in all {total} lines")
     check_repairs()
     check_limits()
+    check_all_suggestions(
+        chess.WHITE, "c2c3 g8h6 e2e3 b8c6 g1h3 a8b8 h3g5 b8a8 f1c4 a8b8 d1h5 b8a8 h5f7 h6f7 c4f7", 121,
+    )
+    check_all_suggestions(
+        chess.BLACK, "g1h3 e7e6 b1c3 c7c6 a1b1 g8h6 b1a1 h6g4 a1b1 f8c5 b1a1 d8h4 a1b1 h4f2 h3f2 c5f2", 143,
+    )
     check_entry(
         chess.WHITE, "e2e4 g8h6 f1c4 b8c6 g1h3 a8b8 h3g5 b8a8 d1h5 a8b8 h5f7 h6f7 c4f7", 5,
         chess.Move.from_uci("d7d5"),

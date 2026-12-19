@@ -113,8 +113,9 @@ tournament procedures):
 - `SolveChess.Contact.MateTwo` verifies a capture and a common mate after every reply.
 - `SolveChess.Contact.Deflect` and `Limit` check the revised defenses in separate builds.
 - `SolveChess.Entry.Necessary` proves that any forced win must survive losing a piece.
-- `SolveChess.Entry.Play` joins the opening to checked captures with 15 attackers left.
+- `SolveChess.Entry.Play` tests a defense based on checked captures with 15 attackers left.
 - `SolveChess.Entry.Rook` and `Center` test two choices before that capture in separate builds.
+- `SolveChess.Entry.Result` rules out the whole restriction in a separate build.
 - `SolveChess.ForwardExamples` replays a forced win after four opening plies.
 - `SolveChess.ExactComplete` proves completeness for exact tables closed under legal moves.
 - `SolveChess.PawnDefense` verifies an extracted 251-entry defense and proves a draw.

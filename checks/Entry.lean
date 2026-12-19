@@ -1,6 +1,7 @@
 import SolveChess.Entry.Rook
 import SolveChess.Entry.Center
 import SolveChess.Entry.Slow
+import SolveChess.Entry.Result
 
 /-! Check both routes from the initial state and the point of departure. -/
 
@@ -76,6 +77,14 @@ example (hi : Bounds.Upper) (ok : ∀ p, Bounds.UpperOK Bounds.noKeys .white hi 
 example (hi : Bounds.Upper) (ok : ∀ p, Bounds.UpperOK Bounds.noKeys .black hi p) :
     ¬ Entry.Covered .black (center .black) hi := Slow.black_attack.no_cover ok
 
+-- Even perfect bounds cannot repair a failure before the first capture.
+example (c : Color) (h : Contact.Hint) (base : Forward.Defenses) :
+    ¬ Entry.Covered c h (base.bound c) := Entry.no_cover (base.valid c)
+
+example (c : Color) (h : Contact.Hint) (hi : Bounds.Upper) :
+    ¬ ForcesAtLeastDraw c.opponent (play c h hi) initialState :=
+  fun safe => must_change safe (play_restricted c h hi)
+
 end EntryChecks
 
 /-- info: 'SolveChess.Entry.size' depends on axioms: [propext] -/
@@ -105,8 +114,8 @@ end EntryChecks
 /-- info: 'SolveChess.Entry.play' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms SolveChess.Entry.play
 
-/-- info: 'SolveChess.Entry.finish' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms SolveChess.Entry.finish
+/-- info: 'SolveChess.Entry.defend' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Entry.defend
 
 /-- info: 'SolveChess.Entry.Rook.white_attack' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms SolveChess.Entry.Rook.white_attack
@@ -131,3 +140,24 @@ end EntryChecks
 
 /-- info: 'SolveChess.Entry.answers_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms SolveChess.Entry.answers_sound
+
+/-- info: 'SolveChess.Entry.must_depart' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Entry.must_depart
+
+/-- info: 'SolveChess.Entry.denied' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Entry.denied
+
+/-- info: 'SolveChess.Entry.Delay.white_forced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Entry.Delay.white_forced
+
+/-- info: 'SolveChess.Entry.Delay.black_forced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Entry.Delay.black_forced
+
+/-- info: 'SolveChess.Entry.must_change' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Entry.must_change
+
+/-- info: 'SolveChess.Entry.play_restricted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Entry.play_restricted
+
+/-- info: 'SolveChess.Entry.no_cover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Entry.no_cover

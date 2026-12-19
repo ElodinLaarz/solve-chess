@@ -23,6 +23,25 @@ jobs:
           "$RUNNER_TEMP/board-tests/bin/python" -m pip install "chess==1.11.2"
           "$RUNNER_TEMP/board-tests/bin/python" tools/test_board.py -v
 
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: false
+          build: true
+          build-args: SolveChess.Entry.Rook --wfail
+      - name: Check the first capture by the defender and the limits of the plan
+        run: |
+          lake build SolveChess.Entry.Slow --wfail
+          lake build SolveChess.Entry.Center --wfail
+          lake build SolveChess.Entry.Result --wfail
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Entry.lean
+
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -71,12 +90,6 @@ jobs:
           lake build SolveChess.Contact.Deflect --wfail
           lake build SolveChess.Contact.Limit --wfail
           lake env lean -j1 -M2048 -DwarningAsError=true checks/Tactics.lean
-      - name: Check the first capture by the defender
-        run: |
-          lake build SolveChess.Entry.Rook --wfail
-          lake build SolveChess.Entry.Slow --wfail
-          lake build SolveChess.Entry.Center --wfail
-          lake env lean -j1 -M2048 -DwarningAsError=true checks/Entry.lean
       - name: Independently enumerate every attack against the exported policies
         run: |
           python3 -m venv "$RUNNER_TEMP/cut-tests"

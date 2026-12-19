@@ -1,4 +1,4 @@
-import SolveChess.Entry.Play
+import SolveChess.Entry.Pressure
 import SolveChess.Contact.Tactics
 
 /-! # A central pawn move before the rook moves

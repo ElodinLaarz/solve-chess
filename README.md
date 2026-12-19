@@ -28,6 +28,10 @@ For either color Lean proves that a winning strategy from move one
 must allow the defender to capture. On this line every legal capture
 at the first opportunity must leave a win for the attacker, now with
 15 pieces against 15 or 16. We count kings and pawns.
+The specific defense used in this proof eventually loses.
+[By move seven on some line](ROADMAP.md#can-any-immediate-capture-threat-rescue-the-plan),
+any non-losing strategy must play a different quiet move even though
+the opponent can still deny a capture.
 
 [The earlier capture proof](ROADMAP.md#can-the-defense-last-until-a-capture)
 also rules out every defense that insists on restoring the specified
@@ -289,7 +293,7 @@ complete draw for every position in the family.
 | [Contact](SolveChess/Contact/Necessary.lean) and [continuations](SolveChess/Contact/Criterion.lean) | Defend to a capture and reduce each remaining game to a position at clock zero |
 | [Restricted defenses](SolveChess/Contact/Choice.lean) and [counterchecks](SolveChess/Contact/Counter.lean) | Rule out a family of strategies and identify two open 30-piece games |
 | [Replacing losing captures](SolveChess/Contact/Preserve.lean) and [limits](SolveChess/Contact/Limit.lean) | Preserve successful defenses, exclude every such revision of two failed policies and solve a 24-piece game |
-| [Losing a piece](SolveChess/Entry/Necessary.lean) and [playing from bounds](SolveChess/Entry/Play.lean) | Reduce the defense to one verified capture per opportunity with 15 attackers left afterward |
+| [Losing a piece](SolveChess/Entry/Necessary.lean) and [the limit of immediate threats](SolveChess/Entry/Result.lean) | Prove a forced win must survive losing a piece and a non-losing defense must deviate early |
 | [Shelter cuts](SolveChess/Shelter/Cuts.lean) | Check continuation requests after two successive opening policies |
 | [Forward](SolveChess/Forward.lean) | Search for attacks and defenses under explicit depth and node limits |
 | [ForwardExamples](SolveChess/ForwardExamples.lean) | A forced mate from a legal four-ply prefix and a restriction on Black's opening strategy |
