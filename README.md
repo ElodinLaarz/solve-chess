@@ -9,12 +9,17 @@ player can follow from the first move. Proving the outcome alone would be an
 *ultra-weak solution*. A *strong solution* would also give optimal play from
 every legal position.
 
-**[We can remove evolving repetition history from the search.](HISTORY.md)**
-From the opening, the search needs only the position and halfmove clock.
-From a game already in progress, it also uses a fixed set of previously
-repeated positions and checks claims at the root. The opening result
-remains unknown. The [research plan](PLAN.md) explains how to test
-whether these reductions can scale.
+**[Read the roadmap for the whole proof.](ROADMAP.md)** The opening result
+remains unknown. Lean proves we can split the search at every pawn move
+or capture. A win needs one set of positions that the attacker can keep
+reaching until mate. A draw needs two defenses that keep reaching safe
+positions or end the game without losing. We can already play from
+checked tables. The open problem is finding a compact proof that covers
+the opening and every required reply.
+
+The [history reduction](HISTORY.md) explains why the opening search can
+use only the position and halfmove clock. The [research plan](PLAN.md)
+describes experiments to test whether our methods can scale.
 
 **[A proposed solution can be checked one position at a time.](BOUNDS.md)**
 A table gives each position a bound on the last halfmove clock at which
@@ -132,7 +137,9 @@ clock 98 first because we expect a short win. Both produce the same
 ### Bound tables
 
 [`Table.checkLower` and `Table.checkUpper`](SolveChess/BoundTable.lean)
-compare each stored bound with the bounds one move away.
+compare each stored bound with the bounds one move away. They also
+require the index to find every stored entry, so an accepted table
+proves each bound it stores.
 [`lower_sound` and `upper_sound`](SolveChess/Bounds.lean) prove that an
 accepted table agrees with `Frozen.wins`. A lower bound certifies a win
 and an upper bound certifies a defense. [`Bounds.attack` and `Bounds.defend`](SolveChess/BoundPlay.lean)
@@ -163,12 +170,13 @@ White's guarantee from the [lone-king rule](BOUNDS.md#rules-beside-tables) and
 returns a complete draw.
 
 `lake exe endings P` solves the pawn ending with every promotion and
-checks all 1,952,808 positions with [`Table.exactOkWith`](SolveChess/Exact.lean).
-[Every three-piece ending](BOUNDS.md#every-three-piece-ending) passes.
-`Table.exact_ok` proves that an accepted table gives the exact last
-winning clock, and `Table.solveLone` turns each stored position into a
-complete solution. The run itself is compiled code, so it tests the
-tables without certifying them.
+checks all 1,953,019 positions with [`Table.exactEntryOk`](SolveChess/Exact.lean).
+[Every three-piece ending](BOUNDS.md#every-three-piece-ending) passes,
+with castling rights included. `Table.exact_ok` proves that an accepted
+table gives the exact last winning clock. `Table.solveLone` turns a
+stored position into a complete solution when Black has only a king,
+the position is not checkmate and the game starts there. The run itself
+is compiled code, so it tests the tables without certifying them.
 
 ### Defensive certificates
 
@@ -216,6 +224,9 @@ complete draw for every position in the family.
 | [Corner](SolveChess/Corner.lean) | Proofs for the prescribed and automatically generated corner defenses |
 | [Frozen](SolveChess/Frozen.lean) | Reference search and strategies with a fixed repetition set |
 | [FrozenPlay](SolveChess/FrozenPlay.lean) | Soundness, completeness, strategy translations and executable solver |
+| [Phase](SolveChess/Phase.lean) | Necessary and sufficient conditions for a win or defense using phases of at most 100 plies |
+| [PhaseBounds](SolveChess/PhaseBounds.lean) | Construction of phase covers from local bounds and finite defense checks |
+| [Roadmap](SolveChess/Roadmap.lean) | First-move obligations for each outcome and the length bound on reduced search paths |
 | [ClockProfile](SolveChess/ClockProfile.lean) | Clock monotonicity, one-byte encoding and boundary verification |
 | [ClockExamples](SolveChess/ClockExamples.lean) | One queen ending classified for all clocks and histories |
 | [Bounds](SolveChess/Bounds.lean) | Lower and upper bounds on the last winning clock, with local conditions and soundness |

@@ -131,8 +131,15 @@ bound in place of the searched cutoff.
 A [`Table`](SolveChess/BoundTable.lean) stores entries and a function
 that proposes an index for a key. A lookup counts only if the stored key
 equals the requested key. A hash table or any other index can therefore
-be used without proving anything about it. A wrong index can only lose
-entries, which makes the check fail.
+be used without proving anything about it. A wrong index can only hide
+entries.
+
+The checks also require the index to find every stored entry with its own
+bound. Without that, an entry the index never returns would be skipped,
+and a table could pass while proving nothing about it. With it,
+`entry_wins` and `entry_fails` cover every entry of an accepted table.
+A table holding two different bounds for one key is rejected for the
+same reason.
 
 Keys are compared square by square with `sameKey`. The derived equality
 test transports a proof along the board equality. The kernel cannot
@@ -180,27 +187,42 @@ the result. A family is closed under captures and promotions. For a white
 pawn it holds the pawn ending, the four endings a promotion can reach and
 the bare kings.
 
+A family lists both turns of every placement in which the side that just
+moved is not in check, with every set of castling rights the board can
+hold. Only a rook ending has such rights. A king on e1 with a rook on a1
+or h1 adds 211 positions to it. No en passant capture exists with three
+pieces. The run stops if any legal move leaves the listed positions.
+
 **The solver is not trusted.** It iterates the bound equations until
-nothing changes. [`Table.exactOkWith`](SolveChess/Exact.lean) then checks
-every entry, and `exact_ok` proves that an accepted table is a valid
-lower bound and a valid upper bound at once. Each stored number is
-therefore exact. By `exact_value` the attacker wins at a clock exactly
-when the clock is below the number. `solveLone` turns any stored position
-into a complete solution at every clock.
+nothing changes. [`Table.exactEntryOk`](SolveChess/Exact.lean) then checks
+every entry. The index must find the entry with its own number, and the
+number must satisfy both local conditions. `exact_ok` proves that an
+accepted table is a valid lower bound and a valid upper bound at once.
+Each stored number is therefore exact. By `exact_entry` the attacker wins
+from a stored position at a clock exactly when the clock is below its
+number.
+
+`solveLone` turns a stored position into a complete solution at every
+clock under three conditions. Black has only a king, the position is not
+checkmate, and the game starts there with no earlier occurrences. Other
+histories need the conditions of `Table.attack_wins` and
+`Table.defend_safe`.
 
 One local run on 24 threads gave these results. Positions count both turns.
 
 | Family | Positions | Won, attacker to move | Won, defender to move | Mates | Check time | Entries per second |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| KQK and KK | 375,676 | 144,508 | 200,896 | 364 | 13.0 s | 28,900 |
-| KRK and KK | 406,336 | 175,168 | 201,700 | 216 | 10.1 s | 40,300 |
-| KBK and KK | 424,452 | 0 | 0 | 0 | 9.0 s | 47,300 |
-| KNK and KK | 436,664 | 0 | 0 | 0 | 8.3 s | 52,800 |
-| KPK, KQK, KRK, KBK, KNK and KK | 1,952,808 | 444,636 | 500,200 | 580 | 49.9 s | 39,100 |
-| The same family with a black pawn | 1,952,808 | 444,636 | 500,200 | 580 | 49.4 s | 39,500 |
+| KQK and KK | 375,676 | 144,508 | 200,896 | 364 | 13.6 s | 27,700 |
+| KRK and KK | 406,547 | 175,265 | 201,808 | 216 | 10.2 s | 39,800 |
+| KBK and KK | 424,452 | 0 | 0 | 0 | 9.1 s | 46,500 |
+| KNK and KK | 436,664 | 0 | 0 | 0 | 8.5 s | 51,600 |
+| KPK, KQK, KRK, KBK, KNK and KK | 1,953,019 | 444,733 | 500,308 | 580 | 50.6 s | 38,600 |
+| The same family with a black pawn | 1,953,019 | 444,733 | 500,308 | 580 | 50.1 s | 39,000 |
 
 - **Every position is accepted.** Each run also raises one bound by one
-  and confirms that the check rejects the copy.
+  and confirms that the check rejects the copy. It confirms that the
+  index shows the changed entry, and that an index hiding every entry is
+  rejected.
 - **The longest wins match the known values.** With White to move and no
   capture or pawn move available, a bound of `102 - 2d` means mate in `d`
   moves for `d` of at least 2. The smallest positive bounds are 82 with
@@ -209,6 +231,8 @@ One local run on 24 threads gave these results. Positions count both turns.
   such positions have a positive bound.
 - **A lone bishop or knight never wins.** Every position in those two
   endings has bound zero and none is a mate.
+- **A castling right rarely matters.** Of the 211 rook positions with a
+  right, 205 are wins. White is to move in 97 of them and wins all 97.
 - **The mirror family agrees.** Solving for Black with a black pawn
   reproduces every count.
 - **The side with the lone king never wins.** That follows from the
@@ -247,8 +271,17 @@ reference conditions and no entries outside the set.
 
 | Start | Result | Reachable keys N | Certificate C | log C / log N |
 | --- | --- | ---: | ---: | ---: |
-| Ke1 and Pd2 against Ke8, White to move | White wins below clock 92 | 1,449,714 | 5,658 | 0.61 |
-| Ke1 and Pa4 against Ka8, Black to move | Draw | 1,436,454 | 251 | 0.39 |
+| Ke1 and Pd2 against Ke8, White to move | White wins below clock 92 | 818,905 | 5,658 | 0.63 |
+| Ke1 and Pa4 against Ka8, Black to move | Draw | 805,449 | 251 | 0.41 |
+
+**`N` is an upper bound on the keys a game can reach.** It counts the
+keys reachable from the start in the position graph, and the walk stops
+where the game has ended on the board. That means checkmate, stalemate,
+bare kings, and a lone bishop or knight, which a promotion can leave.
+The walk ignores the clock, repetition and any other dead position, so
+a real game may reach fewer keys. The solver's own graph plays on after
+a promotion to a bishop or knight. It holds 1,449,714 and 1,436,454 keys
+from these starts.
 
 | Kings and a white d-pawn | The corner defense |
 | --- | --- |
@@ -259,7 +292,9 @@ clock up to 91. On the right the 251 entries are Black's defense. White's
 guarantee needs no entries, because Black has only a king.
 
 The holder plays the first move the table accepts, so each `C` is an
-upper bound on the smallest certificate. The [corner table](PLAN.md#calibrate-the-checker-on-the-corner-defense)
+upper bound on the smallest certificate. `C` still counts entries after
+a promotion to a bishop or knight, because the checker has no rule yet
+for those dead positions. The [corner table](PLAN.md#calibrate-the-checker-on-the-corner-defense)
 covers the whole family with 1,910 rows. One start needs 251.
 
 ### How one pass suffices
@@ -299,7 +334,9 @@ can evaluate.
 
 Run the [standard checks](PLAN.md#reproduce-the-checks). The library build
 has the kernel check both queen tables. `lake exe planChecks` also rejects
-three corrupted tables and plays both strategies against every reply.
+five bad tables and plays both strategies against every reply. Three of
+the five hold a wrong or missing bound. The other two hide an entry from
+the index.
 
 ```sh
 lake exe endings Q

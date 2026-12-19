@@ -165,6 +165,13 @@ def checkBounds : IO Unit := do
     (⟨applyMove BoundExamples.root m, 99⟩ : Bounds.Entry)
   let low := Bounds.Table.ofList (⟨BoundExamples.root, 97⟩ :: replies)
   check (!low.checkUpper empty .white) "An upper bound one too low was accepted"
+  -- An index that finds nothing would hide this entry from both checks.
+  let hidden : Bounds.Table := ⟨#[⟨BoundExamples.root, 999⟩], fun _ => none⟩
+  check (!hidden.checkLower empty .white && !hidden.checkUpper empty .white)
+    "A table whose index hides its only entry was accepted"
+  -- The scan finds the first entry for a key, so the second one is hidden.
+  let twice := Bounds.Table.ofList (BoundExamples.winTable.entries.toList ++ [⟨BoundExamples.root, 1⟩])
+  check (!twice.checkLower empty .white) "A second entry for the root with another bound was accepted"
   let attack := Bounds.attack empty .white BoundExamples.winTable.lower
   for clock in [0, 50, 97] do
     let s := fresh BoundExamples.root clock
@@ -183,7 +190,7 @@ def checkBounds : IO Unit := do
     let next := stepState draw a
     check (drawingReply next (defend next)) s!"Invalid table defense after {repr a}"
   let elapsed := (← IO.monoMsNow) - begin
-  IO.println s!"Bound tables: 4 and 28 entries accepted, 3 corrupted tables rejected, play checked in {elapsed} ms"
+  IO.println s!"Bound tables: 4 and 28 entries accepted, 5 bad tables rejected, play checked in {elapsed} ms"
 
 /-! ## Rules beside tables. Play the queen draw from both sides. -/
 
@@ -203,7 +210,24 @@ def checkRules : IO Unit := do
   let lone := (legalMoves BoundExamples.root).all fun m =>
     Bounds.loneKing .black (applyMove BoundExamples.root m) == 0
   check lone "A White move gave Black a second piece"
+  -- One proof can need another to discharge a move. Split the first entry
+  -- off each example table and let the remaining entries serve as the rule.
+  let split (name : String) (entries : List Bounds.Entry) (alone : Bounds.Table → Bool)
+      (beside : Bounds.Table → (Position → Nat) → Bool)
+      (read : Bounds.Table → Position → Nat) : IO Unit := do
+    let first := Bounds.Table.ofList (entries.take 1)
+    let rest := Bounds.Table.ofList (entries.drop 1)
+    let fewer := Bounds.Table.ofList (entries.drop 2)
+    check (!alone first) s!"{name}: the first entry passed without its support"
+    check (alone rest) s!"{name}: the supporting entries were rejected"
+    check (beside first (read rest)) s!"{name}: the first entry was rejected beside its support"
+    check (!beside first (read fewer)) s!"{name}: the first entry passed with one supporting entry missing"
+  split "Lower" BoundExamples.winTable.entries.toList (·.checkLower empty .white)
+    (fun t rule => t.checkLowerWith empty .white rule) (·.lower)
+  split "Upper" BoundExamples.drawTable.entries.toList (·.checkUpper empty .white)
+    (fun t rule => t.checkUpperWith empty .white rule) (·.upper)
   IO.println "Rules: the lone-king bound and the 28-entry table give both sides of the draw at 98."
+  IO.println "Rules: each example table's first entry passes only beside all of its supporting entries."
 
 /-! ## Corner defense. Enumerate boards and turns, ignoring draw counters. -/
 
