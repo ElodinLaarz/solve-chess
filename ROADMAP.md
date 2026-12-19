@@ -132,7 +132,7 @@ opponent will cooperate in reaching an endgame.
 [PR 9](https://github.com/ElodinLaarz/solve-chess/pull/9) through [PR 13](https://github.com/ElodinLaarz/solve-chess/pull/13) were
 under review when this roadmap was updated. See the
 [module index](README.md#modules) for the current implementation.
-The code links below record the revisions we tested. The
+The code links below record the revisions reviewed here. The
 [checks in PR 8](#what-would-we-release) cover the phase reduction
 independently of those PRs.
 
@@ -200,11 +200,17 @@ kings. Lean's kernel checked the general theorem. Certifying that
 particular large table still requires a proof that it passed.
 
 Two checks matter before claiming full coverage. The [standalone rook enumeration](https://github.com/ElodinLaarz/solve-chess/pull/11#issuecomment-7856528891)
-omits positions with castling rights. A promoted rook cannot acquire
+in the measured revision omitted positions with castling rights.
+A promoted rook cannot acquire
 those rights, so the pawn experiment is unaffected by this omission.
-An inaccessible row can pass the local check because a missing key
-makes no claim. Verify that each input row and the requested root
-[return the intended bound](https://github.com/ElodinLaarz/solve-chess/pull/9#issuecomment-7856524204).
+
+The [original index check](https://github.com/ElodinLaarz/solve-chess/pull/9#issuecomment-7856524204)
+could silently skip an inaccessible row. The revised [table checks][BoundTable.lean]
+in PR 9 and [combined checks][BoundRules.lean] in PR 10 require every
+stored entry to return its own bound. PR 10 also tests that removing
+a required supporting row breaks the proof. Apply that same standard
+to every extracted certificate and check that it covers the requested
+root. Even a valid table can omit the position we want to solve.
 
 [PR 12](https://github.com/ElodinLaarz/solve-chess/pull/12) extracts the part of a table needed for one
 start. The player making the guarantee picks one move and the opponent
@@ -249,12 +255,13 @@ different first acceptable move can change the size of the proof.
 
 <!-- As each module lands on main, switch its link below to the
      relative file path. Keep measured timings tied to the tested revision. -->
-[Bounds.lean]: https://github.com/ElodinLaarz/solve-chess/blob/c38b74d3ccba1a304c7fcac4f433758b71f83feb/SolveChess/Bounds.lean
-[BoundPlay.lean]: https://github.com/ElodinLaarz/solve-chess/blob/c38b74d3ccba1a304c7fcac4f433758b71f83feb/SolveChess/BoundPlay.lean
-[BoundExamples.lean]: https://github.com/ElodinLaarz/solve-chess/blob/c38b74d3ccba1a304c7fcac4f433758b71f83feb/SolveChess/BoundExamples.lean
+[BoundTable.lean]: https://github.com/ElodinLaarz/solve-chess/blob/d7aa024952db61ee01fe92cdbbc3caefaf5db746/SolveChess/BoundTable.lean
+[Bounds.lean]: https://github.com/ElodinLaarz/solve-chess/blob/d7aa024952db61ee01fe92cdbbc3caefaf5db746/SolveChess/Bounds.lean
+[BoundPlay.lean]: https://github.com/ElodinLaarz/solve-chess/blob/d7aa024952db61ee01fe92cdbbc3caefaf5db746/SolveChess/BoundPlay.lean
+[BoundExamples.lean]: https://github.com/ElodinLaarz/solve-chess/blob/d7aa024952db61ee01fe92cdbbc3caefaf5db746/SolveChess/BoundExamples.lean
 [checker-limits]: https://github.com/ElodinLaarz/solve-chess/blob/ae4958bf9309a1d652cd5e04b7f9cb40b3cdfce6/BOUNDS.md#limits
-[BoundRules.lean]: https://github.com/ElodinLaarz/solve-chess/blob/92a4490b08b3f01afdc8b50eeaca1f939f522597/SolveChess/BoundRules.lean
-[DrawExamples.lean]: https://github.com/ElodinLaarz/solve-chess/blob/92a4490b08b3f01afdc8b50eeaca1f939f522597/SolveChess/DrawExamples.lean
+[BoundRules.lean]: https://github.com/ElodinLaarz/solve-chess/blob/7efb243660a762ed68f4dd61f644207ab9501b04/SolveChess/BoundRules.lean
+[DrawExamples.lean]: https://github.com/ElodinLaarz/solve-chess/blob/7efb243660a762ed68f4dd61f644207ab9501b04/SolveChess/DrawExamples.lean
 [Exact.lean]: https://github.com/ElodinLaarz/solve-chess/blob/ae4958bf9309a1d652cd5e04b7f9cb40b3cdfce6/SolveChess/Exact.lean
 [FastMoves.lean]: https://github.com/ElodinLaarz/solve-chess/blob/419f5ac5c5998284b3f1bfec37fd6a54da185324/SolveChess/FastMoves.lean#L1554-L1565
 [endgame-timings]: https://github.com/ElodinLaarz/solve-chess/blob/419f5ac5c5998284b3f1bfec37fd6a54da185324/BOUNDS.md#every-three-piece-ending
