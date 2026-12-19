@@ -23,6 +23,12 @@ family of boards by specifying just the pieces needed to protect the
 king. A separate search and independent replay found replies that also
 survive the fifth attack. That extension still needs kernel verification.
 
+**[A forced win must survive a capture.](ROADMAP.md#can-the-defense-last-until-a-capture)**
+For either color we can defend until a capture and pass the remaining
+game to another strategy. Lean proves exactly when this can work.
+It also rules out every defense that insists on restoring the specified
+knight formation until a capture, even with unrestricted play afterward.
+
 **[A pawn wall can end the game with 20 pieces still on the board.](ROADMAP.md#when-does-a-pawn-wall-end-the-game)**
 Lean proves that no legal sequence can reach mate in a family of locked
 positions. Two games from the opening reach the same piece placement,
@@ -273,6 +279,8 @@ complete draw for every position in the family.
 | [Join](SolveChess/Horizon/Join.lean) and [Cuts](SolveChess/Horizon/Cuts.lean) | Transfer play to checked defenses after a fixed number of plies and check transposed paths |
 | [Extend](SolveChess/Horizon/Extend.lean) | Test one more defensive move and all attacking replies at each endpoint |
 | [Shelter](SolveChess/Shelter/Play.lean) and [Result](SolveChess/Shelter/Result.lean) | Prove king safety on partially specified boards and rule out forced mate by either fourth move |
+| [Contact](SolveChess/Contact/Necessary.lean) and [continuations](SolveChess/Contact/Criterion.lean) | Defend to a capture and reduce each remaining game to a position at clock zero |
+| [Restricted defenses](SolveChess/Contact/Choice.lean) and [counterchecks](SolveChess/Contact/Counter.lean) | Rule out a family of strategies and identify two reachable 30-piece positions that need continuations |
 | [Shelter cuts](SolveChess/Shelter/Cuts.lean) | Check continuation requests after two successive opening policies |
 | [Forward](SolveChess/Forward.lean) | Search for attacks and defenses under explicit depth and node limits |
 | [ForwardExamples](SolveChess/ForwardExamples.lean) | A forced mate from a legal four-ply prefix and a restriction on Black's opening strategy |

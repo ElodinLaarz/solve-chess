@@ -61,11 +61,17 @@ jobs:
         run: |
           lake build SolveChess.Shelter.Result --wfail
           lake env lean -j1 -M2048 -DwarningAsError=true checks/Shelter.lean
+      - name: Check the opening defense through the first capture
+        run: |
+          lake build SolveChess.Contact.Choice --wfail
+          lake build SolveChess.Contact.Counter --wfail
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Contact.lean
       - name: Independently enumerate every attack against the exported policies
         run: |
           python3 -m venv "$RUNNER_TEMP/cut-tests"
           "$RUNNER_TEMP/cut-tests/bin/python" -m pip install "chess==1.11.2"
           "$RUNNER_TEMP/cut-tests/bin/python" checks/cuts.py
+          "$RUNNER_TEMP/cut-tests/bin/python" checks/contact.py
       - name: Check the fifth attack against the exported shelter defenses
         if: github.event_name == 'workflow_dispatch'
         run: |

@@ -30,6 +30,8 @@ import SolveChess.Forward
 import SolveChess.Frontier
 import SolveChess.Horizon.Extend
 import SolveChess.Shelter.Cuts
+import SolveChess.Contact.Criterion
+import SolveChess.Contact.Refute
 import SolveChess.ForwardExamples
 import SolveChess.ExactComplete
 import SolveChess.PawnDefense
@@ -100,6 +102,10 @@ tournament procedures):
 - `SolveChess.Shelter.Play` rules out immediate mate on a family of partially specified boards.
 - `SolveChess.Shelter.Cuts` checks continuations after changing defenses.
 - `SolveChess.Shelter.Result` verifies both fourth-move bounds in a separate build.
+- `SolveChess.Contact.Necessary` forces any opening win to survive a capture.
+- `SolveChess.Contact.Criterion` characterizes when the defense has a non-losing continuation.
+- `SolveChess.Contact.Refute` checks attacks against whole families of defenses.
+- `SolveChess.Contact.Choice` and `Counter` test the knight defense in separate builds.
 - `SolveChess.ForwardExamples` replays a forced win after four opening plies.
 - `SolveChess.ExactComplete` proves completeness for exact tables closed under legal moves.
 - `SolveChess.PawnDefense` verifies an extracted 251-entry defense and proves a draw.

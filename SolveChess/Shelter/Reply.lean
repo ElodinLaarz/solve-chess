@@ -36,9 +36,9 @@ private theorem canTake.pseudo (ok : canTake c X s t k)
 
 /-- A recapture replaces the attacker on the destination. The board
     before the attacker arrived already has the attacker's source erased. -/
-theorem canTake.reply (ok : canTake c X s t k) (fit : Fits c b X) (loc : Located c b)
+theorem canTake.legal (ok : canTake c X s t k) (fit : Fits c b X) (loc : Located c b)
     (side : p.sideToMove = c.opponent) (update : p.board = b.set t (some ⟨c, j⟩))
-    (legal : ¬ InCheck p.board c) : ¬ Mate c p := by
+    (legal : ¬ InCheck p.board c) : IsLegalMove p ⟨s, t, none⟩ := by
   have strike := ok.attacks p.board
   have src : p.board s = some ⟨c.opponent, k⟩ := by
     rw [update, Board.set_ne _ _ strike.1]
@@ -60,12 +60,15 @@ theorem canTake.reply (ok : canTake c X s t k) (fit : Fits c b X) (loc : Located
     by_cases e : u = s
     · simp [e]
     rw [Board.set_ne _ _ e, Board.set_ne _ _ e, Board.set_ne _ _ eq]
-  intro mate
-  apply mate.1.2
-  refine ⟨_, ok.pseudo side src dst enemy, ?_⟩
+  refine ⟨ok.pseudo side src dst enemy, ?_⟩
   rw [after, side]
   exact ((fit.put s none).put t _).safe
     ((loc.set s (by simp)).set t (by simp [ne])) ok.2.2.2.2.2
+
+theorem canTake.reply (ok : canTake c X s t k) (fit : Fits c b X) (loc : Located c b)
+    (side : p.sideToMove = c.opponent) (update : p.board = b.set t (some ⟨c, j⟩))
+    (legal : ¬ InCheck p.board c) : ¬ Mate c p :=
+  fun mate => mate.1.2 ⟨_, ok.legal fit loc side update legal⟩
 
 theorem flank_legal (fit : Fits c p.board (ready c)) (loc : Located c p.board)
     (side : p.sideToMove = c.opponent) :

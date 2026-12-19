@@ -25,6 +25,7 @@ can stop at positions the smaller defenses already cover.
 | Local verification | Check proposed moves and replies one step at a time | [Soundness and playable strategies](#from-a-local-bound-to-a-playable-strategy) proved in PRs 9 and 10 |
 | Small games | Extract and independently certify the proof for one start | Verified the [one-pawn](SolveChess/PawnDefense.lean) and [two-pawn](SolveChess/Duel/Proof.lean) draws. The extracted win still needs kernel replay |
 | Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fourth move](#how-soon-could-a-forced-win-end). Both sides still need continuations |
+| Capture | Survive until the number of pieces falls | [Proved from move one for both colors](#can-the-defense-last-until-a-capture). The continuation can use a fresh history |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
 | Coverage | Exhibit a compact proof that includes the opening and survives every required reply | **Open. This is the main gap.** |
 | Delivery | Name the result, run the strategies and independently check their guarantees | Open |
@@ -416,6 +417,108 @@ lake build cuts --wfail
 lake env lean -j1 -M2048 -DwarningAsError=true checks/Horizon.lean
 lake exe cuts --rows > .lake/cuts.tsv
 uv run checks/cuts.py
+```
+
+### Can the defense last until a capture?
+
+**Yes, for either color.** [Lean proves](SolveChess/Contact/Necessary.lean)
+that every forced win from move one must still be a forced win in a
+live game with fewer than 32 pieces. This holds against every choice of
+preferences in the defense below. A pawn move can reset the clock
+without ending the defense. Even the capture that first takes play
+outside the defense cannot deliver mate.
+
+The [guard](SolveChess/Contact/Patrol.lean) adds two squares for the
+other knight to the [king shelter](SolveChess/Shelter/Pattern.lean).
+The attacker moves next and there is no en passant target. The
+pattern restricts 16 squares. The other 48 can hold any pieces
+except an extra defending king. Against every legal attack the king
+survives the move. After each noncapture the defender can either
+make a capture or restore the pattern. The proof applies again
+after restoration, with no fixed move limit.
+
+The [policy](SolveChess/Contact/Keys.lean) also accepts a different
+quiet move if it survives every immediate attack and leaves a reply
+after every noncapture. It can keep playing after a capture when this
+test still passes. When possible, the defender claims a draw now or
+by declaring the selected move.
+
+#### Which positions need a continuation?
+
+An [exit](SolveChess/Contact/Exit.lean) is the first ongoing state
+outside the policy's safety test. Every exit follows a capture.
+With the defender to play, no legal capture or restoration is
+available. With the attacker to play, at least one move either mates
+or leaves the defender without a capture or restoration after a
+noncapture.
+
+[Each capture removes exactly one piece](SolveChess/Contact/Count.lean),
+including en passant and promotion captures. As a result, no earlier
+key can ever recur. We can [discard the entire preceding history](SolveChess/Contact/Fresh.lean)
+and start each exit with clock zero and one copy of its key. The proof
+preserves future claims by intended move as well as immediate claims.
+It also translates strategies that read the full history.
+
+For fixed preferences, [`exact_criterion`](SolveChess/Contact/Criterion.lean)
+gives a necessary and sufficient condition for a non-losing continuation.
+Check each exit with the empty repetition set and clock zero. The
+attacker must have no forced win at any of them. One losing exit rules out those
+preferences. Two successful covers, one per color, would give a
+playable draw via [`finish`](SolveChess/Contact/Join.lean) using checked
+bounds. **Neither cover has been established.**
+
+#### Why allow quiet moves outside the guard?
+
+Suppose the defender insists on a capture or the complete guard while
+all 32 pieces remain, then plays freely. [Both colors lose under this
+restriction](SolveChess/Contact/Choice.lean). The attacker advances the
+b-pawn twice, limiting the defender's pawn to one advance, then brings
+a bishop, knight and queen to bear on the same pawn beside the king.
+
+| Black defending, White plays `Qxf7+` | White defending, Black plays `Qxf2+` |
+| --- | --- |
+| ![White queen and bishop attack f7, also guarded by the white knight on g5.](docs/boards/guard-black.svg) | ![Black queen and bishop attack f2, also guarded by the black knight on g4.](docs/boards/guard-white.svg) |
+
+Both examples have clock nine and one occurrence. The guarding knight
+has to take the queen. The bishop then mates on the attacker's ninth
+move. [Lean replays the attacks](SolveChess/Contact/Overload.lean)
+against all seven Black lines and eight White lines, including all
+legal replies after the queen sacrifice. An [independent replay](checks/contact.py)
+counts the lines with python-chess. [The proof](SolveChess/Contact/Refute.lean)
+also rules out an earlier automatic draw or a claim with any intended
+move, including a move outside the restriction.
+
+#### What happens if the other knight develops toward the center?
+
+[These replies](SolveChess/Contact/Counter.lean) interrupt the attacks
+above. The defender takes the c-pawn with check. The attacker's next
+planned move would leave the king in check.
+
+| Black can play `Nxc2+` at clock two | White can play `Nxc7+` at clock zero |
+| --- | --- |
+| ![Black knight on b4 can take c2 with check.](docs/boards/counter-black.svg) | ![White knight on b5 can take c7 with check.](docs/boards/counter-white.svg) |
+
+The attacker can take that knight with the queen. The first capture
+stays inside the defense. The second leaves it. Each position below
+has 30 pieces, clock zero and one occurrence. The defending side
+has given up a knight for a pawn.
+
+| Black to move after `Qxc2` | White to move after `Qxc7` |
+| --- | --- |
+| ![Black to move after White captured the knight on c2.](docs/boards/exit-black.svg) | ![White to move after Black captured the knight on c7.](docs/boards/exit-white.svg) |
+
+The search through seven plies found no certificate for either
+continuation. A proved loss at either position would eliminate the
+corresponding preference. A successful defense here would still
+leave all the other exits to check.
+
+```sh
+lake build SolveChess.Contact.Choice --wfail
+lake build SolveChess.Contact.Counter --wfail
+lake env lean -j1 -M2048 -DwarningAsError=true checks/Contact.lean
+uv run checks/contact.py
+lake exe opening 7 1000000 b2b4 g8h6 b4b5 b8c6 e2e4 c6b4 f1c4 b4c2 d1c2
+lake exe opening 7 1000000 g1h3 b7b5 b1c3 b5b4 c3b5 e7e5 b5c7 d8c7
 ```
 
 ### Run the opening search
