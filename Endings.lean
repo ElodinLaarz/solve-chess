@@ -202,28 +202,50 @@ partial def play (c : Color) (t : Table) (s : GameState) (plies : Nat) : Option 
         if t.lower (applyMove s.position m) < t.lower (applyMove s.position a) then m else a) first
       if CanClaimDrawAfter s best then none else play c t (stepState s best) (plies + 1)
 
-/-- Read the placement and turn fields of a FEN, such as `4k3/8/8/8/8/8/3P4/4K3 w`. -/
-def parseStart (text : String) : Option Position :=
-  match text.splitOn " " with
-  | rows :: turn :: _ =>
+/-- Read the placement and turn fields of a FEN, such as `4k3/8/8/8/8/8/3P4/4K3 w`.
+    Anything else is an error. The start has no castling rights and no
+    en passant target, so later fields may only be `-` or move numbers. -/
+def parseStart (text : String) : Except String Position := do
+  let bad (why : String) : Except String Position := .error s!"Cannot read the start \"{text}\": {why}"
+  match (text.splitOn " ").filter (· != "") with
+  | rows :: turn :: rest =>
+    unless turn == "w" || turn == "b" do return ← bad s!"the turn must be w or b, not {turn}"
+    unless rest.all fun field => field == "-" || field.all Char.isDigit do
+      return ← bad "castling rights and en passant targets are not supported"
     let ranks := rows.splitOn "/"
-    if ranks.length != 8 then none
-    else
-      let cells := Id.run do
-        let mut cells : Array (Option Piece) := Array.replicate 64 none
-        for (row, r) in ranks.zipIdx do
-          let mut file := 0
-          for ch in row.toList do
-            if ch.isDigit then file := file + (ch.toNat - '0'.toNat)
-            else
-              let piece : Option Piece :=
-                if ch.toLower == 'k' then some ⟨if ch.isUpper then .white else .black, .king⟩
-                else parsePiece ch
-              cells := cells.set! ((7 - r) * 8 + file) piece
-              file := file + 1
-        return cells
-      some ⟨boardOf cells, if turn == "w" then .white else .black, .none, none⟩
-  | _ => none
+    unless ranks.length == 8 do return ← bad s!"expected 8 ranks, found {ranks.length}"
+    let mut cells : Array (Option Piece) := Array.replicate 64 none
+    for (row, r) in ranks.zipIdx do
+      let mut file := 0
+      for ch in row.toList do
+        if ch.isDigit then file := file + (ch.toNat - '0'.toNat)
+        else
+          let piece : Option Piece :=
+            if ch.toLower == 'k' then some ⟨if ch.isUpper then .white else .black, .king⟩
+            else parsePiece ch
+          unless piece.isSome do return ← bad s!"unknown piece {ch}"
+          unless file < 8 do return ← bad s!"rank {8 - r} is too long"
+          cells := cells.set! ((7 - r) * 8 + file) piece
+          file := file + 1
+      unless file == 8 do return ← bad s!"rank {8 - r} covers {file} files"
+    let count (piece : Piece) := (cells.filter (· == some piece)).size
+    unless count ⟨.white, .king⟩ == 1 && count ⟨.black, .king⟩ == 1 do
+      return ← bad "each side needs exactly one king"
+    let pawnOnEdge := (List.range 8).any fun f =>
+      [f, 56 + f].any fun i => (cells.getD i none).any (·.kind == .pawn)
+    if pawnOnEdge then return ← bad "a pawn stands on the first or last rank"
+    return ⟨boardOf cells, if turn == "w" then .white else .black, .none, none⟩
+  | _ => bad "expected a placement and a turn"
+
+/-- Only kings, or kings and one bishop or knight. No series of legal
+    moves reaches mate from such a board, so the game has ended. -/
+def kingsAndMinor (board : Board) : Bool :=
+  let others := Square.all.filterMap fun sq =>
+    (board sq).bind fun piece => if piece.kind == .king then none else some piece.kind
+  match others with
+  | [] => true
+  | [kind] => kind == .bishop || kind == .knight
+  | _ => false
 
 /-- Rows reachable from one row by repeatedly expanding. -/
 def reach (size : Nat) (expand : Nat → Array Nat) (start : Nat) : Array Nat := Id.run do
@@ -302,7 +324,12 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
     | none => IO.println s!"{label} {side}: the start {fen s} is outside this family"
     | some row =>
       let bound := values[row]!
-      let everything := reach all.size (fun i => (nodes[i]!).next.map (· / 2)) row
+      -- Every edge of the position graph the solver uses.
+      let graph := reach all.size (fun i => (nodes[i]!).next.map (· / 2)) row
+      -- The same walk, stopping where the game has ended on the board:
+      -- mate, stalemate, or too little material to mate.
+      let everything := reach all.size (fun i =>
+        if kingsAndMinor (all[i]!).board then #[] else (nodes[i]!).next.map (· / 2)) row
       let attacking := bound > 0
       -- The side holding the certificate plays one move. The other side plays all.
       let chosen := fun i =>
@@ -320,11 +347,15 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
         if attacking then decide (LowerOK noKeys c part.lower e.position)
         else decide (UpperOK noKeys c part.upper e.position)).all id
       unless good do fail s!"{label} {side}: the certificate from {fen s} was rejected"
-      let ratio := Float.log rows.size.toFloat / Float.log everything.size.toFloat
+      -- With one reachable key the logarithm is zero and the ratio has no value.
+      let ratio := if everything.size ≤ 1 then "undefined"
+        else toString (Float.log rows.size.toFloat / Float.log everything.size.toFloat)
       let kind := if attacking then s!"win below clock {bound}" else "no win at any clock"
-      IO.println s!"{label} {side}: from {fen s}, {kind}. Reachable keys N = {everything.size}. Checked certificate C = {rows.size} entries. log C / log N = {ratio}"
+      IO.println s!"{label} {side}: from {fen s}, {kind}. Keys reachable before the game ends on the board N = {everything.size}, an upper bound that ignores clocks and repetition ({graph.size} in the solver's graph). Checked certificate C = {rows.size} entries. log C / log N = {ratio}"
 
 def run (spec : String) (starts : List Position) : IO Unit := do
+  unless spec.toList.all fun ch => (parsePiece ch).isSome do
+    fail s!"Cannot read the pieces \"{spec}\". Use Q, R, B, N or P, in lower case for Black."
   let material := normalize (spec.toList.filterMap parsePiece)
   let families := closure [material] []
   let start ← IO.monoMsNow
@@ -341,14 +372,19 @@ end Endings
 def main (args : List String) : IO Unit := do
   if args.isEmpty then
     Endings.fail "Usage: lake exe endings Q [R ...]. Upper case is White, lower case Black."
-  let rec split : List String → List String × List Position
-    | "--start" :: text :: rest =>
-      let (specs, starts) := split rest
-      (specs, (Endings.parseStart text).toList ++ starts)
-    | spec :: rest =>
-      let (specs, starts) := split rest
-      (spec :: specs, starts)
-    | [] => ([], [])
-  let (specs, starts) := split args
-  for spec in specs do
-    Endings.run spec starts
+  let rec split : List String → Except String (List String × List Position)
+    | ["--start"] => .error "--start needs a placement and a turn, such as \"4k3/8/8/8/8/8/3P4/4K3 w\""
+    | "--start" :: text :: rest => do
+      let start ← Endings.parseStart text
+      let (specs, starts) ← split rest
+      return (specs, start :: starts)
+    | spec :: rest => do
+      let (specs, starts) ← split rest
+      return (spec :: specs, starts)
+    | [] => .ok ([], [])
+  -- Read every start before solving, so a malformed one stops the run.
+  match split args with
+  | .error message => Endings.fail message
+  | .ok (specs, starts) =>
+    for spec in specs do
+      Endings.run spec starts

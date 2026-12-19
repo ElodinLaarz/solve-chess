@@ -258,8 +258,17 @@ reference conditions and no entries outside the set.
 
 | Start | Result | Reachable keys N | Certificate C | log C / log N |
 | --- | --- | ---: | ---: | ---: |
-| Ke1 and Pd2 against Ke8, White to move | White wins below clock 92 | 1,449,714 | 5,658 | 0.61 |
-| Ke1 and Pa4 against Ka8, Black to move | Draw | 1,436,454 | 251 | 0.39 |
+| Ke1 and Pd2 against Ke8, White to move | White wins below clock 92 | 818,905 | 5,658 | 0.63 |
+| Ke1 and Pa4 against Ka8, Black to move | Draw | 805,449 | 251 | 0.41 |
+
+**`N` is an upper bound on the keys a game can reach.** It counts the
+keys reachable from the start in the position graph, and the walk stops
+where the game has ended on the board. That means checkmate, stalemate,
+bare kings, and a lone bishop or knight, which a promotion can leave.
+The walk ignores the clock, repetition and any other dead position, so
+a real game may reach fewer keys. The solver's own graph plays on after
+a promotion to a bishop or knight. It holds 1,449,714 and 1,436,454 keys
+from these starts.
 
 | Kings and a white d-pawn | The corner defense |
 | --- | --- |
@@ -270,7 +279,9 @@ clock up to 91. On the right the 251 entries are Black's defense. White's
 guarantee needs no entries, because Black has only a king.
 
 The holder plays the first move the table accepts, so each `C` is an
-upper bound on the smallest certificate. The [corner table](PLAN.md#calibrate-the-checker-on-the-corner-defense)
+upper bound on the smallest certificate. `C` still counts entries after
+a promotion to a bishop or knight, because the checker has no rule yet
+for those dead positions. The [corner table](PLAN.md#calibrate-the-checker-on-the-corner-defense)
 covers the whole family with 1,910 rows. One start needs 251.
 
 ### How one pass suffices
