@@ -24,6 +24,23 @@ the pawn move over two turns, then reverses ranks and colors. Lean
 proves the equivalence on all eight files. Whether any file works
 for the whole game remains open.
 
+**[A new e-file defense survives eight attacking turns in a finite search.](ROADMAP.md#how-far-does-the-e-file-defense-hold)**
+The compiled checker leaves **27,824 pairs** after four replies.
+A separate search found no forced mate in four at any exit. Lean
+proves that those two checks suffice for the eight-turn guarantee
+and supplies the player for each color. Kernel replay of the whole
+calculation remains open. The kernel has verified 149 pairs of wins
+where the defender can mate immediately.
+
+**[A forced win must allow three moves without check in the first four turns.](ROADMAP.md#how-often-must-a-winning-player-stop-giving-check)**
+Lean proves this from move one for either color. On some legal line
+the attacker must play those three moves and still have a winning
+continuation. The result places no deadline on the win.
+In a [separate search for the first check](ROADMAP.md#how-soon-can-a-player-force-a-single-check),
+White can force one by turn five. Black can be kept from checking
+through turn seven. An independent replay verifies White's exact
+deadline under the legal-move test.
+
 **[The defender can win in 289 pairs of opening positions.](ROADMAP.md#can-the-defender-finish-the-game-instead)**
 Lean verifies both move orders and the winning players. With these
 counterattacks and a new selection of replies, the d-file experiment
@@ -330,6 +347,9 @@ complete draw for every position in the family.
 | [Replies](SolveChess/Horizon/Replies.lean) | Check an opening table containing only attacking turns and reconstruct the defensive replies |
 | [Counterattacks](SolveChess/Horizon/CounterPlay.lean) and [opening wins](SolveChess/Reflect/QueenResult.lean) | Play forced mates from 578 reachable positions |
 | [Packing](SolveChess/Horizon/Packing.lean) | Prove when a fixed set of internal rows needs a minimum number of exits |
+| [E-file opening](SolveChess/Reflect/Develop.lean), [deadline](SolveChess/Reflect/Deadline.lean) and [players](SolveChess/Reflect/Play.lean) | Use the earliest turn of each position to play both finite defenses |
+| [Exits](SolveChess/Reflect/ReachExit.lean), [checking attacks](SolveChess/Reflect/Pressure.lean) and [opening proof](SolveChess/Reflect/EarlyResult.lean) | Follow the same winning strategy until the defender forces a given number of moves without check |
+| [Mate rule](SolveChess/Horizon/Close.lean) and [verified lines](SolveChess/Reflect/LineResult.lean) | Rule out king escapes, captures and blocks in 298 reachable positions |
 | [Reflection](SolveChess/Reflect/Bounds.lean), [opening equivalence](SolveChess/Reflect/Criterion.lean) and [table](SolveChess/Reflect/Table.lean) | Construct both defenses from one set of clock bounds against White |
 | [Perpetual](SolveChess/Perpetual.lean), [search](SolveChess/Perpetual/Search.lean) and [knights](SolveChess/Perpetual/Knights.lean) | Discover a forced cycle and solve a live 32-piece game |
 | [Continuation](SolveChess/Horizon/Continuation.lean) and [extension](SolveChess/Horizon/Extra.lean) | Determine when a bounded player has a non-losing continuation and how to check another turn |

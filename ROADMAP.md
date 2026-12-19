@@ -24,9 +24,9 @@ can stop at positions the smaller defenses already cover.
 | Composition | Prove the opening result by joining bounded parts of games | [Proved](SolveChess/Phase.lean) for existence of strategies |
 | Local verification | Check proposed moves and replies one step at a time | [Soundness and playable strategies](#from-a-local-bound-to-a-playable-strategy) proved in PRs 9 and 10 |
 | Small games | Extract and independently certify the proof for one start | Verified the [one-pawn](SolveChess/PawnDefense.lean) and [two-pawn](SolveChess/Duel/Proof.lean) draws. The extracted win still needs kernel replay |
-| Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fifth move](#how-soon-could-a-forced-win-end). Both sides still need continuations |
+| Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fifth move](#how-soon-could-a-forced-win-end). A [computational check reaches turn eight](#how-far-does-the-e-file-defense-hold) |
 | Symmetry | Reuse one defense to play both colors | [One fixed pawn file would suffice](#can-one-defense-cover-both-colors). It remains open whether any file works |
-| Counterattack | Close branches by forcing mate | [289 pairs of wins](#can-the-defender-finish-the-game-instead) proved. [29,930 pairs remain open](#how-small-can-this-reply-table-get) for the revised defense |
+| Counterattack | Close branches by forcing mate | [289 pairs of wins on the d-file](#can-the-defender-finish-the-game-instead) and [149 on the e-file](#what-can-an-earlier-change-buy) proved. The e-file defense leaves 27,824 open pairs |
 | Capture | Survive until the number of pieces falls | [Proved from move one for both colors](#can-the-defense-last-until-a-capture). The continuation can use a fresh history |
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
@@ -290,7 +290,9 @@ prove next.
 in the worst case. For Black the lower bound is 12.** A ply is one
 player's move. [Lean proves both bounds](SolveChess/Fifth/Result.lean)
 from the standard opening. Either player can lose sooner by cooperating.
-The bounds leave all three outcomes possible.
+The [e-file experiment](#how-far-does-the-e-file-defense-hold) gives
+computational evidence for 17 and 18 plies respectively. The bounds
+leave all three outcomes possible.
 
 #### How does the fourth-turn defense work?
 
@@ -828,6 +830,219 @@ uv run checks/counter.py .lake/split.tsv > .lake/counter.tsv
 lake exe requests --split d .lake/counter.tsv
 uv run checks/pack.py .lake/counter.tsv --witness .lake/disjoint.txt > .lake/packed.tsv
 lake exe requests --split d .lake/packed.tsv --minimum .lake/disjoint.txt
+```
+
+#### What can an earlier change buy?
+
+Changing the first reply and developing a knight before the bishop
+leaves **27,824 pairs** after four replies. That is 2,106 fewer than
+the minimum for the fixed d-file rows. The two openings reach
+different positions. Neither count measures how many games we solved.
+
+The [e-file search](checks/develop.py) tries to answer every attack
+without allowing mate in one. Unless Black gives mate, it rejects
+moves that leave Black more than a pawn down, even after a White
+capture and a possible immediate recapture on the same square.
+We use values of 1 for a pawn,
+3 for a knight or bishop, 5 for a rook and 9 for a queen. This filter
+guides the search. The actual proof obligations are about checkmate.
+If no fourth reply passes, the search revisits the third reply.
+It rejected 28 earlier choices that way.
+
+| Turn after the opening push | Distinct attacks | Mating replies | Distinct other destinations |
+| --- | ---: | ---: | ---: |
+| Second | 269 | 2 | 267 |
+| Third | 3,056 | 22 | 3,029 |
+| Fourth | 29,671 | 125 | 27,847 |
+
+Of the last 27,847 destinations, 23 return to internal positions at
+a sufficient clock. The table has 3,316 internal rows, including
+the 20 roots. The defender can end 148 lines with a queen move and
+one with a knight move. Here is the knight mate in both move orders.
+
+| Direct, `1.d3 e5 2.Kd2 Nc6 3.c4 Bb4+ 4.Kc2` | Split, `1.e3 d6 2.e4 Kd7 3.Nc3 c5 4.Bb5+ Kc7` |
+| --- | --- |
+| ![Black to move. Nd4 mates. Only Black may castle.](docs/boards/develop-direct.svg) | ![White to move. Nd5 mates. Only White may castle.](docs/boards/develop-split.svg) |
+
+Both clocks read two. There is no en passant target. Every position
+has occurred once in each history. The king that moved has lost both
+castling rights. Reaching the diagrams requires the opponent's help.
+
+The [mate rule](SolveChess/Horizon/Close.lean) tests king moves and
+looks for a second piece that can take the checker. To rule out a
+block, it marks empty squares that a piece other than the king might
+reach. If the check still works on this crowded board, no legal
+interposition can stop it. A pinned piece can cause the test to miss
+a mate. The test also declines boards with an en passant target.
+The kernel has checked the [149 pairs of histories](SolveChess/Reflect/LineData.lean)
+and [both winning players](SolveChess/Reflect/LineResult.lean).
+
+#### How far does the e-file defense hold?
+
+**The computational check reaches the eighth attack by either color.**
+The [deadline theorem](SolveChess/Reflect/Deadline.lean) shows that
+an earlier forced win, including a win on turn eight, would require
+a forced mate for White in at most four more attacks at a direct exit.
+The theorem uses two checks.
+
+1. The [opening checker](SolveChess/Reflect/Develop.lean) verifies the
+   20 roots and every internal attack. Each reply must mate, return
+   to a covered position, or leave at a listed exit. Alongside the
+   clock it checks the earliest turn for each key. A shortcut into
+   a later row would otherwise leave the attacker extra moves.
+   Compiled Lean accepted the table and replayed both histories at
+   every exit.
+2. The [independent search](checks/rush.cpp) found zero forced mates
+   within four attacks on the 27,824 direct exits. It considers all
+   legal attacks until the last turn, when only checks can mate.
+   A single legal escape refutes a proposed attack. Stalemate also
+   refutes it. The search ignores draw claims, giving the attacker
+   every opportunity to finish. A [second implementation](checks/rush.py)
+   agreed on all 691,215 first attacks, which ones check, and the
+   counts for 22,969,124 replies. This comparison covers the first
+   two plies at each exit.
+
+Lean proves that these hypotheses suffice and [constructs the two
+players](SolveChess/Reflect/Play.lean). To answer an attack, look
+for a legal move back into the table or one that ends the game.
+After the cut, look for a reply that prevents mate in the remaining
+turns. Black defends through ply 16 and White through ply 17 because
+White spends an extra ply on the split opening.
+
+**The kernel has yet to replay the two large computations.** Even
+with that replay, the full-game result would still be open.
+`Develop.finish` needs a verified continuation bound at each exit.
+A single forced win for White at any exit could require changing
+earlier replies. The exchange filter gives no guarantee beyond the
+immediate recapture.
+
+```sh
+lake build requests SolveChess.Reflect.LineResult SolveChess.Reflect.EarlyResult SolveChess.Reflect.FirstCheck --wfail
+lake env lean -j1 -M2048 -DwarningAsError=true checks/Develop.lean
+uv run checks/develop.py --lean .lake/LineData.lean > .lake/develop.tsv
+git diff --no-index SolveChess/Reflect/LineData.lean .lake/LineData.lean
+lake exe requests --develop .lake/develop.tsv
+g++ -std=c++20 -O3 checks/rush.cpp -o .lake/rush
+.lake/rush --audit .lake/develop.tsv > .lake/rush-audit.txt
+uv run checks/rush.py .lake/develop.tsv .lake/rush-audit.txt
+.lake/rush 4 .lake/develop.tsv
+```
+
+To play a line, name the defending color. Give the moves from the
+start in UCI notation and use `?` for the player's choices. A specified
+defensive move must agree with the player. The commands below replay
+the two diagrams through mate. The player checks the opening table
+at startup. Run the separate exit search above to check the deadline.
+
+```sh
+lake exe requests --develop .lake/develop.tsv --play black d2d3 '?' e1d2 '?' c2c4 '?' d2c2 '?'
+lake exe requests --develop .lake/develop.tsv --play white '?' d7d6 '?' e8d7 '?' c7c5 '?' d7c7 '?'
+```
+
+#### How often must a winning player stop giving check?
+
+**On some line, at least three of the winner's first four turns
+must be moves without check.** This applies to either color and
+to a forced win of any length. The kernel has checked this result
+from the opening without assuming anything about the large table.
+
+The [short defense](SolveChess/Reflect/Early.lean) starts with the
+e-file plan. Neither of the first two attacks can check. If the
+third gives check, one of ten candidate replies prevents every
+legal check on the fourth turn. The [proof](SolveChess/Reflect/EarlyResult.lean)
+follows the winning strategy until it has played three non-checks.
+Even at that point the same strategy must still win.
+
+We can also ask what a winning strategy must do later in the game.
+
+The [exit theorem](SolveChess/Reflect/ReachExit.lean) follows the
+winning strategy on a legal line until it reaches a listed exit.
+Every reply preserves the attacker's obligation to win. A return to
+an earlier row still decreases the game's termination measure, so
+the defense cannot stay in the table forever against a winning player.
+
+The [test for a sustained attack](SolveChess/Reflect/Pressure.lean) gives the attacker
+credit for mate **or** for reaching the end of the search within an
+allowance of non-checking moves. A capture without check spends one.
+If the test fails at every exit, Lean proves that the defender can
+force the attacker to exceed the allowance on some legal continuation.
+The game is then still live, and the same strategy must still win.
+
+The compiled search found **zero** successes across the 27,824 direct
+exits in both tests. Subject to the table and search results, a
+winning strategy must allow each of the following continuations.
+
+| Attacker's turns after the exit | Moves without check the defender can force |
+| --- | --- |
+| Within seven | At least two |
+| Within ten | At least three |
+
+These lines can differ. Each test starts at the exit, which can occur
+later than the fourth round. The longer test runs on manual CI builds.
+
+**Seven is sharp for this test on this table.** Only one exit
+permits six attacking turns with at most one non-check. White
+starts with `5.Qxf7+`. The defender can interrupt the attack on
+turn seven. A separate search found no forced mate in six here.
+
+![White to move after 1.Nh3 e5 2.Ng5 Nc6 3.c3 Nf6 4.Qb3 Ke7. The queen can take f7 with check.](docs/boards/develop-pursuit.svg)
+
+The clock reads three, only White can castle, and there is no en
+passant target. No position has repeated. The [independent replay](checks/rush.py)
+checks both durations at this exit. This is a limit on how often
+White can keep checking, with no guarantee of a material advantage.
+
+```sh
+.lake/rush 7 .lake/develop.tsv --sustain 1
+.lake/rush 10 .lake/develop.tsv --sustain 2
+# Exit status 1 means at least one attack succeeded.
+status=0
+.lake/rush 6 .lake/develop.tsv --sustain 1 > .lake/six.tsv || status=$?
+test "$status" -eq 1
+uv run checks/rush.py --pursuit .lake/six.tsv
+.lake/rush 6 .lake/six.tsv
+```
+
+#### How soon can a player force a single check?
+
+**The opening search gives different answers for the two colors.**
+It counts a check immediately, even if the checking piece is lost
+or the opponent can mate in reply. The defender may check first.
+The search uses legal moves and ignores draw rules.
+
+| Deadline for the attacker's first check | White can force it | Black can force it |
+| --- | --- | --- |
+| Fourth turn | No | No |
+| Fifth turn | Yes | No |
+| Sixth turn | Yes | No |
+| Seventh turn | Yes | No |
+
+For White, one move must work against every reply. For Black,
+the attack must work against **every** first move by White.
+The earliest forced check by Black is still open. The calculation
+gives no reason to expect the move that checks soonest to win.
+
+For White's deadline, the [search](checks/rush.cpp) exports two
+strategies. A [separate replay](checks/first_check.py) supplies all
+opposing moves with python-chess. It verified 10,956 Black choices
+against 228,215 attacks through turn four. Then it verified 5,591
+White choices, with all 5,341 branches ending in check by turn five.
+The move stream gives one choice at a time, visiting the opponent's
+replies in UCI order. Missing, illegal and extra moves fail the replay.
+
+The [Lean theorem](SolveChess/Reflect/FirstCheck.lean) concerns
+the negative answers. If a winning strategy exists, a negative
+test forces that same strategy to play through the entire window
+on some live line without giving a single check. This would include
+Black's first seven turns. The table above comes from the compiled
+search. Kernel replay of those numbers remains open.
+
+```sh
+for n in 4 5 6 7; do .lake/rush --first-check "$n"; done
+.lake/rush --plans > .lake/plans.txt
+uv run checks/first_check.py .lake/plans.txt
+# Repeat with the checking-move filter disabled.
+for n in 4 5 6 7; do .lake/rush --full-check "$n"; done
 ```
 
 #### Why change the earlier policy?

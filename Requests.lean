@@ -1,6 +1,7 @@
 import SolveChess.Horizon.Requests
 import SolveChess.Horizon.Packing
 import SolveChess.Reflect.Paired
+import SolveChess.Reflect.Play
 import SolveChess.Fifth.Return
 
 /-! Check the clock requests exported by the opening searches in checks/.
@@ -121,9 +122,64 @@ private def checkReplies (file : String) (split : Option (Fin 8) := none)
       throw (IO.userError s!"Missing reply or bad internal row against {side}")
     IO.println s!"Against {side}, checked {rows.size} internal positions with {leaves.size} exits"
 
+open SolveChess.Reflect.Split.Develop in
+private def playLine (book : Book) (attacker : Color) (line : List String) : IO Unit := do
+  let mut s := initialState
+  let mut played := #[]
+  for token in line do
+    if s.history.length ≥ endLength book 4 attacker then
+      throw (IO.userError "The eight-turn defense has ended")
+    let moves := fastLegalMoves s.position
+    let m ← if s.position.sideToMove == attacker then do
+        let some m := moves.find? (fun m => uci m == token) |
+          throw (IO.userError s!"Illegal attack {token} after {String.intercalate " " played.toList}")
+        pure m
+      else do
+        let .move m := play book 4 attacker s |
+          throw (IO.userError "No defensive move in this position")
+        unless moves.contains m do throw (IO.userError "Illegal defensive move")
+        unless token == "?" || token == uci m do
+          throw (IO.userError s!"Defense chose {uci m}, received {token}")
+        pure m
+    played := played.push (uci m)
+    s := stepState s m
+  IO.println (String.intercalate " " played.toList)
+
+open SolveChess.Square in
+private def checkDevelop (file : String) (args : List String) : IO Unit := do
+  let mut home := #[]
+  let mut exits := #[]
+  let mut turn := #[]
+  for row in ← IO.FS.lines file do
+    let ["White", kind, clock, line] := row.splitOn "\t" | throw (IO.userError "Bad row {row}")
+    let n := (line.splitOn " ").length
+    let entry ← readRow clock line (pair := if kind == "exit" then some 4 else none)
+    match kind with
+    | "home" =>
+      unless n == 2 || n == 4 || n == 6 do throw (IO.userError s!"Wrong turn after {line}")
+      home := home.push entry
+      turn := turn.push { entry with bound := n / 2 - 1 }
+    | "exit" =>
+      unless n == 8 do throw (IO.userError s!"Early exit after {line}")
+      exits := exits.push entry
+    | _ => throw (IO.userError s!"Unknown row {kind}")
+  let book : Reflect.Split.Develop.Book := {
+    file := 4, home := Table.hashed home, exits := Table.hashed exits,
+    turn := Table.hashed turn, rounds := 3,
+    hints := [(⟨d8,h4,none⟩, e1), (⟨c6,d4,none⟩, c2)] }
+  unless Reflect.Split.Develop.check book do
+    throw (IO.userError "Uncovered move, early exit or bad clock in the e-file book")
+  IO.println s!"Checked {home.size} internal positions and {exits.size} paired exits after four replies"
+  match args with
+  | [] => pure ()
+  | "--play" :: "black" :: line => playLine book .white line
+  | "--play" :: "white" :: line => playLine book .black line
+  | _ => throw (IO.userError "Expected --play white|black followed by UCI moves and ? for replies")
+
 def main (args : List String) : IO Unit := do
   match args with
   | [file] => checkDirect file
+  | "--develop" :: file :: rest => checkDevelop file rest
   | ["--replies", file] => checkReplies file
   | "--split" :: letter :: file :: rest =>
     let packing ← match rest with
@@ -133,4 +189,4 @@ def main (args : List String) : IO Unit := do
     let i := ["a", "b", "c", "d", "e", "f", "g", "h"].idxOf letter
     if h : i < 8 then checkReplies file (some ⟨i, h⟩) packing
     else throw (IO.userError "Expected a file letter from a to h")
-  | _ => throw (IO.userError "Usage: lake exe requests [--replies | --split LETTER] FILE.tsv [--minimum FILE]")
+  | _ => throw (IO.userError "Usage: lake exe requests [--develop | --replies | --split LETTER] FILE.tsv [--minimum FILE]")

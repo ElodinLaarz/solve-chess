@@ -47,6 +47,7 @@ import SolveChess.Tempo.Play
 import SolveChess.ForwardExamples
 import SolveChess.ExactComplete
 import SolveChess.Reflect.Bounds
+import SolveChess.Reflect.FirstCheck
 import SolveChess.PawnDefense
 import SolveChess.Minor
 import SolveChess.MaterialDraw
@@ -125,6 +126,15 @@ tournament procedures):
 - `SolveChess.Reflect.Table` constructs both defenses from a single checked table and exit bounds.
 - `SolveChess.Reflect.Paired` lets each exit use a proof from either of its two move orders.
 - `SolveChess.Reflect.QueenResult` solves 289 pairs of opening positions in a separate build.
+- `SolveChess.Horizon.Close` rules out captures, blocks and king escapes for a family of mates.
+- `SolveChess.Reflect.Develop` checks a table with early mates, turn counts and clocks.
+- `SolveChess.Reflect.Deadline` reduces any early forced win to a mate at an exit.
+- `SolveChess.Reflect.Play` plays both finite defenses from the table and a bounded search.
+- `SolveChess.Reflect.ReachExit` follows a winning strategy from the start to a listed exit.
+- `SolveChess.Reflect.Pressure` tests how often that strategy must play without check.
+- `SolveChess.Reflect.EarlyResult` forces three non-checks by the fourth turn in a separate build.
+- `SolveChess.Reflect.FirstCheck` turns a failed check search into a line without checks.
+- `SolveChess.Reflect.LineResult` solves 149 pairs of e-file positions in a separate build.
 - `SolveChess.Perpetual` proves draws where leaving a region allows immediate mate.
 - `SolveChess.Perpetual.Search` discovers forced cycles and checks the recorded moves.
 - `SolveChess.Perpetual.Knights` solves a live 32-piece position in a separate build.

@@ -103,6 +103,61 @@ jobs:
           "$py" checks/pack.py .lake/counter.tsv --witness .lake/disjoint.txt > .lake/packed.tsv
           .lake/build/bin/requests --split d .lake/packed.tsv --minimum .lake/disjoint.txt
 
+  e-file:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: false
+          build: true
+          build-args: SolveChess.Reflect.LineResult SolveChess.Reflect.EarlyResult SolveChess.Reflect.FirstCheck requests --wfail
+      - name: Verify both mating players and the reductions for forced wins
+        run: lake env lean -j1 -M2048 -DwarningAsError=true checks/Develop.lean
+      - name: Regenerate the e-file table and replay the knight mate
+        run: |
+          python3 -m venv "$RUNNER_TEMP/develop-tests"
+          py="$RUNNER_TEMP/develop-tests/bin/python"
+          "$py" -m pip install "chess==1.11.2"
+          "$py" checks/develop.py --lean .lake/LineData.lean > .lake/develop.tsv
+          diff -u SolveChess/Reflect/LineData.lean .lake/LineData.lean
+          .lake/build/bin/requests --develop .lake/develop.tsv --play black \
+            d2d3 '?' e1d2 '?' c2c4 '?' d2c2 '?' > .lake/knight.txt
+          grep -Fx 'd2d3 e7e5 e1d2 b8c6 c2c4 f8b4 d2c2 c6d4' .lake/knight.txt
+      - name: Compare move generation and search four more attacking turns
+        run: |
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror checks/rush.cpp -o .lake/rush
+          .lake/rush --audit .lake/develop.tsv > .lake/rush-audit.txt
+          "$RUNNER_TEMP/develop-tests/bin/python" checks/rush.py .lake/develop.tsv .lake/rush-audit.txt
+          .lake/rush 4 .lake/develop.tsv
+          .lake/rush 7 .lake/develop.tsv --sustain 1
+      - name: Verify the single exit that permits six turns of pressure
+        run: |
+          status=0
+          .lake/rush 6 .lake/develop.tsv --sustain 1 > .lake/six.tsv || status=$?
+          test "$status" -eq 1
+          "$RUNNER_TEMP/develop-tests/bin/python" checks/rush.py --pursuit .lake/six.tsv
+          .lake/rush 6 .lake/six.tsv
+      - name: Compare the first-check deadlines
+        run: |
+          .lake/rush --plans > .lake/plans.txt
+          "$RUNNER_TEMP/develop-tests/bin/python" checks/first_check.py .lake/plans.txt
+          for depth in 4 5 6 7; do
+            .lake/rush --first-check "$depth" >> .lake/first-checks.txt
+          done
+          grep -Fx 'First check by turn 4: White no, Black no' .lake/first-checks.txt
+          for depth in 5 6 7; do
+            grep -Fx "First check by turn $depth: White yes, Black no" .lake/first-checks.txt
+          done
+          .lake/rush --full-check 5 > .lake/first-full.txt
+          grep -Fx 'First check by turn 5: White yes, Black no' .lake/first-full.txt
+      - name: Try a longer checking attack at every exit
+        if: github.event_name == 'workflow_dispatch'
+        run: .lake/rush 10 .lake/develop.tsv --sustain 2
+
   tempo:
     runs-on: ubuntu-latest
     timeout-minutes: 30
