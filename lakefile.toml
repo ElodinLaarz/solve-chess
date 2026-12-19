@@ -26,5 +26,9 @@ name = "requests"
 root = "Requests"
 
 [[lean_exe]]
+name = "combine"
+root = "Combine"
+
+[[lean_exe]]
 name = "counterChecks"
 root = "checks.Counter"

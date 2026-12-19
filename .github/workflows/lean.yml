@@ -160,7 +160,7 @@ jobs:
 
   finish:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -169,7 +169,7 @@ jobs:
         with:
           auto-config: false
           build: true
-          build-args: SolveChess.Reflect.FinishFirst requests --wfail
+          build-args: SolveChess.Reflect.FinishFirst requests combine --wfail
       - name: Rediscover the exits and the earlier counterattacks
         run: |
           python3 -m venv "$RUNNER_TEMP/finish-tests"
@@ -202,6 +202,42 @@ jobs:
           if "$exe" --protect .lake/guard.tsv black e2e4 e7e5 -- e1e2 '?'; then exit 1; fi
           grep -v 'h2h3 e7e5 f2f3 d8h4 g2g3 h4g3' .lake/guard.tsv > .lake/incomplete.tsv
           if "$exe" --protect .lake/incomplete.tsv black h2h3 e7e5 f2f3 d8h4 -- g2g3 '?'; then exit 1; fi
+      - name: Regenerate both books and compare full-game wins
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/optimize.cpp -o .lake/optimize
+          for name in compact wide; do
+            .lake/optimize "$name" .lake/guard.tsv > ".lake/$name.tsv"
+            .lake/rush --solve-exits ".lake/$name.tsv" > ".lake/$name-wins.tsv"
+            .lake/rush --audit ".lake/$name.tsv" > ".lake/$name-audit.txt"
+            "$py" checks/rush.py ".lake/$name.tsv" ".lake/$name-audit.txt"
+          done
+          "$py" checks/combine.py .lake/guard.tsv .lake/compact.tsv .lake/wide-wins.tsv \
+            .lake/compact-wins.tsv .lake/AlternateData.lean
+          diff -u SolveChess/Reflect/AlternateData.lean .lake/AlternateData.lean
+          .lake/rush 4 .lake/compact.tsv
+          .lake/rush 7 .lake/compact.tsv --sustain 1
+      - name: Verify the merge, both move orders and the outstanding pairs
+        run: |
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Combine.lean
+          exe=.lake/build/bin/combine
+          "$exe" --options 4 .lake/wide.tsv > .lake/options.log
+          grep -Fx 'Checked 3817 internal positions and 29583 paired exits after four replies' .lake/options.log
+          "$exe" .lake/compact.tsv .lake/closed.tsv .lake/outstanding.tsv > .lake/combine.log
+          grep -Fx 'Checked 3642 internal positions and 23419 paired exits after four replies' .lake/combine.log
+          grep -Fx 'With the original guards, 23419 pairs remain' .lake/combine.log
+          grep -Fx 'After merging the alternate counterattacks, 23396 pairs remain' .lake/combine.log
+          grep -Fx 'After adding the answer, 23396 pairs remain' .lake/combine.log
+          grep -Fx 'After checking the exit, 23395 pairs remain' .lake/combine.log
+          diff -u .lake/compact-wins.tsv .lake/closed.tsv
+          test "$(wc -l < .lake/outstanding.tsv)" -eq 23395
+          "$RUNNER_TEMP/finish-tests/bin/python" checks/lines.py "$exe" .lake/closed.tsv > .lake/played.tsv
+          test "$(wc -l < .lake/played.tsv)" -eq 58
+          "$exe" --play b1c3 e7e5 f2f4 f8b4 e1f2 d8h4 f2e3 h4f4 -- e3d3 '?' > .lake/direct.txt
+          grep -Fx 'b1c3 e7e5 f2f4 f8b4 e1f2 d8h4 f2e3 h4f4 e3d3 f4d4' .lake/direct.txt
+          "$exe" --play e2e3 b8c6 e3e4 f7f5 f1b5 e8f7 d1h5 f7e6 h5f5 -- e6d6 '?' > .lake/split.txt
+          grep -Fx 'e2e3 b8c6 e3e4 f7f5 f1b5 e8f7 d1h5 f7e6 h5f5 e6d6 f5d5' .lake/split.txt
+          if "$exe" --play b1c3 e7e5 f2f4 f8b4 e1f2 d8h4 f2e3 h4f4 -- e3f4 '?'; then exit 1; fi
 
   tempo:
     runs-on: ubuntu-latest

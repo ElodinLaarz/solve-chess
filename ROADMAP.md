@@ -26,7 +26,7 @@ can stop at positions the smaller defenses already cover.
 | Small games | Extract and independently certify the proof for one start | Verified the [one-pawn](SolveChess/PawnDefense.lean) and [two-pawn](SolveChess/Duel/Proof.lean) draws. The extracted win still needs kernel replay |
 | Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fifth move](#how-soon-could-a-forced-win-end). A [computational check reaches turn eight](#how-far-does-the-e-file-defense-hold) |
 | Symmetry | Reuse one defense to play both colors | [One fixed pawn file would suffice](#can-one-defense-cover-both-colors). It remains open whether any file works |
-| Counterattack | Close branches by forcing mate | [289 pairs of wins on the d-file](#can-the-defender-finish-the-game-instead) and [343 counterattacks on the e-file](#which-exits-can-we-close-for-the-whole-game) proved in both colors. The revised defense leaves 25,624 open pairs |
+| Counterattack | Close branches by forcing mate | [289 pairs on the d-file](#can-the-defender-finish-the-game-instead) and [343 e-file counterattacks](#which-exits-can-we-close-for-the-whole-game) proved in both colors. [Combining defenses](#can-two-opening-defenses-share-their-proofs) leaves 23,395 open pairs |
 | Capture | Survive until the number of pieces falls | [Proved from move one for both colors](#can-the-defense-last-until-a-capture). The continuation can use a fresh history |
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
@@ -1045,6 +1045,118 @@ then use `--` to start the defense and `?` for its replies.
 ```sh
 .lake/build/bin/requests --protect .lake/guard.tsv black d2d3 e7e5 c1f4 b8c6 e1d2 f8b4 d2e3 e5f4 -- e3f4 '?' f4g4 '?' g4h5 '?'
 .lake/build/bin/requests --protect .lake/guard.tsv white e2e3 d7d6 e3e4 c8f5 b1c3 e8d7 f1b5 d7e6 e4f5 -- e6f5 '?' f5g5 '?' g5h4 '?'
+```
+
+#### Can two opening defenses share their proofs?
+
+**Yes. A second book closes 23 pairs in the first.** One more pair
+closes when we check a new continuation against the combined bounds.
+That leaves **23,395 pairs** with no full-game defense yet.
+
+There are two separate ways to reduce the work.
+
+1. **Change the replies.** The [search](checks/optimize.cpp) revisits
+   Black's second and third moves together. It counts how many distinct
+   fourth attacks White can make across all lines. Giving up a familiar
+   reply on one line can let several lines share the same position.
+   The search then reuses as many fourth replies as it can.
+2. **Keep the replies fixed and solve exits.** For each position, take
+   the smaller of two verified upper bounds on White's winning clock.
+   The [merge proof](SolveChess/Reflect/OpeningReplay.lean) permits the
+   two defenses to choose different moves. Its indexed scan gives the
+   same outstanding rows as the original position-by-position test.
+   A batch checked against the merged bound can only remove obligations.
+
+**Changing the replies.** Starting from the 25,624 open pairs above,
+the compact book avoids 8,343 and introduces 6,138. The two books
+share 17,281 keys. The new clock is lower on 71 of them, unchanged
+on 16,305 and higher on 905. We compare each bound with the clock
+required by the new book, even when the board looks identical.
+The compact book has 3,642 internal positions and **23,419 exits**.
+
+A wider search favors positions with more legal replies, giving
+3,817 internal positions and 29,583 exits. Compiled Lean accepted
+both books, checked their closed defenses independently and replayed
+both move orders for every exit. At all 23,419 compact exits, the
+finite search found no forced mate in four attacks. The independent
+replay agreed on 578,575 first attacks and counts for 18,736,595
+replies. The finite search gives no full-game bound.
+
+**Holding the compact book fixed.** We [searched the wider book](checks/combine.py)
+for positions where the defender can force mate by checking on
+every turn. The kernel verified [32 trees](SolveChess/Reflect/AlternateData.lean)
+and the [winning strategies](SolveChess/Reflect/Combine.lean) in both
+colors. Twenty-three have exactly the same histories in the compact
+book. The remaining nine have no matching exit there.
+
+| Defense available to the fixed book | Pairs still open |
+| --- | ---: |
+| Original counterattacks | 23,419 |
+| Merge the 32 alternate counterattacks | 23,396 |
+| Verify a reply and its mating destination | 23,396 |
+| Prove the preceding exit can use that reply | **23,395** |
+
+These 24 wins all come from the 6,138 new exits. Six start at clock
+zero, sixteen at one and two at six. An independent trial also merged
+the two-pawn defenses from [Duel](SolveChess/Duel/Proof.lean) and
+[PR 14](https://github.com/ElodinLaarz/solve-chess/pull/14) at
+`938174a`. They covered zero compact exits. The reproduction below
+requires only the [replay checker](SolveChess/Replay.lean) from that PR,
+included here unchanged.
+
+**Why does the last pair take two checks?** Each king has just one
+legal escape. Checking the defender's reply establishes the bound
+after that escape. The exit itself still needs a proof that every
+legal move leads into a covered position.
+
+| Direct, `1.Nc3 e5 2.f4 Bb4 3.Kf2 Qh4+ 4.Ke3 Qxf4+` | Split, `1.e3 Nc6 2.e4 f5 3.Bb5 Kf7 4.Qh5+ Ke6 5.Qxf5+` |
+| --- | --- |
+| ![White to move. Kd3 is forced. Only Black retains castling rights.](docs/boards/combine-direct.svg) | ![Black to move. Kd6 is forced. Only White retains castling rights.](docs/boards/combine-split.svg) |
+
+Both clocks are zero, no position has repeated and neither game
+has an en passant target. Only Black retains both castling rights
+on the left. Only White retains them on the right. The forced lines
+are `5.Kd3 Qd4#` and `5...Kd6 6.Qd5#`. Across the 24 matched pairs,
+[playing both strategies](checks/lines.py) against every legal escape
+gives 58 lines ending in mate.
+
+**What if a planned continuation turns out to lose?** The
+[alternative reply theorem](SolveChess/Reflect/Alternatives.lean)
+allows a new reply outside the exit list. For each attack, one
+reply into the internal table or one verified continuation at the
+required clock suffices. Compiled Lean checked that in the wider
+book every attack can return to the table or has at least four
+distinct reply keys. If the game has a decisive result, the theorem
+requires an attack that beats **every** legal reply at the recorded
+clocks with empty repetition memory. At least four different keys
+would have to win for White in that orientation. Four legal choices
+alone give no assurance that any of them is safe.
+
+The main gap is still finding continuations that work for whole
+families of exits. [`finishBook`](SolveChess/Reflect/Combine.lean)
+requires both an empty scan and a proof of opening coverage.
+The numerical book checks and counts run outside the kernel.
+
+To reproduce the comparison, start with `.lake/guard.tsv` and
+`.lake/rush` from the preceding sections. The two output files
+partition the compact exits, preserving their original histories.
+
+```sh
+lake build combine --wfail
+lake env lean -j1 -M2048 -DwarningAsError=true checks/Combine.lean
+g++ -std=c++20 -O3 checks/optimize.cpp -o .lake/optimize
+.lake/optimize compact .lake/guard.tsv > .lake/compact.tsv
+.lake/optimize wide .lake/guard.tsv > .lake/wide.tsv
+.lake/rush --solve-exits .lake/wide.tsv > .lake/wide-wins.tsv
+.lake/rush --solve-exits .lake/compact.tsv > .lake/compact-wins.tsv
+uv run checks/combine.py .lake/guard.tsv .lake/compact.tsv .lake/wide-wins.tsv .lake/compact-wins.tsv .lake/AlternateData.lean
+git diff --no-index SolveChess/Reflect/AlternateData.lean .lake/AlternateData.lean
+lake exe combine --options 4 .lake/wide.tsv
+lake exe combine .lake/compact.tsv .lake/closed.tsv .lake/outstanding.tsv
+git diff --no-index .lake/compact-wins.tsv .lake/closed.tsv
+uv run checks/lines.py .lake/build/bin/combine .lake/closed.tsv > .lake/played.tsv
+.lake/build/bin/combine --play b1c3 e7e5 f2f4 f8b4 e1f2 d8h4 f2e3 h4f4 -- e3d3 '?'
+.lake/build/bin/combine --play e2e3 b8c6 e3e4 f7f5 f1b5 e8f7 d1h5 f7e6 h5f5 -- e6d6 '?'
 ```
 
 #### How often must a winning player stop giving check?

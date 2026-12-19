@@ -52,12 +52,12 @@ def replay(tree, pad):
     return text + pad + "rfl\n"
 
 
-def export(certificates, path):
-    text = """import SolveChess.Reflect.FinishProof
+def export(certificates, path, namespace="Guard", generator="close.py"):
+    text = f"""import SolveChess.Reflect.FinishProof
 
-/-! # Branches exported by checks/close.py -/
+/-! # Branches exported by checks/{generator} -/
 
-namespace SolveChess.Reflect.Split.Develop.Finish.Guard
+namespace SolveChess.Reflect.Split.Develop.Finish.{namespace}
 
 open Square
 
@@ -92,7 +92,7 @@ set_option maxRecDepth 36000
     text += "theorem passed : plans.all Case.check = true := by\n"
     text += "  simp only [plans, List.flatten_cons, List.flatten_nil, List.all_append,\n"
     text += "    " + ", ".join(name + "_ok" for name in batches) + ", List.all_nil, Bool.and_self]\n\n"
-    text += "end SolveChess.Reflect.Split.Develop.Finish.Guard\n"
+    text += f"end SolveChess.Reflect.Split.Develop.Finish.{namespace}\n"
     path.write_text(text, encoding="utf-8", newline="\n")
 
 

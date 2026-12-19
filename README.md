@@ -24,7 +24,13 @@ the pawn move over two turns, then reverses ranks and colors. Lean
 proves the equivalence on all eight files. Whether any file works
 for the whole game remains open.
 
-**[The e-file defense leaves 25,624 pairs open after four replies.](ROADMAP.md#which-exits-can-we-close-for-the-whole-game)**
+**[Combining opening defenses leaves 23,395 pairs open.](ROADMAP.md#can-two-opening-defenses-share-their-proofs)**
+Changing the second and third replies reduced the table from
+25,624 to 23,419 pairs. With the new table fixed, another opening
+supplied 23 winning continuations. A separate proof closed one
+more. Playing both colors against every escape gave 58 lines to mate.
+
+**[The earlier e-file defense closes branches by force.](ROADMAP.md#which-exits-can-we-close-for-the-whole-game)**
 Lean verified 343 counterattacks in both colors, covering every
 legal escape. Fourteen of the original 27,824 pairs are solved.
 Changing earlier replies lets the defender avoid another 2,186.
@@ -356,6 +362,7 @@ complete draw for every position in the family.
 | [Packing](SolveChess/Horizon/Packing.lean) | Prove when a fixed set of internal rows needs a minimum number of exits |
 | [E-file opening](SolveChess/Reflect/Develop.lean), [deadline](SolveChess/Reflect/Deadline.lean) and [players](SolveChess/Reflect/Play.lean) | Use the earliest turn of each position to play both finite defenses |
 | [First move](SolveChess/Reflect/FinishFirst.lean), [counterattacks](SolveChess/Reflect/GuardResult.lean) and [defense](SolveChess/Reflect/Protected.lean) | Force mate from a fresh start or defend either color at any clock inside the checked trees |
+| [Combining defenses](SolveChess/Reflect/OpeningReplay.lean) and [alternative replies](SolveChess/Reflect/Alternatives.lean) | Reuse a verified continuation from another book or change a losing reply |
 | [Exits](SolveChess/Reflect/ReachExit.lean), [checking attacks](SolveChess/Reflect/Pressure.lean) and [opening proof](SolveChess/Reflect/EarlyResult.lean) | Follow the same winning strategy until the defender forces a given number of moves without check |
 | [Mate rule](SolveChess/Horizon/Close.lean) and [verified lines](SolveChess/Reflect/LineResult.lean) | Rule out king escapes, captures and blocks in 298 reachable positions |
 | [Reflection](SolveChess/Reflect/Bounds.lean), [opening equivalence](SolveChess/Reflect/Criterion.lean) and [table](SolveChess/Reflect/Table.lean) | Construct both defenses from one set of clock bounds against White |

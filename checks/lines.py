@@ -1,0 +1,74 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["chess==1.11.2"]
+# ///
+"""Play both winning strategies against every escape in the solved pairs."""
+
+import csv
+from pathlib import Path
+import subprocess
+import sys
+
+import chess
+
+from direct import key
+from rush import exits
+
+
+def flip(move):
+    return chess.Move(chess.square_mirror(move.from_square), chess.square_mirror(move.to_square),
+                      move.promotion)
+
+
+def split(direct):
+    first, jump, *tail = direct.move_stack
+    if jump.uci() != "e7e5":
+        raise ValueError("Expected an e-file opening")
+    line = [chess.Move.from_uci("e2e3"), flip(first), chess.Move.from_uci("e3e4"),
+            *map(flip, tail)]
+    board = chess.Board()
+    for move in line:
+        board.push_uci(move.uci())
+    if key(board) != key(direct.mirror()) or board.halfmove_clock != direct.halfmove_clock:
+        raise ValueError("Histories do not match")
+    return board
+
+
+def play(exe, board, start, budget):
+    """Use the proved player for its choices and python-chess for all attacks."""
+    if board.is_checkmate():
+        yield tuple(board.move_stack)
+        return
+    if not budget or board.is_game_over(claim_draw=True):
+        raise ValueError(f"No forced mate at {board.fen()}")
+    for escape in board.generate_legal_moves():
+        board.push(escape)
+        line = [m.uci() for m in board.move_stack]
+        command = [exe, "--play", *line[:start], "--", *line[start:], "?"]
+        result = subprocess.check_output(command, text=True).split()
+        if result[:-1] != line or board.is_game_over():
+            raise ValueError(f"Invalid continuation after {line}")
+        board.push_uci(result[-1])
+        yield from play(exe, board, start, budget - 1)
+        board.pop()
+        board.pop()
+
+
+def main():
+    exe, source = sys.argv[1:]
+    output = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
+    count = lines = 0
+    with Path(source).open(encoding="utf-8-sig") as f:
+        for count, board in enumerate(exits(f), start=1):
+            for color, start in [("Black", board), ("White", split(board))]:
+                n = len(start.move_stack)
+                for path in play(exe, start, n, 5):
+                    output.writerow([count, color, n, " ".join(m.uci() for m in path)])
+                    lines += 1
+    if not lines:
+        raise ValueError("No solved pairs")
+    print(f"Played both colors in {count} pairs, {lines} lines to mate", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()
