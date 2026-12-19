@@ -21,6 +21,11 @@ The [history reduction](HISTORY.md) explains why the opening search can
 use only the position and halfmove clock. The [research plan](PLAN.md)
 describes experiments to test whether our methods can scale.
 
+**[A proposed solution can be checked one position at a time.](BOUNDS.md)**
+A table gives each position a bound on the last halfmove clock at which
+a side still wins. Lean proves that a table passing a local check is
+correct. The strategies play from the table without searching.
+
 ## What would prove each result?
 
 | Result | What the proof must show |
@@ -129,6 +134,39 @@ Use `Frozen.encode` for an unknown position. Here `Frozen.probe` tries
 clock 98 first because we expect a short win. Both produce the same
 [clock profile](HISTORY.md#one-byte-for-all-clocks).
 
+### Bound tables
+
+[`Table.checkLower` and `Table.checkUpper`](SolveChess/BoundTable.lean)
+compare each stored bound with the bounds one move away. They also
+require the index to find every stored entry, so an accepted table
+proves each bound it stores.
+[`lower_sound` and `upper_sound`](SolveChess/Bounds.lean) prove that an
+accepted table agrees with `Frozen.wins`. A lower bound certifies a win
+and an upper bound certifies a defense. [`Bounds.attack` and `Bounds.defend`](SolveChess/BoundPlay.lean)
+play from the table with one pass over the legal moves per turn.
+
+For example, put White's king on c6 and queen on h2 and Black's king
+on a7, White to move. [Four entries](BOUNDS.md#a-worked-example) prove
+a win through halfmove 97.
+
+```lean
+import SolveChess
+open SolveChess SolveChess.Bounds SolveChess.BoundExamples SolveChess.Square
+
+#guard winTable.checkLower (fun _ => false) .white
+#guard winTable.lower root == 98
+#guard attack (fun _ => false) .white winTable.lower ⟨root, 97, [positionKey root]⟩ ==
+  .move ⟨h2, c7, none⟩
+
+example : ForcesWin .white (attack (fun _ => false) .white winTable.lower)
+    ⟨root, 97, [positionKey root]⟩ :=
+  attack_wins_fresh (Table.lower_ok winTable_ok) winTable.lower_respects (by decide +kernel)
+```
+
+`BoundExamples.win` allows other histories, and `BoundExamples.hold`
+proves Black's draw from halfmove 98 after any history. Both results
+concern one side. A draw also needs White's guarantee.
+
 ### Defensive certificates
 
 A defense table gives one move on each live defender turn and covers every
@@ -179,6 +217,10 @@ draw would also need a strategy for White.
 | [Roadmap](SolveChess/Roadmap.lean) | First-move obligations for each outcome and the length bound on reduced search paths |
 | [ClockProfile](SolveChess/ClockProfile.lean) | Clock monotonicity, one-byte encoding and boundary verification |
 | [ClockExamples](SolveChess/ClockExamples.lean) | One queen ending classified for all clocks and histories |
+| [Bounds](SolveChess/Bounds.lean) | Lower and upper bounds on the last winning clock, with local conditions and soundness |
+| [BoundPlay](SolveChess/BoundPlay.lean) | Strategies that play from bounds, with proofs of a win and of a defense |
+| [BoundTable](SolveChess/BoundTable.lean) | Finite tables with an untrusted index and a one-pass check |
+| [BoundExamples](SolveChess/BoundExamples.lean) | A queen ending certified on both sides of its clock boundary |
 | [Examples](SolveChess/Examples.lean) | Verified mate and draw strategies, move counts, castling, en passant, promotions, stalemate, dead positions, and draw rules |
 
 Run the proofs and examples with the pinned Lean toolchain. The project
