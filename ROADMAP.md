@@ -25,6 +25,7 @@ can stop at positions the smaller defenses already cover.
 | Local verification | Check proposed moves and replies one step at a time | [Soundness and playable strategies](#from-a-local-bound-to-a-playable-strategy) proved in PRs 9 and 10 |
 | Small games | Extract and independently certify the proof for one start | Verified the [one-pawn](SolveChess/PawnDefense.lean) and [two-pawn](SolveChess/Duel/Proof.lean) draws. The extracted win still needs kernel replay |
 | Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fourth move](#how-soon-could-a-forced-win-end). Both sides still need continuations |
+| Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
 | Coverage | Exhibit a compact proof that includes the opening and survives every required reply | **Open. This is the main gap.** |
 | Delivery | Name the result, run the strategies and independently check their guarantees | Open |
 
@@ -502,6 +503,63 @@ present and which pawn breaks invalidate the rule. A proved ending
 helps at the opening only if we can force entry or handle every way
 the opponent can avoid it.
 
+### When does a pawn wall end the game?
+
+**Lean proves a draw for a family of positions with all 16 pawns.**
+One rank is full of alternating white and black pawns. Every pawn
+faces an opposing pawn directly in front of it. Both kings stay behind
+their own pawn rows. The only other pieces allowed are bishops on the
+same square color as their own pawns. No legal en passant capture may
+be available.
+
+The [proof](SolveChess/Wall/Closed.lean) covers every legal move by
+either player. The pawns cannot advance or capture. A king approaching
+the wall meets a friendly pawn or steps into the attack of an enemy
+pawn. A [bishop](SolveChess/Wall/Bishop.lean) cannot cross its own pawn
+row on a diagonal. These facts still hold after every move, so there
+is no possible sequence ending in mate. The game ends immediately
+even though the pieces still have moves.
+
+#### A reachable example and its exception
+
+Two [legal games](SolveChess/Wall/Contrast.lean) from the opening reach
+these boards in 55 plies. Both have Black to move, no castling rights,
+a halfmove clock of zero and one occurrence of the current position.
+White's last move is the difference that matters.
+
+| From a3 to a4, automatic draw | From a2 to a4, Black can still play |
+| --- | --- |
+| ![Locked pawn wall with kings and bishops. Black has no en passant capture.](docs/boards/wall-closed.svg) | ![The same board with a live a3 target. Black can capture from b4 to a3.](docs/boards/wall-ep.svg) |
+
+On the right, [nine of Black's ten legal moves](SolveChess/Wall/Choice.lean)
+end the game in a draw. Only the en passant capture keeps it going.
+Lean checks a continuation to mate after that capture. Both sides
+cooperate in this continuation. Black can guarantee at least a draw,
+and whether Black can force a win remains open.
+
+| White to move one ply before closing the wall on the left |
+| --- |
+| ![White can play a4 to draw, or capture the pawn on b4 as shown.](docs/boards/wall-choice.svg) |
+
+The clock is zero and this position has occurred once. White can
+guarantee a draw with the pawn push. Why was play still legal up to
+this point? The [reachability proof](SolveChess/Wall/Route.lean) checks
+a different continuation starting with the marked capture. Two white
+pawns can promote and mate can follow. That possibility rules out an
+earlier dead position.
+
+The [region checker](SolveChess/Wall/Bound.lean) recognizes eight
+layouts covering four central ranks and both choices of square color.
+`Wall.region.add` combines this rule with an existing pair of defenses.
+The [forward search tests](checks/Wall.lean) find one-move defenses into
+the region and check the proposed rows. The `opening` executable also
+recognizes a closed wall before starting a search.
+
+```sh
+lake build SolveChess.Wall.Choice --wfail
+lake env lean -j1 -M2048 -DwarningAsError=true checks/Wall.lean
+```
+
 ### In the middlegame, try to prove that some differences do not matter
 
 **This is where we need a discovery.** Even within one phase, quiet
@@ -509,13 +567,11 @@ moves can rearrange most of the pieces. One early pawn move can also
 create a new position with almost the whole game still to play.
 Here are three unfinished ideas worth trying to break.
 
-1. **Can a pawn barrier make distant pieces irrelevant?** Start with
-   positions where neither king can be reached across a locked front.
-   Allow the enemy pieces to move anywhere consistent with a few
-   restrictions. Prove a response to every legal check, sacrifice and
-   pawn break. Try to refute the rule by giving up material to open
-   one file. If the break works, make that class of breaks a separate
-   exit to prove.
+1. **How much can we relax the pawn wall?** The first proof handles
+   kings and bishops restricted to one square color per side. A rook
+   might sacrifice itself to induce a pawn capture that opens a file.
+   Separate the breaks that need a new defense from the moves that
+   leave the barrier intact. A useful rule must cover all of them.
 2. **Can we certify a perpetual check without naming a cycle?** Describe
    a set of checking squares and legal king escapes. Give a reply for
    every king move, interposition, capture and countercheck. If a reset

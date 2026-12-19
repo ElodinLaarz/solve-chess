@@ -15,7 +15,7 @@ open OpeningCertificate Bounds
 variable {c : Color} {s : GameState} {n : Nat} {d : Position → Move}
 
 /-- Only actions from the current state onward can affect a guarantee. -/
-private theorem later {f g : Strategy c} {P : Outcome → Prop} (h : Guarantees c f P s)
+theorem keepLaterActions {f g : Strategy c} {P : Outcome → Prop} (h : Guarantees c f P s)
     (agree : ∀ t : GameState, s.history.length ≤ t.history.length → f t = g t) :
     Guarantees c g P s := by
   induction h with
@@ -59,7 +59,7 @@ theorem Holds.join {tail : Strategy c.opponent} (h : Holds c d n s.position)
   | zero =>
     by_cases ended : ∃ o, AutomaticOutcome s o
     · exact stopped h ended
-    apply later (covered [] rfl trivial trivial ended)
+    apply keepLaterActions (covered [] rfl trivial trivial ended)
     intro t ht
     change s.history.length ≤ t.history.length at ht
     simp [splice, Nat.not_lt.mpr ht]

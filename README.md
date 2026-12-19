@@ -23,6 +23,12 @@ family of boards by specifying just the pieces needed to protect the
 king. A separate search and independent replay found replies that also
 survive the fifth attack. That extension still needs kernel verification.
 
+**[A pawn wall can end the game with 20 pieces still on the board.](ROADMAP.md#when-does-a-pawn-wall-end-the-game)**
+Lean proves that no legal sequence can reach mate in a family of locked
+positions. Two games from the opening reach the same piece placement,
+turn and clock. One is an automatic draw. The other still permits
+checkmate because Black can capture en passant.
+
 The [history reduction](HISTORY.md) explains why the opening search can
 use only the position and halfmove clock. The [research plan](PLAN.md)
 describes experiments to test whether our methods can scale.
@@ -240,6 +246,8 @@ complete draw for every position in the family.
 | [Termination](SolveChess/Termination.lean) | Proof that every legal move in an ongoing game strictly decreases `stateMeasure`, so every game ends |
 | [Solution](SolveChess/Solution.lean) | Strategies, guarantees, solution types, uniqueness of the outcome, and determinacy |
 | [BareKings](SolveChess/BareKings.lean) | Proof that nonadjacent kings alone form a dead position |
+| [Pawn walls](SolveChess/Wall/Closed.lean) and [bounds](SolveChess/Wall/Bound.lean) | Permanent barriers as stopping conditions for both defenses |
+| [Two routes](SolveChess/Wall/Contrast.lean) and [the remaining choice](SolveChess/Wall/Choice.lean) | Same placement, different terminal status and only one move that can continue the game |
 | [Defense](SolveChess/Defense.lean) | Finite defense tables, executable strategy and soundness proof |
 | [DefenseSearch](SolveChess/DefenseSearch.lean) | Greatest fixed point within a finite set of candidate positions |
 | [Corner](SolveChess/Corner.lean) | Proofs for the prescribed and automatically generated corner defenses |

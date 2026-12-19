@@ -1,4 +1,4 @@
-import SolveChess.Forward
+import SolveChess.Wall.Bound
 
 /-! Run with `lake exe opening DEPTH NODES [UCI ...]`. The node budget
     applies separately to each of four proof searches. -/
@@ -87,17 +87,28 @@ def main (args : List String) : IO Unit := do
   let mut s := initialState
   let mut moves := []
   for u in path do
-    if s.halfMoveClock ≥ 150 then throw (IO.userError "The game has already ended.")
+    if s.halfMoveClock ≥ 150 || Wall.region.contains s.position then
+      throw (IO.userError "The game has already ended.")
     let some m := (fastLegalMoves s.position).find? (fun m => uci m == u) |
       throw (IO.userError s!"Illegal move {u}")
     s := stepState s m
     moves := m :: moves
   unless OpeningCertificate.once s do
     throw (IO.userError "A repeated key requires a separate history check for a win.")
-  IO.println "import SolveChess.Forward"
+  let locked := Wall.region.contains s.position
+  IO.println (if locked then "import SolveChess.Wall.Bound" else "import SolveChess.Forward")
   IO.println "open SolveChess SolveChess.Forward SolveChess.Square"
   IO.println ("def moves : List Move := " ++ pathTerm moves.reverse)
   IO.println "def target : GameState := moves.foldl stepState initialState"
+  if locked then
+    IO.println "-- The draw at the target needs a separate reachability proof for the prefix."
+    IO.println "set_option maxRecDepth 4096"
+    IO.println "theorem locked : Wall.region.contains target.position = true := by decide +kernel"
+    IO.println "def solution : SolutionFrom target := Wall.solve target locked"
+    IO.println "theorem value : HasValue target .draw := solution.hasValue"
+    IO.println "#print axioms solution"
+    IO.println "#print axioms value"
+    return
   let run := attempt s depth budget
   if (← run .win .white "whiteWin").isSome then
     return ← emitSolution .whiteWins path.isEmpty

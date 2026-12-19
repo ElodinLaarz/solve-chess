@@ -26,6 +26,14 @@ class Boards(unittest.TestCase):
             "d2d3 g8e7 f6e7 e8e7 e1d2 a8a1 d2c3 e7d6 c3b2 d6c5 "
             "b2a1 d7d5 g1h3 d5d4 h3f2 f3f2 a1b1 c5b4 b1a1 f2b2"
         ).split()
+        wall = (
+            "c2c4 c7c5 e2e4 e7e5 b1c3 b8c6 c3d5 c6d4 d5c7 e8e7 c7a8 d4c2 "
+            "e1e2 c2a1 f2f3 f7f5 g1h3 g8h6 h3g5 h6g4 g5f7 g4f2 f7h8 f2h1 "
+            "h8f7 h1f2 f7d8 e7d8 a8b6 f2d1 b6c8 a1b3 e2d1 b3c1 d1c1 d8c8 "
+            "b2b3 h7h5 d2d3 a7a5 g2g4 b7b5 c1d2 g7g5 a2a3 d7d5 d2d1 d5d4 "
+            "h2h3 f5f4 d1e1 h5h4 e1f2 b5b4"
+        ).split()
+        delayed = wall[:44] + "d2c2 d7d5 c2d1".split() + wall[47:] + ["a2a4"]
         for name, fen, moves, arrow in [
             ("queen-ka7", queen, [], "Ka7"),
             ("queen-qb7", queen, ["Ka7"], "Qb7#"),
@@ -40,6 +48,9 @@ class Boards(unittest.TestCase):
             ("knight-white", None, "Nf3 e5 Ng1 Bc5 Nf3 Qh4 Ng1".split(), "Qxf2#"),
             ("shelter-black", None, "e4 Nf6 Bc4 Ng8 Qh5 Nh6 Qxf7+".split(), "Nxf7"),
             ("shelter-white", None, "a3 e5 Nf3 Bc5 Ng1 Qh4 Nh3 Qxf2+".split(), "Nxf2"),
+            ("wall-choice", None, wall, "a3b4"),
+            ("wall-closed", None, wall + ["a3a4"], None),
+            ("wall-ep", None, delayed, "b4a3"),
             ("extracted-defense", "k7/8/8/8/P7/8/8/4K3 b - - 0 1", [], "Ka7"),
             ("start-d-pawn", "4k3/8/8/8/8/8/3P4/4K3 w - - 0 1", [], None),
             ("corner-draw", "k7/8/8/8/P7/8/8/4K3 b - - 0 1", [], "Kb8"),

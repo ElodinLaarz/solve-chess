@@ -43,6 +43,10 @@ jobs:
       - run: lake build opening endings --wfail
       - run: lake env lean -DwarningAsError=true checks/Forward.lean
       - run: lake env lean -DwarningAsError=true checks/Material.lean
+      - name: Check the interlocked pawns and the en passant exception
+        run: |
+          lake build SolveChess.Wall.Choice --wfail
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Wall.lean
       - run: lake env lean -j1 -M2048 -DwarningAsError=true checks/Bands.lean
       - run: lake exe endings check-duel
       - name: Certify both two-pawn defenses and replay a game from move one

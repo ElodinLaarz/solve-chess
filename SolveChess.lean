@@ -35,6 +35,7 @@ import SolveChess.ExactComplete
 import SolveChess.PawnDefense
 import SolveChess.Minor
 import SolveChess.MaterialDraw
+import SolveChess.Wall.Bound
 import SolveChess.Prune
 import SolveChess.Bands
 import SolveChess.SparseBands
@@ -104,6 +105,8 @@ tournament procedures):
 - `SolveChess.PawnDefense` verifies an extracted 251-entry defense and proves a draw.
 - `SolveChess.Minor` proves that kings and at most one minor cannot reach mate after a legal move.
 - `SolveChess.MaterialDraw` plays from two defenses using proved material rules as exits.
+- `SolveChess.Wall.Bound` adds closed regions of dead positions to both defenses.
+- `SolveChess.Wall.Choice` compares two reachable 20-piece boards in a separate build.
 - `SolveChess.Prune` proposes smaller defense tables by deleting rows.
 - `SolveChess.Bands` checks groups of king placements with shared material.
 - `SolveChess.Support` checks attacks and moves from a list containing all occupied squares.
