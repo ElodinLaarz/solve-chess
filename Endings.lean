@@ -340,6 +340,10 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
         if kingsAndMinor (all[i]!).board then #[] else (nodes[i]!).next.map (· / 2)) row
       let attacking := bound > 0
       -- The side holding the certificate plays one move. The other side plays all.
+      -- `choose` and `reply` take the first accepted move in the order of the
+      -- reference `legalMoves`, whichever generator built the graph. The two
+      -- generators order moves differently and `C` depends on this tie-break,
+      -- so a change here changes what the measurement means.
       let chosen := fun i =>
         let nd := nodes[i]!
         let p := all[i]!
@@ -359,7 +363,7 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
       let ratio := if everything.size ≤ 1 then "undefined"
         else toString (Float.log rows.size.toFloat / Float.log everything.size.toFloat)
       let kind := if attacking then s!"win below clock {bound}" else "no win at any clock"
-      IO.println s!"{label} {side}: from {fen s}, {kind}. Keys reachable before the game ends on the board N = {everything.size}, an upper bound that ignores clocks and repetition ({graph.size} in the solver's graph). Checked certificate C = {rows.size} entries. log C / log N = {ratio}"
+      IO.println s!"{label} {side}: from {fen s}, {kind}. Keys reachable before the game ends on the board N = {everything.size}, an upper bound that ignores clocks and repetition ({graph.size} in the solver's graph). Checked certificate C = {rows.size} entries, taking the first accepted move in the order of legalMoves. log C / log N = {ratio}"
 
 def run (spec : String) (starts : List Position) : IO Unit := do
   unless spec.toList.all fun ch => (parsePiece ch).isSome do

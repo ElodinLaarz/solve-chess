@@ -248,7 +248,9 @@ similar checks take over four core-years.
 [`fastLegalMoves`](SolveChess/FastMoves.lean) lists only the squares each
 piece can reach, tests king safety by looking outward from the king and
 reads a board packed into an array. `mem_fastLegalMoves_iff` proves it
-returns exactly the legal moves, for every raw position. Compiled, it
+returns exactly the legal moves, for every raw position, and
+`fastLegalMoves_perm` that it lists each once, in another order than
+`legalMoves`. Compiled, it
 counts the reference positions 17 to 53 times faster than `legalMoves`.
 In the kernel the 27-move count drops from 0.86 s to 0.16 s. A
 representation the kernel evaluates natively, such as bitboards over
@@ -262,9 +264,9 @@ Measure actual bytes, including indices and shared proofs. These are
 proposed limits for comparing designs. The size of a chess solution is unknown.
 
 **Measured so far.** The [compiled check of an exact table](BOUNDS.md#every-three-piece-ending)
-handled 28,900 to 40,300 entries per second on 24 threads with the
-reference move generator and 126,200 to 145,100 with `fastLegalMoves`,
-or about 5,300 to 6,000 per thread. That meets the target for compiled code.
+handled 27,700 to 39,800 entries per second on 24 threads with the
+reference move generator and 117,900 to 137,500 with `fastLegalMoves`,
+or about 4,900 to 5,700 per thread. That meets the target for compiled code.
 The kernel still checks 1 to 3 entries per second on the small tables
 above. At that speed the queen ending alone would take one to four
 core-days, and the kernel would also need an index it can evaluate.

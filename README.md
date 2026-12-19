@@ -238,7 +238,7 @@ complete draw for every position in the family.
 | [DrawExamples](SolveChess/DrawExamples.lean) | Complete draws for the queen ending and the corner defense |
 | [Exact](SolveChess/Exact.lean) | One-pass check of exact tables, exactness of each stored number and solutions from a table |
 | [TableIndex](SolveChess/TableIndex.lean) | A hash index for tables that needs no proof |
-| [FastMoves](SolveChess/FastMoves.lean) | A faster legal move generator proved equal to the reference |
+| [FastMoves](SolveChess/FastMoves.lean) | A faster legal move generator proved to list the reference moves once each, in another order |
 | [Examples](SolveChess/Examples.lean) | Verified mate and draw strategies, move counts, castling, en passant, promotions, stalemate, dead positions, and draw rules |
 
 Run the proofs and examples with the pinned Lean toolchain. The project
