@@ -290,6 +290,18 @@ lake build opening --wfail
 lake exe opening 5 100000
 ```
 
+At nine plies with 15,000,000 visits available per search, all four
+attempts returned unresolved. Visits count repeated work, including
+transpositions. These are search measurements. They establish neither
+an opening result nor a lower bound on the length of a forced win.
+
+| Guarantee sought | Visits |
+| --- | ---: |
+| White forces mate | 9,261,042 |
+| Black forces mate | 325,411 |
+| Black prevents White from winning | 685,931 |
+| White prevents Black from winning | 9,261,042 |
+
 Pass moves in UCI notation to target a particular branch. The following
 run starts with all 32 pieces after `1.e4 f6 2.d4 h6`. Each position
 along the prefix has occurred once. The clock is zero on both boards.
@@ -388,7 +400,7 @@ does little good if its closure proof explodes.
 
 ## Which milestones would change our odds?
 
-**The next test is a game in which both sides can promote.** The
+**The first four-piece test allows either side to promote.** The
 one-pawn experiments can discharge an entire side of the proof with
 the lone-king rule. Give both sides a pawn and we have to handle
 competing promotion threats, refusal to trade, underpromotions and
@@ -397,6 +409,13 @@ the possibility that both sides retain winning material.
 | Four pieces | Five pieces | Target for general rules |
 | --- | --- | --- |
 | ![White king e1 and pawn d2 against black king e8 and pawn d7. White to play.](docs/boards/pawn-duel.svg) | ![White king e1 and pawns d2 and e2 against black king e8 and pawn d7. White to play.](docs/boards/pawn-two-one.svg) | ![Two kings and all 16 pawns on their starting squares. White to play.](docs/boards/pawn-start.svg) |
+
+The [two-pawn experiment](BOUNDS.md#two-pawns-on-one-file) found
+two defenses under compiled checks. The kernel now proves why we can
+omit positions with just kings and a single minor. Together with the
+lone-king rule this reduced the proposed draw to 22,105 rows. Pruning
+left [9,071 stored positions](SolveChess/Duel.lean). Checking these
+particular rows in the kernel is still open.
 
 Start each test with White to move, clock zero, one occurrence,
 no castling rights and no en passant target. These are specified
@@ -415,7 +434,7 @@ game tests whether those rules generalize.
 | Milestone | What counts as progress | When to change course |
 | --- | --- | --- |
 | **1. Certify both extracted strategies** | The 251-row defense passed, including the root, every required reply and a run of both players. Repeat for the 5,658-entry win. | If the larger proof is too slow, measure lookup and move generation separately before adding pieces. |
-| **2. Solve the two-pawn start** | Publish a checked win or both defenses. Cover every promotion choice and allow either side to decline exchanges. Reuse smaller endings after captures. | If a full four-piece table is too large, compute only the exits the proof needs and keep the others open. |
+| **2. Solve the two-pawn start** | Replay both extracted defenses in the kernel. The compiled run included every promotion and allowed either side to decline exchanges. | If kernel checking is too slow, try smaller strategies or prove more positions by rule. |
 | **3. Test whether the proof scales** | Add White's second pawn. Measure the change in proof size and cost with and without each rule. | If the rules save little proof work, examine uncovered replies before adding a sixth piece. |
 | **4. Close real middlegame gaps** | In parallel, track all 20 opening moves. Freeze [two samples](PLAN.md#which-experiments-could-change-the-plan) before tuning. Check at least five new goals in each under the same budget. | If the rules mostly solve easy cases, work from the first uncovered replies. |
 | **5. Settle one entire first-move branch** | Prove a win or defense after a legal opening move against all later play. State the exact implication for the opening. | If the proof barely fits or shares little with other branches, try a different policy. |

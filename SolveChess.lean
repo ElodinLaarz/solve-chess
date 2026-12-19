@@ -30,6 +30,11 @@ import SolveChess.Forward
 import SolveChess.ForwardExamples
 import SolveChess.ExactComplete
 import SolveChess.PawnDefense
+import SolveChess.Minor
+import SolveChess.MaterialDraw
+import SolveChess.Prune
+import SolveChess.Bands
+import SolveChess.Duel
 
 /-!
 # SolveChess: A Lean 4 Formalization of Weakly Solving Chess
@@ -83,6 +88,11 @@ tournament procedures):
 - `SolveChess.ForwardExamples` replays a forced win after four opening plies.
 - `SolveChess.ExactComplete` proves completeness for exact tables closed under legal moves.
 - `SolveChess.PawnDefense` verifies an extracted 251-entry defense and proves a draw.
+- `SolveChess.Minor` proves that kings and at most one minor cannot reach mate after a legal move.
+- `SolveChess.MaterialDraw` plays from two defenses using proved material rules as exits.
+- `SolveChess.Prune` proposes smaller defense tables by deleting rows.
+- `SolveChess.Bands` checks groups of king placements with shared material.
+- `SolveChess.Duel` stores proposed defenses for the two-pawn start.
 - `SolveChess.Examples`: Executable strategies with proofs for a mate in one and a draw,
   plus checks for special moves, automatic endings, and draw claims.
 -/

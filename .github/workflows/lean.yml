@@ -42,6 +42,9 @@ jobs:
         run: lake exe planChecks
       - run: lake build opening endings --wfail
       - run: lake env lean -DwarningAsError=true checks/Forward.lean
+      - run: lake env lean -DwarningAsError=true checks/Material.lean
+      - run: lake env lean -j1 -M2048 -DwarningAsError=true checks/Bands.lean
+      - run: lake exe endings check-duel
       - name: Replay an exported attack in the kernel
         run: |
           .lake/build/bin/opening 3 2000 e2e4 f7f6 d2d4 h7h6 > .lake/opening-proof.lean
@@ -53,4 +56,11 @@ jobs:
         run: |
           lake exe endings P --start "k7/8/8/8/P7/8/8/4K3 b" --rows > .lake/pawn-rows.tsv
           lake env lean -DwarningAsError=true checks/Export.lean
+          lake exe endings duel --rows > .lake/duel.tsv
+          lake exe endings shrink-duel .lake/duel.tsv > .lake/small.tsv
+          lake exe endings verify-duel .lake/small.tsv
+          lake exe endings check-duel --rows > .lake/grouped.tsv
+          grep '^row+rules' .lake/small.tsv | sort > .lake/small.sorted
+          grep '^row+rules' .lake/grouped.tsv | sort > .lake/grouped.sorted
+          diff -q .lake/small.sorted .lake/grouped.sorted
           lake exe planChecks --deep

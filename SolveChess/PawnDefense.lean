@@ -69,8 +69,26 @@ theorem size : table.entries.size = 251 := by decide +kernel
 
 theorem covers : table.upper root = 0 := by decide +kernel
 
+private def rowOK (e : Entry) : Bool :=
+  table.shows e && decide (UpperOK noKeys .white table.upper e.position)
+
+private theorem splitRows (xs : List Entry)
+    (front : (xs.take 8).all rowOK = true) (rest : (xs.drop 8).all rowOK = true) :
+    xs.all rowOK = true := by
+  rw [← List.take_append_drop 8 xs, List.all_append, front, rest]
+  rfl
+
+-- A separate kernel reduction per block bounds the large temporary
+-- expressions produced by evaluating legal moves and comparing keys.
 set_option maxHeartbeats 4000000 in
-theorem checked : table.checkUpper noKeys .white = true := by decide +kernel
+set_option Elab.async false in
+theorem checked : table.checkUpper noKeys .white = true := by
+  change entries.toArray.toList.all rowOK = true
+  rw [List.toList_toArray]
+  iterate 31
+    apply splitRows
+    · as_aux_lemma => decide +kernel
+  decide +kernel
 
 theorem lone : OnlyKing .black root.board := by decide +kernel
 

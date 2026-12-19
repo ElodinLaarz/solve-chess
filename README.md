@@ -183,6 +183,13 @@ stored position into a complete solution when Black has only a king,
 the position is not checkmate and the game starts there. The run itself
 is compiled code, so it tests the tables without certifying them.
 
+For [two opposing d-pawns](BOUNDS.md#two-pawns-on-one-file), a compiled
+run found both defenses. The kernel proves that the search can stop at
+a lone attacking king or at kings with just one bishop or knight. Those
+rules cut the proposed proof from 589,287 rows to 22,105. Pruning left
+9,071 rows. `lake exe endings check-duel` checks those rows and plays
+both sides in compiled code. Kernel verification remains open.
+
 ### Defensive certificates
 
 A defense table gives one move on each live defender turn and covers every
@@ -247,6 +254,11 @@ complete draw for every position in the family.
 | [Forward](SolveChess/Forward.lean) | Search for attacks and defenses under explicit depth and node limits |
 | [ForwardExamples](SolveChess/ForwardExamples.lean) | A forced mate from a legal four-ply prefix and a restriction on Black's opening strategy |
 | [PawnDefense](SolveChess/PawnDefense.lean) | A kernel-checked draw from the 251-row defense exported by the endgame solver |
+| [Minor](SolveChess/Minor.lean) | Dead positions with kings and at most one minor, and bounds for both sides |
+| [MaterialDraw](SolveChess/MaterialDraw.lean) | Play from two checked defenses that stop at material rules |
+| [Prune](SolveChess/Prune.lean) | Remove unnecessary rows from a proposed defense |
+| [Bands](SolveChess/Bands.lean) | A checker for groups of positions that differ only in the king squares |
+| [Duel](SolveChess/Duel.lean) | Two compact proposed defenses for the d-pawn start |
 | [TableIndex](SolveChess/TableIndex.lean) | A hash index for tables that needs no proof |
 | [FastMoves](SolveChess/FastMoves.lean) | A faster legal move generator proved to list the reference moves once each, in another order |
 | [Examples](SolveChess/Examples.lean) | Verified mate and draw strategies, move counts, castling, en passant, promotions, stalemate, dead positions, and draw rules |
