@@ -33,16 +33,7 @@ variable {ms : List Move} {m : Move} {c : Color} {f : Fin 8}
 
 theorem once_test {s : GameState} (ok : once s = true) (a : Color) :
     Frozen.test s a = wins noKeys a s.position s.halfMoveClock := by
-  have few (x : PositionKey) : s.history.count x < 2 := by
-    by_cases mem : x ∈ s.history
-    · have lt := List.all_eq_true.mp ok x mem
-      have eq : sameKey x = fun other => other == x := by
-        funext other
-        apply Bool.eq_iff_iff.mpr
-        rw [sameKey_iff, beq_iff_eq, eq_comm]
-      simp only [eq, decide_eq_true_eq] at lt
-      simpa [List.count, List.countP_eq_length_filter] using lt
-    simp [List.count_eq_zero_of_not_mem mem]
+  have few := count_lt ok
   have empty : freeze s = noKeys := by
     funext x
     simp [freeze, noKeys, Nat.not_le.mpr (few x)]

@@ -1,7 +1,9 @@
 import SolveChess.Horizon.Requests
 import SolveChess.Horizon.Packing
 import SolveChess.Reflect.Paired
-import SolveChess.Reflect.Play
+import SolveChess.Reflect.Protected
+import SolveChess.Reflect.FinishData
+import SolveChess.Reflect.FinishZone
 import SolveChess.Fifth.Return
 
 /-! Check the clock requests exported by the opening searches in checks/.
@@ -145,11 +147,12 @@ private def playLine (book : Book) (attacker : Color) (line : List String) : IO 
     s := stepState s m
   IO.println (String.intercalate " " played.toList)
 
-open SolveChess.Square in
+open SolveChess.Square SolveChess.Reflect.Split.Develop in
 private def checkDevelop (file : String) (args : List String) : IO Unit := do
   let mut home := #[]
   let mut exits := #[]
   let mut turn := #[]
+  let mut guards := #[]
   for row in ← IO.FS.lines file do
     let ["White", kind, clock, line] := row.splitOn "\t" | throw (IO.userError "Bad row {row}")
     let n := (line.splitOn " ").length
@@ -159,10 +162,20 @@ private def checkDevelop (file : String) (args : List String) : IO Unit := do
       unless n == 2 || n == 4 || n == 6 do throw (IO.userError s!"Wrong turn after {line}")
       home := home.push entry
       turn := turn.push { entry with bound := n / 2 - 1 }
+    | "guard" =>
+      let allClocks := { entry with bound := 0 }
+      guards := guards.push allClocks
+      home := home.push allClocks
+      turn := turn.push allClocks
     | "exit" =>
       unless n == 8 do throw (IO.userError s!"Early exit after {line}")
       exits := exits.push entry
     | _ => throw (IO.userError s!"Unknown row {kind}")
+  if !guards.isEmpty then
+    let table := Table.hashed guards
+    unless Protected.check table do
+      throw (IO.userError "Counterattack escapes the all-clock table")
+    IO.println s!"Checked {guards.size} positions at clock zero with no exits"
   let book : Reflect.Split.Develop.Book := {
     file := 4, home := Table.hashed home, exits := Table.hashed exits,
     turn := Table.hashed turn, rounds := 3,
@@ -172,14 +185,61 @@ private def checkDevelop (file : String) (args : List String) : IO Unit := do
   IO.println s!"Checked {home.size} internal positions and {exits.size} paired exits after four replies"
   match args with
   | [] => pure ()
+  | ["--remaining"] =>
+    unless Finish.cases.all Finish.Case.check do
+      throw (IO.userError "Invalid e-file counterattack")
+    let ps := Finish.collect Finish.cases
+    let rest := Finish.remaining ps book.exits
+    IO.println s!"Counterattacks cover {exits.size - rest.length} pairs, {rest.length} remaining"
   | "--play" :: "black" :: line => playLine book .white line
   | "--play" :: "white" :: line => playLine book .black line
-  | _ => throw (IO.userError "Expected --play white|black followed by UCI moves and ? for replies")
+  | _ => throw (IO.userError "Expected --remaining or --play white|black followed by UCI moves and ? for replies")
+
+open SolveChess.Reflect.Split.Develop in
+private def protect (file : String) (attacker : Color) (tokens : List String) : IO Unit := do
+  let mut rows := #[]
+  for row in ← IO.FS.lines file do
+    let ["White", kind, clock, line] := row.splitOn "\t" |
+      throw (IO.userError s!"Bad row {row}")
+    if kind == "guard" then
+      let e ← readRow clock line
+      rows := rows.push { e with bound := 0 }
+  let g := Table.hashed rows
+  unless Protected.check g do
+    throw (IO.userError "The protected table has an uncovered attack")
+  let mut s := initialState
+  let mut active := false
+  let mut played := #[]
+  for token in tokens do
+    if token == "--" then
+      if active then throw (IO.userError "Repeated start of defense")
+      unless Protected.accepts g attacker s.position do
+        throw (IO.userError "No protected continuation at this position")
+      active := true
+      continue
+    let moves := fastLegalMoves s.position
+    let m ← if !active || s.position.sideToMove == attacker then do
+        let some m := moves.find? (fun m => uci m == token) |
+          throw (IO.userError s!"Illegal move {token}")
+        pure m
+      else do
+        let .move m := Protected.play g attacker s |
+          throw (IO.userError "The defense claims a draw")
+        unless moves.contains m do throw (IO.userError "Illegal protected reply")
+        unless token == "?" || token == uci m do
+          throw (IO.userError s!"Defense chose {uci m}, received {token}")
+        pure m
+    played := played.push (uci m)
+    s := stepState s m
+  unless active do throw (IO.userError "Mark the start of the defense with --")
+  IO.println (String.intercalate " " played.toList)
 
 def main (args : List String) : IO Unit := do
   match args with
   | [file] => checkDirect file
   | "--develop" :: file :: rest => checkDevelop file rest
+  | "--protect" :: file :: "black" :: line => protect file .white line
+  | "--protect" :: file :: "white" :: line => protect file .black line
   | ["--replies", file] => checkReplies file
   | "--split" :: letter :: file :: rest =>
     let packing ← match rest with
@@ -189,4 +249,4 @@ def main (args : List String) : IO Unit := do
     let i := ["a", "b", "c", "d", "e", "f", "g", "h"].idxOf letter
     if h : i < 8 then checkReplies file (some ⟨i, h⟩) packing
     else throw (IO.userError "Expected a file letter from a to h")
-  | _ => throw (IO.userError "Usage: lake exe requests [--develop | --replies | --split LETTER] FILE.tsv [--minimum FILE]")
+  | _ => throw (IO.userError "Usage: lake exe requests [--develop | --replies | --split LETTER] FILE.tsv [--minimum FILE] or --protect FILE.tsv white|black PREFIX -- MOVES")

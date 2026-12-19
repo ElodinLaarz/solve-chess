@@ -24,13 +24,20 @@ the pawn move over two turns, then reverses ranks and colors. Lean
 proves the equivalence on all eight files. Whether any file works
 for the whole game remains open.
 
-**[A new e-file defense survives eight attacking turns in a finite search.](ROADMAP.md#how-far-does-the-e-file-defense-hold)**
-The compiled checker leaves **27,824 pairs** after four replies.
-A separate search found no forced mate in four at any exit. Lean
-proves that those two checks suffice for the eight-turn guarantee
-and supplies the player for each color. Kernel replay of the whole
-calculation remains open. The kernel has verified 149 pairs of wins
-where the defender can mate immediately.
+**[The e-file defense leaves 25,624 pairs open after four replies.](ROADMAP.md#which-exits-can-we-close-for-the-whole-game)**
+Lean verified 343 counterattacks in both colors, covering every
+legal escape. Fourteen of the original 27,824 pairs are solved.
+Changing earlier replies lets the defender avoid another 2,186.
+Replaying the positions before and after each defending move in
+both colors gives **2,360 live positions with a forced win** and
+920 checkmates. The starting position remains open.
+
+**[The finite search reaches the eighth attack.](ROADMAP.md#how-far-does-the-e-file-defense-hold)**
+The compiled opening checker covers every attack through four
+replies. A separate search found no forced mate in four at any
+remaining exit. Lean proves that these two checks suffice for the
+eight-turn guarantee and supplies the player for each color.
+Kernel replay of the whole calculation remains open.
 
 **[A forced win must allow three moves without check in the first four turns.](ROADMAP.md#how-often-must-a-winning-player-stop-giving-check)**
 Lean proves this from move one for either color. On some legal line
@@ -348,6 +355,7 @@ complete draw for every position in the family.
 | [Counterattacks](SolveChess/Horizon/CounterPlay.lean) and [opening wins](SolveChess/Reflect/QueenResult.lean) | Play forced mates from 578 reachable positions |
 | [Packing](SolveChess/Horizon/Packing.lean) | Prove when a fixed set of internal rows needs a minimum number of exits |
 | [E-file opening](SolveChess/Reflect/Develop.lean), [deadline](SolveChess/Reflect/Deadline.lean) and [players](SolveChess/Reflect/Play.lean) | Use the earliest turn of each position to play both finite defenses |
+| [First move](SolveChess/Reflect/FinishFirst.lean), [counterattacks](SolveChess/Reflect/GuardResult.lean) and [defense](SolveChess/Reflect/Protected.lean) | Force mate from a fresh start or defend either color at any clock inside the checked trees |
 | [Exits](SolveChess/Reflect/ReachExit.lean), [checking attacks](SolveChess/Reflect/Pressure.lean) and [opening proof](SolveChess/Reflect/EarlyResult.lean) | Follow the same winning strategy until the defender forces a given number of moves without check |
 | [Mate rule](SolveChess/Horizon/Close.lean) and [verified lines](SolveChess/Reflect/LineResult.lean) | Rule out king escapes, captures and blocks in 298 reachable positions |
 | [Reflection](SolveChess/Reflect/Bounds.lean), [opening equivalence](SolveChess/Reflect/Criterion.lean) and [table](SolveChess/Reflect/Table.lean) | Construct both defenses from one set of clock bounds against White |

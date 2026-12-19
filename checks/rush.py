@@ -16,7 +16,7 @@ from develop import material
 
 def exits(rows):
     for side, kind, clock, line in csv.reader(rows, delimiter="\t"):
-        if side != "White" or kind not in ("home", "exit"):
+        if side != "White" or kind not in ("home", "exit", "guard"):
             raise ValueError(f"Invalid row at {line}")
         if kind == "exit":
             board = chess.Board()

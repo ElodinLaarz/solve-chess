@@ -80,6 +80,8 @@ class Boards(unittest.TestCase):
              "d2d3 e7e5 d3d4 d8h4 d4e5 g8f6 e5f6 f8c5 f6g7".split(), "c5f2"),
             ("queen-counter-black", None, "d2d3 d7d5 e1d2 c7c6 d2c3 e7e6 d1d2".split(), "d8a5"),
             ("queen-counter-white", None, "d2d3 d7d6 d3d4 e8d7 c2c3 d7c6 e2e3 d8d7".split(), "d1a4"),
+            ("finish-direct", None, "d2d3 e7e5 c1f4 b8c6 e1d2 f8b4 d2e3 e5f4".split(), "e3f4"),
+            ("finish-split", None, "e2e3 d7d6 e3e4 c8f5 b1c3 e8d7 f1b5 d7e6 e4f5".split(), "e6f5"),
             ("develop-direct", None, "d2d3 e7e5 e1d2 b8c6 c2c4 f8b4 d2c2".split(), "c6d4"),
             ("develop-pursuit", None, "g1h3 e7e5 h3g5 b8c6 c2c3 g8f6 d1b3 e8e7".split(), "b3f7"),
             ("develop-split", None, "e2e3 d7d6 e3e4 e8d7 b1c3 c7c5 f1b5 d7c7".split(), "c3d5"),

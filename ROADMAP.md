@@ -26,7 +26,7 @@ can stop at positions the smaller defenses already cover.
 | Small games | Extract and independently certify the proof for one start | Verified the [one-pawn](SolveChess/PawnDefense.lean) and [two-pawn](SolveChess/Duel/Proof.lean) draws. The extracted win still needs kernel replay |
 | Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fifth move](#how-soon-could-a-forced-win-end). A [computational check reaches turn eight](#how-far-does-the-e-file-defense-hold) |
 | Symmetry | Reuse one defense to play both colors | [One fixed pawn file would suffice](#can-one-defense-cover-both-colors). It remains open whether any file works |
-| Counterattack | Close branches by forcing mate | [289 pairs of wins on the d-file](#can-the-defender-finish-the-game-instead) and [149 on the e-file](#what-can-an-earlier-change-buy) proved. The e-file defense leaves 27,824 open pairs |
+| Counterattack | Close branches by forcing mate | [289 pairs of wins on the d-file](#can-the-defender-finish-the-game-instead) and [343 counterattacks on the e-file](#which-exits-can-we-close-for-the-whole-game) proved in both colors. The revised defense leaves 25,624 open pairs |
 | Capture | Survive until the number of pieces falls | [Proved from move one for both colors](#can-the-defense-last-until-a-capture). The continuation can use a fresh history |
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
@@ -937,6 +937,114 @@ at startup. Run the separate exit search above to check the deadline.
 ```sh
 lake exe requests --develop .lake/develop.tsv --play black d2d3 '?' e1d2 '?' c2c4 '?' d2c2 '?'
 lake exe requests --develop .lake/develop.tsv --play white '?' d7d6 '?' e8d7 '?' c7c5 '?' d7c7 '?'
+```
+
+#### Which exits can we close for the whole game?
+
+**Fourteen of the 27,824 exits are wins for the defender.**
+At each exit White moves first in the direct game. Two are already
+checkmate. In eight more Black can mate on the next move whatever
+White plays. The other four certificates use at most two, two, three
+and five further Black moves. The [kernel proof](SolveChess/Reflect/FinishResult.lean)
+checks both move orders, including the actual clocks and histories.
+Keeping the original opening leaves 27,810 pairs.
+
+Consider the exit with the longest certificate. The arrows show one
+of three legal escapes.
+
+| Direct, `1.d3 e5 2.Bf4 Nc6 3.Kd2 Bb4+ 4.Ke3 exf4+` | Split, `1.e3 d6 2.e4 Bf5 3.Nc3 Kd7 4.Bb5+ Ke6 5.exf5+` |
+| --- | --- |
+| ![White to move. The king can take on f4. Only Black retains castling rights.](docs/boards/finish-direct.svg) | ![Black to move. The king can take on f5. Only White retains castling rights.](docs/boards/finish-split.svg) |
+
+Both clocks are zero, neither game has an en passant target and no
+position has repeated. Both castling rights remain for Black on the
+left and White on the right. Following the arrows can lead to
+`5.Kxf4 Qf6+ 6.Kg4 d5+ 7.Kh5 Qh6#` and
+`5...Kxf5 6.Qf3+ Kg5 7.d4+ Kh4 8.Qh3#`.
+White could instead try `5.Ke4` or `5.Kf3` on the left. The
+[tree checker](SolveChess/Reflect/FinishSound.lean) requires an answer
+to every legal move at every branch. The opponent must cooperate
+to reach the diagrams. From there the defender can force mate.
+
+**Changing earlier replies has a larger effect.** We tried a checking
+counterattack as early as Black's second move. The [search](checks/rush.cpp)
+examined 70,412 moves from 3,316 internal rows. It found 777 wins
+counting different ways of reaching the same position. A [second
+search](checks/close.py) rebuilt a tree for each of 343 distinct
+attacks. Lean verified [all 343 trees](SolveChess/Reflect/GuardData.lean)
+and [the winning players in both colors](SolveChess/Reflect/GuardResult.lean).
+The 14 original exits are included in these trees.
+
+Keep every position after a defending move in the trees. This gives
+820 distinct positions, including 460 checkmates and 360 positions
+where play continues. Each supports two guarantees.
+
+* **Win.** If no position has repeated and the halfmove clock is below
+  90, the [player](SolveChess/Reflect/FinishInside.lean) can start
+  there and force mate within ten plies. It chooses a tree once so
+  that the deadline stays fixed. The [replay](checks/Finish.lean)
+  checked these conditions and both histories for all 820 pairs.
+* **Avoid losing.** At any clock and with any earlier history,
+  [every opposing move has a reply back into the set](SolveChess/Reflect/FinishZone.lean).
+  A draw claim may stop the win. The [defending player](SolveChess/Reflect/Protected.lean)
+  can choose any safe reply and need not follow the fastest mate.
+
+**What if we start one move earlier?** The [first-move proof](SolveChess/Reflect/FinishFirst.lean)
+plays the recorded reply and then hands the game to the winning
+player. It uses the history length to recognize the first turn,
+so a capture that resets the clock cannot restart the plan.
+This gives a win within eleven plies from the position where the
+defender makes the choice. Across both move orders the replay checked
+3,280 distinct position keys. All 1,640 before the reply are live.
+After the reply, 720 are live and 920 are checkmates. These are
+positions along the trees, many of which share a continuation.
+The kernel verified the trees and the general first-move argument.
+The count and the replay of the 820 pairs are executable checks.
+
+The revised table keeps 3,263 original rows and adds all 820
+protected positions with a minimum clock of zero. Compiled Lean
+checked all 4,083 rows and both histories at each remaining exit.
+
+| What happened to the original pairs? | Pairs |
+| --- | ---: |
+| Solved by a counterattack | 14 |
+| Avoided by changing replies | 2,186 |
+| Still need a full-game defense | **25,624** |
+
+All remaining pairs came from the original table. A fresh search
+found no forced mate in four more attacks. The independent replay
+agreed on 637,507 first attacks and the counts for 21,212,224 replies.
+The kernel still needs to replay the full opening coverage check.
+To obtain a draw from [`Guard.solve`](SolveChess/Reflect/GuardResult.lean)
+we also need a verified continuation at every remaining exit or
+another change of replies. The new count is an upper bound on the
+number of pairs needed by this approach.
+
+To reproduce the reduction, start with `.lake/develop.tsv` and
+`.lake/rush` from the previous section.
+
+```sh
+lake build SolveChess.Reflect.FinishFirst requests --wfail
+.lake/rush --solve-exits .lake/develop.tsv > .lake/solved.tsv
+uv run checks/finish.py .lake/solved.tsv > .lake/FinishData.lean
+git diff --no-index SolveChess/Reflect/FinishData.lean .lake/FinishData.lean
+.lake/rush --counterattacks .lake/develop.tsv > .lake/counters.txt
+uv run checks/close.py .lake/develop.tsv .lake/counters.txt .lake/GuardData.lean > .lake/guard.tsv
+git diff --no-index SolveChess/Reflect/GuardData.lean .lake/GuardData.lean
+lake env lean -j1 -M2048 -DwarningAsError=true --run checks/Finish.lean .lake/guard.tsv
+lake exe requests --develop .lake/develop.tsv --remaining
+lake exe requests --develop .lake/guard.tsv
+.lake/rush --audit .lake/guard.tsv > .lake/guard-audit.txt
+uv run checks/rush.py .lake/guard.tsv .lake/guard-audit.txt
+.lake/rush 4 .lake/guard.tsv
+```
+
+To play the two examples, give the opening moves up to the diagram,
+then use `--` to start the defense and `?` for its replies.
+
+```sh
+.lake/build/bin/requests --protect .lake/guard.tsv black d2d3 e7e5 c1f4 b8c6 e1d2 f8b4 d2e3 e5f4 -- e3f4 '?' f4g4 '?' g4h5 '?'
+.lake/build/bin/requests --protect .lake/guard.tsv white e2e3 d7d6 e3e4 c8f5 b1c3 e8d7 f1b5 d7e6 e4f5 -- e6f5 '?' f5g5 '?' g5h4 '?'
 ```
 
 #### How often must a winning player stop giving check?

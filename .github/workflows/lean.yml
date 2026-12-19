@@ -158,6 +158,51 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         run: .lake/rush 10 .lake/develop.tsv --sustain 2
 
+  finish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: false
+          build: true
+          build-args: SolveChess.Reflect.FinishFirst requests --wfail
+      - name: Rediscover the exits and the earlier counterattacks
+        run: |
+          python3 -m venv "$RUNNER_TEMP/finish-tests"
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          "$py" -m pip install "chess==1.11.2"
+          "$py" checks/develop.py > .lake/develop.tsv
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror checks/rush.cpp -o .lake/rush
+          .lake/rush --solve-exits .lake/develop.tsv > .lake/solved.tsv
+          "$py" checks/finish.py .lake/solved.tsv > .lake/FinishData.lean
+          diff -u SolveChess/Reflect/FinishData.lean .lake/FinishData.lean
+          .lake/rush --counterattacks .lake/develop.tsv > .lake/counters.txt
+          "$py" checks/close.py .lake/develop.tsv .lake/counters.txt .lake/GuardData.lean > .lake/guard.tsv
+          diff -u SolveChess/Reflect/GuardData.lean .lake/GuardData.lean
+      - name: Check the counterattack proofs and both histories at every protected position
+        run: lake env lean -j1 -M2048 -DwarningAsError=true --run checks/Finish.lean .lake/guard.tsv
+      - name: Check both tables and play the same defense in both colors
+        run: |
+          exe=.lake/build/bin/requests
+          "$exe" --develop .lake/develop.tsv --remaining > .lake/original.txt
+          grep -Fx 'Counterattacks cover 14 pairs, 27810 remaining' .lake/original.txt
+          "$exe" --develop .lake/guard.tsv --remaining > .lake/revised.txt
+          grep -Fx 'Checked 820 positions at clock zero with no exits' .lake/revised.txt
+          grep -Fx 'Checked 4083 internal positions and 25624 paired exits after four replies' .lake/revised.txt
+          "$exe" --protect .lake/guard.tsv black d2d3 e7e5 c1f4 b8c6 e1d2 f8b4 d2e3 e5f4 -- \
+            e3f4 '?' f4g4 '?' g4h5 '?' > .lake/finish-black.txt
+          grep -Fx 'd2d3 e7e5 c1f4 b8c6 e1d2 f8b4 d2e3 e5f4 e3f4 d8f6 f4g4 d7d5 g4h5 f6h6' .lake/finish-black.txt
+          "$exe" --protect .lake/guard.tsv white e2e3 d7d6 e3e4 c8f5 b1c3 e8d7 f1b5 d7e6 e4f5 -- \
+            e6f5 '?' f5g5 '?' g5h4 '?' > .lake/finish-white.txt
+          grep -Fx 'e2e3 d7d6 e3e4 c8f5 b1c3 e8d7 f1b5 d7e6 e4f5 e6f5 d1f3 f5g5 d2d4 g5h4 f3h3' .lake/finish-white.txt
+          if "$exe" --protect .lake/guard.tsv black e2e4 e7e5 -- e1e2 '?'; then exit 1; fi
+          grep -v 'h2h3 e7e5 f2f3 d8h4 g2g3 h4g3' .lake/guard.tsv > .lake/incomplete.tsv
+          if "$exe" --protect .lake/incomplete.tsv black h2h3 e7e5 f2f3 d8h4 -- g2g3 '?'; then exit 1; fi
+
   tempo:
     runs-on: ubuntu-latest
     timeout-minutes: 30

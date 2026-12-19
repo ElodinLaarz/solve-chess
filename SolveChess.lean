@@ -48,6 +48,8 @@ import SolveChess.ForwardExamples
 import SolveChess.ExactComplete
 import SolveChess.Reflect.Bounds
 import SolveChess.Reflect.FirstCheck
+import SolveChess.Reflect.FinishZone
+import SolveChess.Reflect.Protected
 import SolveChess.PawnDefense
 import SolveChess.Minor
 import SolveChess.MaterialDraw
@@ -134,6 +136,10 @@ tournament procedures):
 - `SolveChess.Reflect.Pressure` tests how often that strategy must play without check.
 - `SolveChess.Reflect.EarlyResult` forces three non-checks by the fourth turn in a separate build.
 - `SolveChess.Reflect.FirstCheck` turns a failed check search into a line without checks.
+- `SolveChess.Reflect.FinishZone` turns counterattack proofs into a reusable defense at every clock.
+- `SolveChess.Reflect.Protected` plays both colors from an independently closed table.
+- `SolveChess.Reflect.FinishResult` solves 14 pairs of exits in a separate build.
+- `SolveChess.Reflect.GuardResult` proves the revised e-file counterattacks in a separate build.
 - `SolveChess.Reflect.LineResult` solves 149 pairs of e-file positions in a separate build.
 - `SolveChess.Perpetual` proves draws where leaving a region allows immediate mate.
 - `SolveChess.Perpetual.Search` discovers forced cycles and checks the recorded moves.

@@ -28,7 +28,7 @@ def outcome : OpeningCertificate → Outcome
 def once (s : GameState) : Bool :=
   s.history.all fun key => (s.history.filter (sameKey key)).length < 2
 
-private theorem count_lt {s : GameState} (h : once s = true) (key : PositionKey) :
+theorem count_lt {s : GameState} (h : once s = true) (key : PositionKey) :
     s.history.count key < 2 := by
   by_cases mem : key ∈ s.history
   · have lt := List.all_eq_true.mp h key mem

@@ -213,15 +213,60 @@ struct Board {
 
 // Same recurrence as Develop.rush. At depth one only mate
 // succeeds, so avoid generating quiet attacks at that depth.
-bool rush(const Board& board, int n) {
+bool rush(const Board& board, int n, bool checks_only = false) {
     return board.any([&](Move, const Board& after) {
         bool replied = false;
         bool escapes = after.any([&](Move, const Board& child) {
             replied = true;
-            return n == 1 || !rush(child, n-1);
+            return n == 1 || !rush(child, n-1, checks_only);
         });
         return !escapes && (replied || after.check());
-    }, n == 1);
+    }, checks_only || n == 1);
+}
+
+Board replay(std::istream& line);
+
+// White moves first at an exit. Require mate against every move.
+// At an internal row, output the individual attacks Black can punish.
+void counters(const std::string& file, bool exits) {
+    std::ifstream input(file);
+    std::string row;
+    int count = 0, hits = 0;
+    while (std::getline(input, row)) {
+        std::istringstream line(row);
+        std::string side, stage;
+        int clock;
+        if (!(line >> side >> stage >> clock) || side != "White" ||
+            (stage != "home" && stage != "exit" && stage != "guard"))
+            throw std::runtime_error("Invalid row " + row);
+        if (stage == "guard" || exits != (stage == "exit")) continue;
+        Board b = replay(line);
+        if (b.turn != white) throw std::runtime_error("Expected White to play");
+        if (exits) {
+            ++count;
+            bool reply = false;
+            bool escapes = b.any([&](Move, const Board& child) {
+                reply = true;
+                return !rush(child, 6, true);
+            });
+            if (!escapes && (reply || b.check())) {
+                ++hits;
+                std::cout << row << '\n';
+            }
+        } else {
+            const std::string path = row.substr(row.rfind('\t') + 1);
+            b.any([&](Move m, const Board& child) {
+                ++count;
+                if (rush(child, 6, true)) {
+                    ++hits;
+                    std::cout << path << " " << m.text() << '\n';
+                }
+                return false;
+            });
+        }
+    }
+    if (!count || !input.eof()) throw std::runtime_error("Missing or incomplete data");
+    std::cerr << count << (exits ? " exits" : " attacks") << ", " << hits << " checking wins for Black\n";
 }
 
 // Credit the attacker for reaching the horizon even without a mate.
@@ -384,10 +429,15 @@ int main(int argc, char** argv) try {
     const bool pressure = argc == 5 && std::string(argv[3]) == "--sustain";
     if (argc != 3 && !pressure)
         throw std::runtime_error("Usage: rush DEPTH FILE.tsv [--sustain MAX_NONCHECKS] "
-                                 "or rush --audit FILE.tsv or rush --first-check|--full-check DEPTH or rush --plans");
+                                 "or rush --audit|--solve-exits|--counterattacks FILE.tsv "
+                                 "or rush --first-check|--full-check DEPTH or rush --plans");
     init();
     controls();
     std::string option = argv[1];
+    if (argc == 3 && (option == "--solve-exits" || option == "--counterattacks")) {
+        counters(argv[2], option == "--solve-exits");
+        return 0;
+    }
     if (argc == 3 && (option == "--first-check" || option == "--full-check")) {
         const int n = std::stoi(argv[2]);
         if (n < 1 || std::to_string(n) != argv[2])
@@ -410,8 +460,9 @@ int main(int argc, char** argv) try {
         std::string side, stage;
         int clock;
         if (!(line >> side >> stage >> clock) || side != "White" ||
-            (stage != "home" && stage != "exit")) throw std::runtime_error("Invalid row " + row);
-        if (stage == "home") continue;
+            (stage != "home" && stage != "exit" && stage != "guard"))
+            throw std::runtime_error("Invalid row " + row);
+        if (stage != "exit") continue;
         Board board = replay(line);
         if (board.turn != white) throw std::runtime_error("Expected White to play");
         ++count;
