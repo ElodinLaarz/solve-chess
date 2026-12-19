@@ -73,9 +73,10 @@ value at every clock.
 
 ## A worked example
 
-White has king c6 and queen h2. Black has king a7. White is to move with
-no earlier occurrence of either position shown. The boards differ in the
-clock and in whose move it is.
+White has king c6 and queen h2. Black has king a7. On the left White is
+to move at clock 97. The right board follows `Qc7+` played from clock 98,
+so the queen stands on c7, Black is to move and the clock reads 99.
+Neither position has occurred before.
 
 | Clock 97. `Qc7+` wins | Clock 98. After `Qc7+` Black declares `Ka8` |
 | --- | --- |
@@ -238,6 +239,30 @@ One local run on 24 threads gave these results. Positions count both turns.
 - **The side with the lone king never wins.** That follows from the
   [rule](#rules-beside-tables) with no table.
 
+The table above used the reference move generator. With
+[`fastLegalMoves`](SolveChess/FastMoves.lean) and one lookup per move the
+check runs three to four times faster and every count is unchanged.
+
+| Family | Check with `legalMoves` | Check with `fastLegalMoves` | Entries per second |
+| --- | ---: | ---: | ---: |
+| KQK and KK | 13.6 s | 3.2 s | 117,900 |
+| KRK and KK | 10.2 s | 3.1 s | 129,500 |
+| KPK, KQK, KRK, KBK, KNK and KK | 50.6 s | 14.2 s | 137,500 |
+
+The whole pawn run with both starts fell from 2 min 24 s to 45 s.
+Lookups now cost more than move generation.
+
+**The two generators list the same moves in different orders.**
+`fastLegalMoves_perm` proves that the fast list is a permutation of the
+reference list, with no move twice. The check needs membership only, so
+the order cannot change a verdict. The size of a certificate does depend
+on a tie-break. `Bounds.attack`, `Bounds.defend` and the
+[certificates below](#from-a-start-to-a-certificate) take the first
+accepted move in the order of `legalMoves`, whichever generator checks
+the table. The fast runs reproduce both certificate sizes. A strategy
+that read the fast list would pick other moves, and its `C` would be a
+different measurement.
+
 The runs also play sampled wins from their last winning clock against
 the reply that leaves the smallest bound. Every sampled game ends in mate.
 
@@ -315,7 +340,8 @@ can evaluate.
   because the move that wins at the last winning clock also wins earlier.
 - Kernel checking is slow. One local run took 4.8 s for the 4 entries and
   8.9 s for the 28. The compiled check handles about 1,200 to 1,700
-  entries per second on each of 24 threads.
+  entries per second on each of 24 threads with the reference move
+  generator and about 4,900 to 5,700 with `fastLegalMoves`.
 - The tables assume the empty blocked set. They apply to games in which
   no stored position has yet occurred twice.
 
@@ -333,6 +359,6 @@ lake exe endings R P p
 lake exe endings P --start "4k3/8/8/8/8/8/3P4/4K3 w" --start "k7/8/8/8/P7/8/8/4K3 b"
 ```
 
-Upper case is a white piece and lower case a black one. The queen run
-takes about half a minute on 24 threads and each pawn run a little over
-two minutes.
+Upper case is a white piece and lower case a black one. The queen
+and rook runs together take about 20 s on 24 threads and the pawn run
+about a minute.

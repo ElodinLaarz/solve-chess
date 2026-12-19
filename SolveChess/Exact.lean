@@ -24,17 +24,19 @@ namespace Table
 
 /-- Read whether the attacker has mated. A stored position uses its label.
     Any other position is tested directly. -/
-def mated (c : Color) (t : Table) (q : Position) : Bool :=
-  match t.find? q with
+def matedOf (c : Color) (v : Option Nat) (q : Position) : Bool :=
+  match v with
   | some n => n == 150 && decide (q.sideToMove ≠ c)
   | none => decide (Mate c q)
+
+def mated (c : Color) (t : Table) (q : Position) : Bool := matedOf c (t.find? q) q
 
 /-- Whether a move keeps the lower bound `n` and whether it stops a win
     from the upper bound `n`, from one lookup. -/
 def judge (c : Color) (t : Table) (n : Nat) (p : Position) (m : Move) : Bool × Bool :=
   let q := applyMove p m
   let v := t.find? q
-  let mate := mated c t q
+  let mate := matedOf c v q
   if resetsHalfMoveClock p m then
     (decide (0 < v.getD 0) || mate, decide (v.getD 150 = 0) && !mate)
   else
@@ -142,9 +144,12 @@ private theorem label (ok : Accepted c t gen) {q : Position} {n : Nat}
   have side : e.position.sideToMove = q.sideToMove := congrArg PositionKey.sideToMove eq
   rw [← mate_congr eq, here, side]
 
+private theorem matedOf_find (c : Color) (t : Table) (q : Position) :
+    matedOf c (t.find? q) q = mated c t q := rfl
+
 private theorem mated_iff (ok : Accepted c t gen) (q : Position) :
     mated c t q = true ↔ Mate c q := by
-  unfold mated
+  unfold mated matedOf
   cases h : t.find? q with
   | none => simp
   | some n =>
@@ -161,10 +166,10 @@ private theorem judge_keeps (ok : Accepted c t gen) {p : Position} {n : Nat}
   rw [lower_eq h]
   by_cases reset : resetsHalfMoveClock p m = true
   · rw [if_pos reset] at yes ⊢
-    simp only [Bool.or_eq_true, decide_eq_true_eq, mated_iff ok] at yes
+    simp only [Bool.or_eq_true, decide_eq_true_eq, matedOf_find, mated_iff ok] at yes
     exact yes.imp (fun pos => ⟨rfl, pos⟩) id
   · rw [if_neg reset] at yes ⊢
-    simp only [Bool.or_eq_true, decide_eq_true_eq, mated_iff ok] at yes
+    simp only [Bool.or_eq_true, decide_eq_true_eq, matedOf_find, mated_iff ok] at yes
     exact yes.imp (fun pos => ⟨rfl, pos⟩) id
 
 private theorem judge_stops (ok : Accepted c t gen) {p : Position} {n : Nat}
@@ -177,11 +182,11 @@ private theorem judge_stops (ok : Accepted c t gen) {p : Position} {n : Nat}
   by_cases reset : resetsHalfMoveClock p m = true
   · rw [if_pos reset] at yes ⊢
     simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true', ← Bool.not_eq_true,
-      mated_iff ok] at yes
+      matedOf_find, mated_iff ok] at yes
     exact ⟨.inr yes.1, yes.2⟩
   · rw [if_neg reset] at yes ⊢
     simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true', ← Bool.not_eq_true,
-      mated_iff ok] at yes
+      matedOf_find, mated_iff ok] at yes
     exact ⟨.inr yes.1, yes.2⟩
 
 private theorem entry_ok (ok : Accepted c t gen) {p : Position} {moves : List Move} {n : Nat}
@@ -314,3 +319,6 @@ theorem solveLone_outcome {gen : Position → List Move} (ok : Accepted .white t
 end Table
 
 end SolveChess.Bounds
+
+/-- info: 'SolveChess.Bounds.Table.exactOkWith' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Bounds.Table.exactOkWith

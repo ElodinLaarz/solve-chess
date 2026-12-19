@@ -174,9 +174,9 @@ def reply (b : Blocked) (c : Color) (hi : Upper) (p : Position) : Move :=
 def defend (b : Blocked) (c : Color) (hi : Upper) (limit : Nat) : Strategy c.opponent :=
   fun s =>
     if Request b limit s then .claimDrawNow
-    else if Request b limit (stepState s (reply b c hi s.position)) then
-      .claimDrawWithMove (reply b c hi s.position)
-    else .move (reply b c hi s.position)
+    else
+      let m := reply b c hi s.position
+      if Request b limit (stepState s m) then .claimDrawWithMove m else .move m
 
 private theorem hold {hi : Upper} (ok : ∀ p, UpperOK b c hi p) {limit : Nat} {s : GameState}
     (inc : Included b s) (bound : stateMeasure s ≤ limit)

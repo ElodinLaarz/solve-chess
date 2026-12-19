@@ -235,14 +235,26 @@ these approximate times with one worker, excluding imports.
 | --- | ---: | ---: |
 | Count White's 27 legal moves with `decide` | 2.24 | 0.45 positions |
 | Same count with `decide +kernel` | 0.82 | 1.2 positions |
+| Same count from `fastLegalMoves` with `decide +kernel` | 0.16 | 6.4 positions |
 | Verify a declared claim after all 27 moves with `decide +kernel` | 3.70 | 7.3 replies |
 | Check a [4-entry lower table](SolveChess/BoundExamples.lean) with `decide +kernel` | 4.78 | 0.84 entries |
 | Check a 28-entry upper table with `decide +kernel` | 8.94 | 3.1 entries |
 
-The last two rows come from `lake env lean -j1 --profile SolveChess/BoundExamples.lean`
-on a different machine. These are different workloads. Even at 7.3 replies per second, a billion
-similar checks take over four core-years. Try a bitboard generator and
-prove agreement with `legalMoves`. Report kernel-checked positions per
+The fast count and the last two rows come from a second machine, where the reference
+count takes 0.86 s. The table rows use `lake env lean -j1 --profile SolveChess/BoundExamples.lean`.
+These are different workloads. Even at 7.3 replies per second, a billion
+similar checks take over four core-years.
+
+[`fastLegalMoves`](SolveChess/FastMoves.lean) lists only the squares each
+piece can reach, tests king safety by looking outward from the king and
+reads a board stored as eight records of eight squares. `mem_fastLegalMoves_iff` proves it
+returns exactly the legal moves, for every raw position, and
+`fastLegalMoves_perm` that it lists each once, in another order than
+`legalMoves`. Compiled, it
+counts the reference positions 17 to 53 times faster than `legalMoves`.
+In the kernel the 27-move count drops from 0.86 s to 0.16 s. A
+representation the kernel evaluates natively, such as bitboards over
+`Nat`, remains to be tried. Report kernel-checked positions per
 second separately from compiled throughput on every experiment.
 
 **Proposed budget for a first design.** Target 100 checked entries per
@@ -252,8 +264,9 @@ Measure actual bytes, including indices and shared proofs. These are
 proposed limits for comparing designs. The size of a chess solution is unknown.
 
 **Measured so far.** The [compiled check of an exact table](BOUNDS.md#every-three-piece-ending)
-handled 28,900 to 40,300 entries per second on 24 threads, or about
-1,200 to 1,700 per thread. That meets the target for compiled code.
+handled 27,700 to 39,800 entries per second on 24 threads with the
+reference move generator and 117,900 to 137,500 with `fastLegalMoves`,
+or about 4,900 to 5,700 per thread. That meets the target for compiled code.
 The kernel still checks 1 to 3 entries per second on the small tables
 above. At that speed the queen ending alone would take one to four
 core-days, and the kernel would also need an index it can evaluate.
@@ -277,9 +290,8 @@ The kernel gap is the main obstacle to certifying a large table.
    None of the later starts is done. One pawn per side already reaches
    four-piece endings with promotions on both sides. Those families
    hold several hundred million positions. The solver stores each
-   position in full and spends most of its time generating moves, so
-   it needs an index computed from the squares and a faster proved
-   move generator first.
+   position in full, so it first needs an index computed from the
+   squares. Lookups, not move generation, now dominate the check.
 2. **Measure growth.** For each completed start, record distinct reachable
    position keys `N`, entries `C` in the smallest verified certificate
    found, total bytes, peak memory, search time and verification time.

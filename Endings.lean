@@ -1,6 +1,7 @@
 import SolveChess.Exact
 import SolveChess.TableIndex
 import SolveChess.LoneKing
+import SolveChess.FastMoves
 
 /-! Solve small endings and check the result.
 
@@ -93,23 +94,30 @@ partial def closure (todo : List Material) (seen : List Material) : List Materia
     if seen.contains m then closure rest seen
     else closure (children m ++ rest) (seen ++ [m])
 
-partial def place (pieces : List Piece) (cells : Array (Option Piece))
+/-- Every way to put the pieces on empty squares from `first` on. A family
+    is sorted, so identical pieces are neighbors in the list. The second of
+    two identical pieces goes on a later square than the first. Otherwise
+    swapping them would list the same board twice. -/
+partial def place (pieces : List Piece) (cells : Array (Option Piece)) (first : Nat)
     (acc : Array (Array (Option Piece))) : Array (Array (Option Piece)) :=
   match pieces with
   | [] => acc.push cells
   | piece :: rest => Id.run do
     let mut acc := acc
-    for i in [0:64] do
+    for i in [first:64] do
       let rank := i / 8
       if (cells.getD i none).isNone && !(piece.kind == .pawn && (rank == 0 || rank == 7)) then
-        acc := place rest (cells.set! i (some piece)) acc
+        let next := if rest.head? == some piece then i + 1 else 0
+        acc := place rest (cells.set! i (some piece)) next acc
     return acc
 
-/-- Run a pure function over chunks on separate threads. -/
-def parMap {α β : Type} (xs : Array α) (f : α → β) (chunks : Nat := 48) : Array β :=
+/-- Run a pure function over chunks on the task pool, which has one worker
+    per core. A small input gets fewer chunks, so no task starts without work. -/
+def parMap {α β : Type} (xs : Array α) (f : α → β) (limit : Nat := 48) : Array β :=
+  let chunks := max 1 (min limit (xs.size / 256))
   let step := (xs.size + chunks - 1) / chunks
   let tasks := (List.range chunks).map fun i =>
-    Task.spawn (prio := .dedicated) fun _ =>
+    Task.spawn fun _ =>
       (xs.extract (i * step) (min xs.size ((i + 1) * step))).map f
   tasks.foldl (fun acc t => acc ++ t.get) #[]
 
@@ -129,11 +137,11 @@ def rightsOn (board : Board) : List CastlingRights :=
     listed. A capture en passant needs a pawn of each color, and `solveFor`
     stops if any move leaves the listed positions. -/
 def positions (m : Material) : Array Position :=
-  let boards := place (⟨.white, .king⟩ :: ⟨.black, .king⟩ :: m) (Array.replicate 64 none) #[]
+  let boards := place (⟨.white, .king⟩ :: ⟨.black, .king⟩ :: m) (Array.replicate 64 none) 0 #[]
   let both := parMap boards fun cells =>
     let board := boardOf cells
     [Color.white, Color.black].flatMap fun turn =>
-      if InCheck board turn.opponent then []
+      if Fast.fastInCheck board turn.opponent then []
       else (rightsOn board).map fun rights => (⟨board, turn, rights, none⟩ : Position)
   both.foldl (fun acc ps => acc ++ ps.toArray) #[]
 
@@ -148,7 +156,7 @@ structure Node where
 def missing : Nat := 1 <<< 40
 
 def node (c : Color) (index : PositionKey → Option Nat) (p : Position) : Node :=
-  let moves := legalMoves p
+  let moves := fastLegalMoves p
   if moves.isEmpty then
     let mate := decide (InCheck p.board p.sideToMove ∧ p.sideToMove.opponent = c)
     ⟨some (if mate then 150 else 0), false, #[]⟩
@@ -185,6 +193,11 @@ partial def iterate (nodes : Array Node) (values : Array Nat) (sweeps : Nat) : A
     return (values, changed)
   if changed then iterate nodes values (sweeps + 1) else (values, sweeps + 1)
 
+/-- Store the board as data again. Each move otherwise adds a layer to
+    every later lookup. -/
+def repack (s : GameState) : GameState :=
+  { s with position := { s.position with board := s.position.board.pack } }
+
 /-- Follow the table from the last winning clock against the reply that
     leaves the smallest bound. Return the plies played to mate. -/
 partial def play (c : Color) (t : Table) (s : GameState) (plies : Nat) : Option Nat :=
@@ -192,7 +205,7 @@ partial def play (c : Color) (t : Table) (s : GameState) (plies : Nat) : Option 
   else if plies > 300 || s.halfMoveClock ≥ 100 then none
   else if s.position.sideToMove = c then
     match attack noKeys c t.lower s with
-    | .move m => if IsLegalMove s.position m then play c t (stepState s m) (plies + 1) else none
+    | .move m => if IsLegalMove s.position m then play c t (repack (stepState s m)) (plies + 1) else none
     | _ => none
   else
     match legalMoves s.position with
@@ -200,7 +213,7 @@ partial def play (c : Color) (t : Table) (s : GameState) (plies : Nat) : Option 
     | first :: rest =>
       let best := rest.foldl (fun a m =>
         if t.lower (applyMove s.position m) < t.lower (applyMove s.position a) then m else a) first
-      if CanClaimDrawAfter s best then none else play c t (stepState s best) (plies + 1)
+      if CanClaimDrawAfter s best then none else play c t (repack (stepState s best)) (plies + 1)
 
 /-- Read the placement and turn fields of a FEN, such as `4k3/8/8/8/8/8/3P4/4K3 w`.
     Anything else is an error. The start has no castling rights and no
@@ -270,6 +283,10 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
     IO Unit := do
   let start ← IO.monoMsNow
   let rows := Bounds.hashIndex (all.map fun p => ⟨p, 0⟩)
+  -- The solver's index trusts the hash. Two positions with one key, or two
+  -- keys with one hash, would share a row and leave fewer rows than positions.
+  unless rows.size == all.size do
+    fail s!"{label}: {all.size - rows.size} of {all.size} positions share a key or a hash with an earlier one"
   let index := fun key => rows.get? (keyHash key)
   let nodes := parMap all (node c index)
   let lost := nodes.foldl (fun n nd => n + (nd.next.filter (· / 2 ≥ all.size)).size) 0
@@ -280,26 +297,28 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
   let entries := (all.zip values).map fun (p, n) => (⟨p, n⟩ : Entry)
   let table := Table.hashed entries
   -- Each entry must be found through the index with its own number, and pass.
-  let verdicts := parMap entries fun e => table.exactEntryOk c e (legalMoves e.position)
+  let verdicts := parMap entries fun e => table.exactEntryOk c e (fastLegalMoves e.position)
   let bad := (verdicts.filter (!·)).size
   let checked ← IO.monoMsNow
   unless bad == 0 do fail s!"{label}: the checker rejected {bad} of {entries.size} entries"
   -- A corrupted copy must be rejected. Raise the first positive bound below 99 by one.
+  -- The changed entry itself should fail. Scan the whole copy only if it does not.
   match entries.findIdx? (fun e => 0 < e.bound && e.bound < 99) with
   | none => pure ()
   | some i =>
     let changed := entries.modify i fun e => { e with bound := e.bound + 1 }
-    let wrong := Table.hashed changed
+    let wrong : Table := { table with entries := changed }
     -- The index must show the changed entry, so that the numbers are what fails.
     unless (changed[i]?.map wrong.shows).getD false do
       fail s!"{label}: the index hides the corrupted entry"
-    let caught := (parMap changed fun e =>
-      !wrong.exactOkWith c e.position (legalMoves e.position)).any id
+    let here := entries[i]!.position
+    let caught := !wrong.exactOkWith c here (fastLegalMoves here) || (parMap changed fun e =>
+      !wrong.exactOkWith c e.position (fastLegalMoves e.position)).any id
     unless caught do fail s!"{label}: a bound one too high was accepted"
   -- An index that hides its entries must be rejected as well. A few entries
   -- suffice, because the test does not depend on the position.
   let blind : Table := ⟨entries, fun _ => none⟩
-  if (entries.extract 0 64).any fun e => blind.exactEntryOk c e (legalMoves e.position) then
+  if (entries.extract 0 64).any fun e => blind.exactEntryOk c e (fastLegalMoves e.position) then
     fail s!"{label}: an entry hidden by its index was accepted"
   let won (own : Bool) := (entries.filter fun e =>
     0 < e.bound && decide (e.position.sideToMove = c) == own).size
@@ -335,6 +354,10 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
         if kingsAndMinor (all[i]!).board then #[] else (nodes[i]!).next.map (· / 2)) row
       let attacking := bound > 0
       -- The side holding the certificate plays one move. The other side plays all.
+      -- `choose` and `reply` take the first accepted move in the order of the
+      -- reference `legalMoves`, whichever generator built the graph. The two
+      -- generators order moves differently and `C` depends on this tie-break,
+      -- so a change here changes what the measurement means.
       let chosen := fun i =>
         let nd := nodes[i]!
         let p := all[i]!
@@ -342,7 +365,7 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
         if nd.fixed.isSome then #[]
         -- A defense can drift upward by one per quiet move. `UpperOK` accepts 150
         -- anywhere, and 100 where the defender is to move and can claim. No move
-        -- is needed there, and `reply` would have none to offer.
+        -- is needed there, and `reply` may have none to offer.
         else if !attacking && (n ≥ 150 || (!nd.own && n ≥ 100)) then #[]
         else if nd.own == attacking then
           let m := if attacking then choose p fun m => decide (Keeps noKeys c table.lower p m)
@@ -366,17 +389,16 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
       let ratio := if everything.size ≤ 1 then "undefined"
         else toString (Float.log rows.size.toFloat / Float.log everything.size.toFloat)
       let kind := if attacking then s!"win below clock {bound}" else "no win at any clock"
-      IO.println s!"{label} {side}: from {fen s}, {kind}. Keys reachable before the game ends on the board N = {everything.size}, an upper bound that ignores clocks and repetition ({graph.size} in the solver's graph). Checked certificate C = {rows.size} entries. log C / log N = {ratio}"
+      IO.println s!"{label} {side}: from {fen s}, {kind}. Keys reachable before the game ends on the board N = {everything.size}, an upper bound that ignores clocks and repetition ({graph.size} in the solver's graph). Checked certificate C = {rows.size} entries, taking the first accepted move in the order of legalMoves. log C / log N = {ratio}"
 
 def run (spec : String) (starts : List Position) : IO Unit := do
   unless spec.toList.all fun ch => (parsePiece ch).isSome do
     fail s!"Cannot read the pieces \"{spec}\". Use Q, R, B, N or P, in lower case for Black."
   let material := normalize (spec.toList.filterMap parsePiece)
   let families := closure [material] []
-  let start ← IO.monoMsNow
   let all := families.foldl (fun acc m => acc ++ positions m) #[]
   let label := name material
-  IO.println s!"{label}: {all.size} positions in {families.map name}, listed in {(← IO.monoMsNow) - start} ms"
+  IO.println s!"{label}: {all.size} positions in {families.map name}"
   for c in [Color.white, Color.black] do
     if all.all fun p => decide (OnlyKing c p.board) then
       IO.println s!"{label} {if c == .white then "White" else "Black"}: only a king throughout, so the lone-king rule gives bound zero"

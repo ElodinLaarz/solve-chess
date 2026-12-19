@@ -18,16 +18,17 @@ open Frozen
 
 /-- Compare keys square by square. The derived equality test transports a
     proof along the board equality, which the kernel cannot evaluate when
-    two equal boards were built in different ways. -/
+    two equal boards were built in different ways. The three small fields
+    come first, so most mismatches never reach the 64 squares. -/
 def sameKey (a b : PositionKey) : Bool :=
-  decide (∀ sq, a.board sq = b.board sq) && decide (a.sideToMove = b.sideToMove) &&
-    decide (a.castling = b.castling) && decide (a.effectiveEnPassant = b.effectiveEnPassant)
+  decide (a.sideToMove = b.sideToMove) && decide (a.castling = b.castling) &&
+    decide (a.effectiveEnPassant = b.effectiveEnPassant) && decide (∀ sq, a.board sq = b.board sq)
 
 theorem sameKey_iff {a b : PositionKey} : sameKey a b = true ↔ a = b := by
   constructor
   · intro h
     simp only [sameKey, Bool.and_eq_true, decide_eq_true_eq] at h
-    obtain ⟨⟨⟨board, side⟩, rights⟩, target⟩ := h
+    obtain ⟨⟨⟨side, rights⟩, target⟩, board⟩ := h
     cases a
     cases b
     simp only at board side rights target
