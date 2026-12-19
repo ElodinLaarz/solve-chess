@@ -17,10 +17,11 @@ positions or end the game without losing. We can already play from
 checked tables. The open problem is finding a compact proof that covers
 the opening and every required reply.
 
-**[Neither side can force mate by its third move.](ROADMAP.md#how-soon-could-a-forced-win-end)**
-Lean checked both defenses from move one. A separate search and
-independent replay found replies that also survive the fourth attack.
-The kernel has yet to verify that extension across the whole opening.
+**[Neither side can force mate by its fourth move.](ROADMAP.md#how-soon-could-a-forced-win-end)**
+Lean checked both defenses from move one. A single proof handles a
+family of boards by specifying just the pieces needed to protect the
+king. A separate search and independent replay found replies that also
+survive the fifth attack. That extension still needs kernel verification.
 
 The [history reduction](HISTORY.md) explains why the opening search can
 use only the position and halfmove clock. The [research plan](PLAN.md)
@@ -263,6 +264,8 @@ complete draw for every position in the family.
 | [Horizon](SolveChess/Horizon.lean) and [Result](SolveChess/Horizon/Result.lean) | Lower bounds on the time needed to force mate from the opening |
 | [Join](SolveChess/Horizon/Join.lean) and [Cuts](SolveChess/Horizon/Cuts.lean) | Transfer play to checked defenses after a fixed number of plies and check transposed paths |
 | [Extend](SolveChess/Horizon/Extend.lean) | Test one more defensive move and all attacking replies at each endpoint |
+| [Shelter](SolveChess/Shelter/Play.lean) and [Result](SolveChess/Shelter/Result.lean) | Prove king safety on partially specified boards and rule out forced mate by either fourth move |
+| [Shelter cuts](SolveChess/Shelter/Cuts.lean) | Check continuation requests after two successive opening policies |
 | [Forward](SolveChess/Forward.lean) | Search for attacks and defenses under explicit depth and node limits |
 | [ForwardExamples](SolveChess/ForwardExamples.lean) | A forced mate from a legal four-ply prefix and a restriction on Black's opening strategy |
 | [PawnDefense](SolveChess/PawnDefense.lean) | A kernel-checked draw from the 251-row defense exported by the endgame solver |

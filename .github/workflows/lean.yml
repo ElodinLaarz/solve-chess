@@ -53,11 +53,20 @@ jobs:
           lake build cuts --wfail
           lake env lean -j1 -M2048 -DwarningAsError=true checks/Horizon.lean
           .lake/build/bin/cuts --rows > .lake/cuts.tsv
+      - name: Prove that neither player can force mate by their fourth move
+        run: |
+          lake build SolveChess.Shelter.Result --wfail
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Shelter.lean
       - name: Independently enumerate every attack against the exported policies
         run: |
           python3 -m venv "$RUNNER_TEMP/cut-tests"
           "$RUNNER_TEMP/cut-tests/bin/python" -m pip install "chess==1.11.2"
           "$RUNNER_TEMP/cut-tests/bin/python" checks/cuts.py
+      - name: Check the fifth attack against the exported shelter defenses
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          .lake/build/bin/cuts --shelter --rows > .lake/shelter.tsv
+          "$RUNNER_TEMP/cut-tests/bin/python" checks/cuts.py .lake/shelter.tsv
       - name: Replay an exported attack in the kernel
         run: |
           .lake/build/bin/opening 3 2000 e2e4 f7f6 d2d4 h7h6 > .lake/opening-proof.lean

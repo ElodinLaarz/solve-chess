@@ -38,6 +38,8 @@ class Boards(unittest.TestCase):
             ("opening-qxg6", None, "e4 f6 d4 h6 Qh5+ g6".split(), "Qxg6#"),
             ("knight-black", None, "e4 Nf6 Bc4 Ng8 Qh5 Nf6".split(), "Qxf7#"),
             ("knight-white", None, "Nf3 e5 Ng1 Bc5 Nf3 Qh4 Ng1".split(), "Qxf2#"),
+            ("shelter-black", None, "e4 Nf6 Bc4 Ng8 Qh5 Nh6 Qxf7+".split(), "Nxf7"),
+            ("shelter-white", None, "a3 e5 Nf3 Bc5 Ng1 Qh4 Nh3 Qxf2+".split(), "Nxf2"),
             ("extracted-defense", "k7/8/8/8/P7/8/8/4K3 b - - 0 1", [], "Ka7"),
             ("start-d-pawn", "4k3/8/8/8/8/8/3P4/4K3 w - - 0 1", [], None),
             ("corner-draw", "k7/8/8/8/P7/8/8/4K3 b - - 0 1", [], "Kb8"),

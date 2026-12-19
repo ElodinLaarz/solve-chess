@@ -1,8 +1,8 @@
-import SolveChess.Horizon.Extend
+import SolveChess.Shelter.Cuts
 import SolveChess.Horizon.Result
 import SolveChess.Duel.Proof
 
-/-! Run with `lake exe cuts` or `lake exe cuts --rows`.
+/-! Run with `lake exe cuts [--shelter] [--rows]`.
     The statistics are discovery results, separate from kernel replay. -/
 
 open SolveChess SolveChess.Horizon SolveChess.Bounds SolveChess.Forward
@@ -21,12 +21,32 @@ private def name (m : Move) : String :=
 
 private def line (r : Row) : String := String.intercalate " " (r.path.map name)
 
-private def report (c : Color) (depth : Nat) (emit : Bool) : IO Unit := do
+/-- Merge after the third attack before generating fourth attacks.
+    Shelter.check still verifies all paths, including the omitted ones. -/
+private def throughFourth (c : Color) (side : String) (depth : Nat) (emit : Bool) :
+    IO (List Row) := do
+  let third := paths c Shelter.start (depth - 2) initialState
+  let keys := combine .hold initialPosition third
+  let mut out := #[]
+  for r in keys do
+    let s := r.path.foldl stepState initialState
+    let move := Shelter.reply c s.position
+    unless okMove s.position move do throw (IO.userError s!"Illegal reply after {line r}")
+    if emit then IO.println s!"third\t{side}\t{r.bound}\t{line r}\t{name move}"
+    for tail in paths c (Shelter.reply c) 2 s do
+      out := out.push (⟨r.path ++ tail.path, tail.bound⟩ : Row)
+  IO.println s!"After three attacks by {side} there are {third.length} paths and {keys.length} keys"
+  return out.toList
+
+private def report (c : Color) (depth : Nat) (emit shelter : Bool) : IO Unit := do
   let side := if c = .white then "White" else "Black"
-  let all := paths c shuttle depth initialState
+  let all ← if shelter then throughFourth c side depth emit
+            else pure (paths c shuttle depth initialState)
   let rows := combine .hold initialPosition all
   let requests := Table.hashed (rows.map (Row.entry initialPosition)).toArray
-  unless lists c shuttle requests depth initialState do
+  let passedPaths := if shelter then Shelter.check c requests (depth - 3) initialState
+                     else lists c shuttle requests depth initialState
+  unless passedPaths do
     throw (IO.userError "An endpoint is absent or has the wrong clock")
   let passed := extended c requests
   let mut known := 0
@@ -58,11 +78,15 @@ private def report (c : Color) (depth : Nat) (emit : Bool) : IO Unit := do
       IO.println s!"cut\t{side}\t{r.bound}\t{line r}\t{(reply.map name).getD "-"}"
   unless passed do throw (IO.userError s!"Extension check failed against {side}")
   IO.println s!"Against {side} after {depth} plies"
-  IO.println s!"  {all.length} paths, {rows.length} keys, {known} covered by endgame bounds"
-  IO.println s!"  {inCheck} in check, {illegal} illegal knight moves, {loses} knight moves allowing mate"
+  let label := if shelter then "paths after merging at attack three" else "paths"
+  IO.println s!"  {all.length} {label}, {rows.length} keys, {known} covered by endgame bounds"
+  IO.println s!"  {inCheck} in check, {illegal} illegal shuttle moves, {loses} shuttle moves allowing mate"
   IO.println s!"  {replyRequired - forced}/{replyRequired} keys with a reply avoiding mate in one"
 
 def main (args : List String) : IO Unit := do
-  unless args == [] || args == ["--rows"] do throw (IO.userError "Usage: lake exe cuts [--rows]")
-  report .white 5 (!args.isEmpty)
-  report .black 6 (!args.isEmpty)
+  let shelter := args.contains "--shelter"
+  let emit := args.contains "--rows"
+  unless args.all (fun a => a == "--rows" || a == "--shelter") do
+    throw (IO.userError "Usage: lake exe cuts [--shelter] [--rows]")
+  report .white (if shelter then 7 else 5) emit shelter
+  report .black (if shelter then 8 else 6) emit shelter
