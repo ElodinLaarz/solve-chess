@@ -1148,25 +1148,13 @@ theorem safe_iff {pos : Position} {pb : PBoard} (h : pb.toBoard = pos.board)
 
 /-! ## Candidate moves -/
 
-/-- Squares that the piece on `src` may move to, before any test of legality.
-    Sliders stop at the first occupied square. -/
-def dests (board : Board) (src : Square) (piece : Piece) : List Square :=
-  match piece.kind with
-  | .king => kingSquares src ++ castleDests src
-  | .knight => knightSquares src
-  | .rook => orthoDirs.flatMap fun d => slide board (ray src d)
-  | .bishop => diagDirs.flatMap fun d => slide board (ray src d)
-  | .queen => (orthoDirs ++ diagDirs).flatMap fun d => slide board (ray src d)
-  | .pawn => pawnDests piece.color src
-
-/-- Candidate moves of the piece on `src`, with every promotion choice. -/
-def candidates (board : Board) (src : Square) (piece : Piece) : List Move :=
-  if piece.kind = .pawn then
-    (dests board src piece).flatMap fun dst =>
-      if dst.rank = pawnPromoRank piece.color then
-        PromotionPiece.all.map fun pk => ⟨src, dst, some pk⟩
-      else [⟨src, dst, none⟩]
-  else (dests board src piece).map fun dst => ⟨src, dst, none⟩
+/-- Candidate moves of a pawn of color `c` on `src`, before any test of
+    legality, with every promotion choice. -/
+def pawnCandidates (c : Color) (src : Square) : List Move :=
+  (pawnDests c src).flatMap fun dst =>
+    if dst.rank = pawnPromoRank c then
+      PromotionPiece.all.map fun pk => ⟨src, dst, some pk⟩
+    else [⟨src, dst, none⟩]
 
 theorem castle_dest {pos : Position} {m : Move} (h : IsCastleMove pos m) :
     m.toSq ∈ castleDests m.fromSq := by
@@ -1174,104 +1162,48 @@ theorem castle_dest {pos : Position} {m : Move} (h : IsCastleMove pos m) :
   cases hc : pos.sideToMove <;> simp only [hc] at h <;>
     rcases h with ⟨-, hf, ht, -⟩ | ⟨-, hf, ht, -⟩ <;> simp [castleDests, hf, ht] <;> decide
 
-/-- Every pseudo-legal move is among the candidates of its piece. -/
-theorem mem_candidates {pos : Position} {m : Move} {piece : Piece}
-    (h : IsPseudoLegalMove pos m) (hp : pos.board m.fromSq = some piece) :
-    m ∈ candidates pos.board m.fromSq piece := by
-  obtain ⟨hne, -, hfrom⟩ := h
-  simp only [hp] at hfrom
-  obtain ⟨hcol, hk⟩ := hfrom
-  have plain : m.promotion = none → m.toSq ∈ dests pos.board m.fromSq piece →
-      piece.kind ≠ .pawn → m ∈ candidates pos.board m.fromSq piece := by
-    intro hprom hmem hkind
-    simp only [candidates, hkind, ↓reduceIte, List.mem_map]
-    refine ⟨m.toSq, hmem, ?_⟩
-    cases m
-    simp_all
-  cases hpk : piece.kind with
-  | king =>
-    simp only [hpk] at hk
-    rcases hk with ⟨hprom, hatt⟩ | hcastle
-    · refine plain hprom ?_ (by simp [hpk])
-      simp only [dests, hpk, List.mem_append]
-      exact Or.inl (mem_kingSquares.mpr (by simpa [PieceAttacks, hpk] using hatt))
-    · refine plain hcastle.1 ?_ (by simp [hpk])
-      simp only [dests, hpk, List.mem_append]
-      exact Or.inr (castle_dest hcastle)
-  | knight =>
-    simp only [hpk] at hk
-    refine plain hk.1 ?_ (by simp [hpk])
-    simp only [dests, hpk]
-    exact mem_knightSquares.mpr (by simpa [PieceAttacks, hpk] using hk.2)
-  | rook =>
-    simp only [hpk] at hk
-    refine plain hk.1 ?_ (by simp [hpk])
-    have hatt := hk.2
-    simp only [PieceAttacks, hpk] at hatt
-    simp only [dests, hpk]
-    exact mem_slide_of_pathClear orthoOK orthoCover (orthoLine_iff.mpr ⟨hne, hatt.2.1⟩) hatt.2.2
-  | bishop =>
-    simp only [hpk] at hk
-    refine plain hk.1 ?_ (by simp [hpk])
-    have hatt := hk.2
-    simp only [PieceAttacks, hpk] at hatt
-    simp only [dests, hpk]
-    exact mem_slide_of_pathClear diagOK diagCover (diagLine_iff.mpr ⟨hne, hatt.2.1⟩) hatt.2.2
-  | queen =>
-    simp only [hpk] at hk
-    refine plain hk.1 ?_ (by simp [hpk])
-    have hatt := hk.2
-    simp only [PieceAttacks, hpk] at hatt
-    simp only [dests, hpk, List.flatMap_append, List.mem_append]
-    rcases hatt.2.1 with h0 | h0 | h0
-    · exact Or.inl (mem_slide_of_pathClear orthoOK orthoCover
-        (orthoLine_iff.mpr ⟨hne, Or.inl h0⟩) hatt.2.2)
-    · exact Or.inl (mem_slide_of_pathClear orthoOK orthoCover
-        (orthoLine_iff.mpr ⟨hne, Or.inr h0⟩) hatt.2.2)
-    · exact Or.inr (mem_slide_of_pathClear diagOK diagCover
-        (diagLine_iff.mpr ⟨hne, h0⟩) hatt.2.2)
-  | pawn =>
-    simp only [hpk] at hk
-    obtain ⟨-, hpromo, hmove⟩ := hk
-    have hdest : m.toSq ∈ pawnDests piece.color m.fromSq := by
-      rw [hcol]
-      apply mem_pawnDests
-      rcases hmove with ⟨h1, h2, -⟩ | ⟨h1, h2, -⟩ | ⟨h1, h2, -⟩ | hep
-      · exact Or.inl ⟨h1, h2⟩
-      · exact Or.inr (Or.inl ⟨h1, h2⟩)
-      · exact Or.inr (Or.inr ⟨h1, h2⟩)
-      · exact Or.inr (Or.inr ⟨hep.2.1, hep.2.2.1⟩)
-    simp only [candidates, hpk, ↓reduceIte, List.mem_flatMap, dests]
-    refine ⟨m.toSq, hdest, ?_⟩
+/-- Every pseudo-legal move of a pawn is among the candidates of that pawn. -/
+theorem mem_pawnCandidates {pos : Position} {m : Move} {piece : Piece}
+    (h : IsPseudoLegalMove pos m) (hp : pos.board m.fromSq = some piece)
+    (hpk : piece.kind = .pawn) : m ∈ pawnCandidates piece.color m.fromSq := by
+  obtain ⟨-, -, hfrom⟩ := h
+  simp only [hp, hpk] at hfrom
+  obtain ⟨hcol, -, hpromo, hmove⟩ := hfrom
+  have hdest : m.toSq ∈ pawnDests piece.color m.fromSq := by
     rw [hcol]
-    by_cases hrank : m.toSq.rank = pawnPromoRank pos.sideToMove
-    · simp only [hrank, ↓reduceIte, List.mem_map]
-      have hsome := hpromo.mp hrank
-      cases hprom : m.promotion with
-      | none => simp [hprom] at hsome
-      | some pk =>
-        refine ⟨pk, PromotionPiece.mem_all pk, ?_⟩
-        cases m
-        simp_all
-    · simp only [hrank, ↓reduceIte, List.mem_singleton]
-      have hnone : ¬ m.promotion.isSome = true := fun hs => hrank (hpromo.mpr hs)
-      cases hprom : m.promotion with
-      | none =>
-        cases m
-        simp_all
-      | some pk => simp [hprom] at hnone
+    apply mem_pawnDests
+    rcases hmove with ⟨h1, h2, -⟩ | ⟨h1, h2, -⟩ | ⟨h1, h2, -⟩ | hep
+    · exact Or.inl ⟨h1, h2⟩
+    · exact Or.inr (Or.inl ⟨h1, h2⟩)
+    · exact Or.inr (Or.inr ⟨h1, h2⟩)
+    · exact Or.inr (Or.inr ⟨hep.2.1, hep.2.2.1⟩)
+  simp only [pawnCandidates, List.mem_flatMap]
+  refine ⟨m.toSq, hdest, ?_⟩
+  rw [hcol]
+  by_cases hrank : m.toSq.rank = pawnPromoRank pos.sideToMove
+  · simp only [hrank, ↓reduceIte, List.mem_map]
+    have hsome := hpromo.mp hrank
+    cases hprom : m.promotion with
+    | none => simp [hprom] at hsome
+    | some pk =>
+      refine ⟨pk, PromotionPiece.mem_all pk, ?_⟩
+      cases m
+      simp_all
+  · simp only [hrank, ↓reduceIte, List.mem_singleton]
+    have hnone : ¬ m.promotion.isSome = true := fun hs => hrank (hpromo.mpr hs)
+    cases hprom : m.promotion with
+    | none =>
+      cases m
+      simp_all
+    | some pk => simp [hprom] at hnone
 
-theorem fromSq_of_mem_candidates {board : Board} {src : Square} {piece : Piece} {m : Move}
-    (h : m ∈ candidates board src piece) : m.fromSq = src := by
-  simp only [candidates] at h
-  split at h
-  · obtain ⟨dst, -, hdst⟩ := List.mem_flatMap.mp h
-    split at hdst
-    · obtain ⟨pk, -, rfl⟩ := List.mem_map.mp hdst
-      rfl
-    · rw [List.mem_singleton.mp hdst]
-  · obtain ⟨dst, -, rfl⟩ := List.mem_map.mp h
+theorem fromSq_of_mem_pawnCandidates {c : Color} {src : Square} {m : Move}
+    (h : m ∈ pawnCandidates c src) : m.fromSq = src := by
+  obtain ⟨dst, -, hdst⟩ := List.mem_flatMap.mp h
+  split at hdst
+  · obtain ⟨pk, -, rfl⟩ := List.mem_map.mp hdst
     rfl
+  · rw [List.mem_singleton.mp hdst]
 
 /-! ## Pseudo-legal moves
 
@@ -1376,7 +1308,7 @@ def pseudoMoves (pos : Position) (src : Square) (piece : Piece) : List Move :=
   | .bishop => plain src ((diagDirs.flatMap fun d => slide pos.board (ray src d)).filter ok)
   | .queen =>
     plain src (((orthoDirs ++ diagDirs).flatMap fun d => slide pos.board (ray src d)).filter ok)
-  | .pawn => (candidates pos.board src piece).filter fun m => decide (IsPseudoLegalMove pos m)
+  | .pawn => (pawnCandidates piece.color src).filter fun m => decide (IsPseudoLegalMove pos m)
 
 /-- A piece that is neither king nor pawn moves as it attacks. -/
 theorem pseudo_iff_attacks {pos : Position} {m : Move} {piece : Piece}
@@ -1483,9 +1415,9 @@ theorem mem_pseudoMoves {pos : Position} {src : Square} {piece : Piece} {m : Mov
     simp only [pseudoMoves, hk, List.mem_filter, decide_eq_true_eq]
     constructor
     · rintro ⟨hcand, hpseudo⟩
-      exact ⟨fromSq_of_mem_candidates hcand, hpseudo⟩
+      exact ⟨fromSq_of_mem_pawnCandidates hcand, hpseudo⟩
     · rintro ⟨rfl, hpseudo⟩
-      exact ⟨mem_candidates hpseudo hp, hpseudo⟩
+      exact ⟨mem_pawnCandidates hpseudo hp hk, hpseudo⟩
 
 /-- Legal moves of the piece, if any, that the side to move has on `src`.
     `pb` is the packed board of `pos`. -/
@@ -1609,11 +1541,9 @@ theorem nodup_plain {src : Square} {dsts : List Square} (h : dsts.Nodup) :
   exact hne (congrArg Move.toSq heq)
 
 /-- A pawn's candidates differ in their destination or in the promotion piece. -/
-theorem nodup_pawn_candidates {board : Board} {src : Square} {piece : Piece}
-    (hk : piece.kind = .pawn) : (candidates board src piece).Nodup := by
-  simp only [candidates, hk, ↓reduceIte, dests]
+theorem nodup_pawnCandidates (c : Color) (src : Square) : (pawnCandidates c src).Nodup := by
   have hto : ∀ (dst : Square) (m : Move),
-      m ∈ (if dst.rank = pawnPromoRank piece.color then
+      m ∈ (if dst.rank = pawnPromoRank c then
         PromotionPiece.all.map fun pk => (⟨src, dst, some pk⟩ : Move)
       else [⟨src, dst, none⟩]) → m.toSq = dst := by
     intro dst m hm
@@ -1621,8 +1551,8 @@ theorem nodup_pawn_candidates {board : Board} {src : Square} {piece : Piece}
     · obtain ⟨pk, -, rfl⟩ := List.mem_map.mp hm
       rfl
     · rw [List.mem_singleton.mp hm]
-  have hdests : (pawnDests piece.color src).Nodup := by
-    cases piece.color
+  have hdests : (pawnDests c src).Nodup := by
+    cases c
     · exact (nodup_dests src).2.2.2.1
     · exact (nodup_dests src).2.2.2.2
   apply List.pairwise_flatMap.mpr
@@ -1664,7 +1594,7 @@ theorem nodup_pseudoMoves (pos : Position) (src : Square) (piece : Piece) :
     exact nodup_plain (List.Pairwise.filter _ (nodup_slides pos.board src))
   | pawn =>
     simp only [pseudoMoves, hk]
-    exact List.Pairwise.filter _ (nodup_pawn_candidates hk)
+    exact List.Pairwise.filter _ (nodup_pawnCandidates _ _)
 
 theorem fromSq_of_mem_pseudoMoves {pos : Position} {src : Square} {piece : Piece} {m : Move}
     (h : m ∈ pseudoMoves pos src piece) : m.fromSq = src := by
@@ -1673,7 +1603,7 @@ theorem fromSq_of_mem_pseudoMoves {pos : Position} {src : Square} {piece : Piece
     rcases List.mem_append.mp h with h | h
     · exact (mem_plain.mp h).1
     · exact (mem_plain.mp (List.mem_filter.mp h).1).1
-  case pawn => exact fromSq_of_mem_candidates (List.mem_filter.mp h).1
+  case pawn => exact fromSq_of_mem_pawnCandidates (List.mem_filter.mp h).1
   all_goals exact (mem_plain.mp h).1
 
 theorem nodup_movesFrom (pos : Position) (pb : PBoard) (kings : List Square) (inCheck : Bool)
