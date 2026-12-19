@@ -26,7 +26,7 @@ can stop at positions the smaller defenses already cover.
 | Small games | Extract and independently certify the proof for one start | Verified the [one-pawn](SolveChess/PawnDefense.lean) and [two-pawn](SolveChess/Duel/Proof.lean) draws. The extracted win still needs kernel replay |
 | Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fourth move](#how-soon-could-a-forced-win-end). Both sides still need continuations |
 | Capture | Survive until the number of pieces falls | [Proved from move one for both colors](#can-the-defense-last-until-a-capture). The continuation can use a fresh history |
-| Material | Force the attacker to give up a piece | [Proved for either color](#must-a-winning-player-give-up-a-piece). A non-losing strategy must also [break the waiting rule](#can-any-immediate-capture-threat-rescue-the-plan) on some line by move seven |
+| Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
 | Coverage | Exhibit a compact proof that includes the opening and survives every required reply | **Open. This is the main gap.** |
 | Delivery | Name the result, run the strategies and independently check their guarantees | Open |
@@ -606,6 +606,83 @@ allow a game with all these properties.
 This is a necessary condition on a forced win from move one. It
 does not imply that a winning strategy exists or that every game
 must include a capture.
+
+#### How soon can the defender take a piece?
+
+**By its third move, for either color.** [Lean proves the deadline
+is sharp](SolveChess/Tempo/Result.lean) in the legal move tree. The
+other side can prevent a capture through move two, even if the player
+seeking a capture chooses moves based on the whole line. Every turn in
+the positive proof has a legal move.
+
+[The short plan](SolveChess/Tempo/Test.lean) starts by advancing the
+king's pawn one square. Take a piece at the first opportunity.
+Otherwise bring the queen out in front of the bishop's pawn on the
+kingside. Black needs one exception to that queen move.
+
+| White can play `3.Qxf7+` | Black can play `3...Qxf2+` |
+| --- | --- |
+| ![After e3 Nf6 Qf3 Ng8. White to move.](docs/boards/tempo-white.svg) | ![After c3 e6 Nf3 Qf6 Ng1. Black to move.](docs/boards/tempo-black.svg) |
+
+Both clocks read three. Each board here and below is a first
+occurrence with all castling rights and no en passant target.
+In both examples the king can take the queen. The proof concerns
+the availability of a capture. It assigns no value to the exchange.
+
+| The knight threatens a fork. Black can play `2...Bc5` | After `3.Nxc7+` Black can play `3...Qxc7` |
+| --- | --- |
+| ![After Nc3 e6 Nb5. Black to move, clock one.](docs/boards/tempo-knight.svg) | ![After Nc3 e6 Nb5 Bc5 Nxc7+. Black to move, clock zero.](docs/boards/tempo-recapture.svg) |
+
+The knight can arrive via a3 or c3. Moving the bishop keeps the
+queen on d8 to answer the check. These are the two exceptions among
+the 293 lines where Black needs a second move before taking anything.
+
+**What does that prove about a win in the full game?** For every
+winning strategy, [one legal line following it](SolveChess/Tempo/Frontier.lean)
+must reach a listed position before the defender's third move or
+on that turn. Every legal capture there must leave a live win
+for the very same strategy, even if it uses history. The resulting
+position also has to be winning with clock zero and fresh history.
+
+| Defender | Lines before the capture | Distinct positions | Distinct positions after trying every capture |
+| --- | ---: | ---: | ---: |
+| White | 368 | 256 | 589 |
+| Black | 7,648 | 2,782 | 6,582 |
+
+[Lean counts the lines](SolveChess/Tempo/Count.lean).
+[Independent replay](checks/tempo.py) also counts positions after
+merging move orders. A forced Black win must survive a line with
+15 Black pieces against all 16 White pieces. A forced White win
+must survive 15 against 15 or 16. White can take first on 43 of
+the 7,648 lines in the second row.
+
+To rule out an attacking win this way, prove one safe capture per
+listed position. [The strategy](SolveChess/Tempo/Play.lean) can play
+from a checked table of those continuations. The table still has to
+justify every later reply. Choosing the quickest capture could make
+that impossible.
+
+#### Can a player force a clean capture that quickly?
+
+[No. The opponent can keep all 32 pieces on the board](SolveChess/Tempo/Exchange.lean)
+until the player's third turn, when every legal capture takes a pawn
+with a knight, bishop or queen that can be captured immediately on
+that square. There may be no capture at all. The examples above
+with the queens show why the distinction matters.
+
+This applies to **all opening choices**. Against White the opponent
+can send a knight out and back. Against Black the opponent starts
+with the c-pawn and normally makes the same knight round trip.
+Four of 445 move pairs need a different reply in the checked plan.
+[A winning strategy](SolveChess/Tempo/Choice.lean) that chooses a
+capture on this line must still win after the recapture. Delaying
+the capture is another option.
+
+```sh
+lake build SolveChess.Tempo.Exchange --wfail
+lake env lean -DwarningAsError=true checks/Tempo.lean
+uv run checks/tempo.py
+```
 
 #### How can the defender force a capture opportunity?
 

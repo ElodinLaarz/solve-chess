@@ -71,19 +71,25 @@ structure Reduced (c : Color) (s : GameState) : Prop where
   once : repetitionCount s = 1
   same : SameGame s (freshState s.position)
 
+theorem reduced_of_capture (reach : ReachableState s) (live : Ongoing s)
+    (side : s.position.sideToMove = c.opponent) (attackers : size c s.position.board = 16)
+    (defenders : 15 ≤ size c.opponent s.position.board) (leg : IsLegalMove s.position m)
+    (cap : isCapture s.position m = true) : Reduced c (stepState s m) := by
+  obtain ⟨small, zero, once⟩ := after_capture reach leg cap
+  have a := count_other leg
+  have d := keep_moving leg
+  rw [side] at d
+  rw [side, Color.opponent_opponent, cap, attackers] at a
+  have lost : size c (stepState s m).position.board = 15 := Nat.succ.inj a
+  have left : 15 ≤ size c.opponent (stepState s m).position.board :=
+    Nat.le_trans defenders (Nat.le_of_eq d.symm)
+  have sum := split_count c (stepState s m).position.board
+  exact ⟨.step _ reach live leg, by simp [stepState, applyMove, side],
+    lost, by omega, by omega, zero, once, capture_same reach leg cap⟩
+
 theorem Offer.reduced (offer : Offer c h s) (leg : IsLegalMove s.position m)
     (cap : isCapture s.position m = true) : Reduced c (stepState s m) := by
   have facts := offer.before.facts
-  obtain ⟨small, zero, once⟩ := after_capture facts.reach leg cap
-  have a := count_other leg
-  have d := keep_moving leg
-  rw [offer.side] at d
-  rw [offer.side, Color.opponent_opponent, cap, facts.attackers] at a
-  have lost : size c (stepState s m).position.board = 15 := Nat.succ.inj a
-  have left : 15 ≤ size c.opponent (stepState s m).position.board :=
-    Nat.le_trans facts.defenders (Nat.le_of_eq d.symm)
-  have sum := split_count c (stepState s m).position.board
-  exact ⟨.step _ facts.reach offer.live leg, by simp [stepState, applyMove, offer.side],
-    lost, by omega, by omega, zero, once, capture_same facts.reach leg cap⟩
+  exact reduced_of_capture facts.reach offer.live offer.side facts.attackers facts.defenders leg cap
 
 end SolveChess.Entry

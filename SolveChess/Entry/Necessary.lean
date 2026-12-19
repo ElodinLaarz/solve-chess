@@ -13,22 +13,26 @@ open Contact Horizon OpeningCertificate
 
 variable {c : Color} {h : Hint} {s : GameState} {m : Move} {f : Strategy c}
 
-private theorem live (win : ForcesWin c f s) (safe : ¬ Frozen.Mate c s.position) :
+theorem live_of_win (win : ForcesWin c f s) (safe : ¬ Frozen.Mate c s.position) :
     Ongoing s := by
   have h : Holds c (plan c) 0 s.position := safe
   obtain ⟨ms, len, _, _, _, going, _⟩ := h.continuation win
   rw [List.length_eq_zero_iff.mp len] at going
   exact going
 
+theorem Reduced.fresh_win (reduced : Reduced c (stepState s m))
+    (cap : isCapture s.position m = true) (win : ForcesWin c f (stepState s m)) :
+    Frozen.wins Bounds.noKeys c (applyMove s.position m) 0 = true := by
+  rw [← fresh_test, Frozen.test_iff]
+  refine ⟨fun u => f (remember s.history u), ?_⟩
+  apply reduced.same.translate (remember s.history) (fun _ => True)
+    _ (by simp [remember, freshState, stepState, resetsHalfMoveClock, cap]) trivial win
+  exact fun _ _ _ => ⟨trivial, rfl⟩
+
 theorem Offer.fresh_win (offer : Offer c h s) (leg : IsLegalMove s.position m)
     (cap : isCapture s.position m = true) (win : ForcesWin c f (stepState s m)) :
     Frozen.wins Bounds.noKeys c (applyMove s.position m) 0 = true := by
-  have same := (offer.reduced leg cap).same
-  rw [← fresh_test, Frozen.test_iff]
-  refine ⟨fun u => f (remember s.history u), ?_⟩
-  apply same.translate (remember s.history) (fun _ => True)
-    _ (by simp [remember, freshState, stepState, resetsHalfMoveClock, cap]) trivial win
-  exact fun _ _ _ => ⟨trivial, rfl⟩
+  exact (offer.reduced leg cap).fresh_win cap win
 
 structure Required (c : Color) (h : Hint) (f : Strategy c) (s : GameState) : Prop where
   offer : Offer c h s
@@ -44,7 +48,7 @@ def ReachesOffer (c : Color) (h : Hint) (f : Strategy c) (s : GameState) : Prop 
 private theorem required (win : ForcesWin c f s) (before : Before c h s) : ReachesOffer c h f s := by
   induction win with
   | terminal over result =>
-    exact (live (f := f) (.terminal over result) before.facts.watch.safe ⟨_, over⟩).elim
+    exact (live_of_win (f := f) (.terminal over result) before.facts.watch.safe ⟨_, over⟩).elim
   | ownDrawNow _ _ _ _ result | ownDrawWithMove _ _ _ _ _ result =>
     exact (winnerOf_ne_draw c result.symm).elim
   | @ownMove s a going side pick leg _ ih =>
@@ -62,7 +66,7 @@ private theorem required (win : ForcesWin c f s) (before : Before c h s) : Reach
       intro d leg cap
       have next := offer.reduced leg cap
       have won := all d leg
-      have ongoing := live won (fun mate => Color.opponent_ne_self c
+      have ongoing := live_of_win won (fun mate => Color.opponent_ne_self c
         (next.turn ▸ mate.2))
       exact ⟨next, ongoing, won, offer.fresh_win leg cap won⟩
     · have leg := (before.facts.watch.choose turn take h).1

@@ -28,7 +28,13 @@ For either color Lean proves that a winning strategy from move one
 must allow the defender to capture. On this line every legal capture
 at the first opportunity must leave a win for the attacker, now with
 15 pieces against 15 or 16. We count kings and pawns.
-The specific defense used in this proof eventually loses.
+
+**[Either side can force a capture by its third move.](ROADMAP.md#how-soon-can-the-defender-take-a-piece)**
+That deadline is sharp. The opponent can force a choice between
+waiting and [giving up a knight, bishop or queen for a pawn](ROADMAP.md#can-a-player-force-a-clean-capture-that-quickly).
+The value of the exchange remains open.
+
+The earlier defense based on waiting with a rook loses.
 [By move seven on some line](ROADMAP.md#can-any-immediate-capture-threat-rescue-the-plan),
 any non-losing strategy must play a different quiet move even though
 the opponent can still deny a capture.

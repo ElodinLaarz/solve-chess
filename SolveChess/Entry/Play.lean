@@ -41,35 +41,49 @@ theorem nonincrease (c : Color) (leg : IsLegalMove p m) :
   rw [other side]
   exact Nat.le.intro (count_other leg)
 
-private theorem switched (less : size c s.position.board < 16)
+private theorem switched {g : Strategy c.opponent}
+    (switch : ∀ u, size c u.position.board < 16 → g u = resume c hi u)
+    (less : size c s.position.board < 16)
     (safe : ForcesAtLeastDraw c.opponent (resume c hi) s) :
-    ForcesAtLeastDraw c.opponent (play c h hi) s := by
+    ForcesAtLeastDraw c.opponent g s := by
   induction safe with
   | terminal out outcome => exact .terminal out outcome
   | ownDrawNow live side pick claim ok =>
-    exact .ownDrawNow live side (by simp [play, less, pick]) claim ok
+    exact .ownDrawNow live side (by rw [switch _ less, pick]) claim ok
   | ownDrawWithMove live side pick leg claim ok =>
-    exact .ownDrawWithMove live side (by simp [play, less, pick]) leg claim ok
+    exact .ownDrawWithMove live side (by rw [switch _ less, pick]) leg claim ok
   | ownMove live side pick leg _ ih =>
-    exact .ownMove live side (by simp [play, less, pick]) leg
+    exact .ownMove live side (by rw [switch _ less, pick]) leg
       (ih (Nat.lt_of_le_of_lt (nonincrease c leg) less))
   | oppTurn live side now after _ ih =>
     exact .oppTurn live side now after fun _ leg =>
       ih _ leg (Nat.lt_of_le_of_lt (nonincrease c leg) less)
 
-theorem Offer.continueWith (ok : ∀ p, UpperOK noKeys c hi p) (offer : Offer c h s)
-    (leg : IsLegalMove s.position m) (test : coveredCapture hi s.position m = true) :
-    ForcesAtLeastDraw c.opponent (play c h hi) (stepState s m) := by
+/-- After taking the first attacker, any policy that hands over
+    permanently to the checked continuation has the same guarantee. -/
+theorem after_first {g : Strategy c.opponent}
+    (switch : ∀ u, size c u.position.board < 16 → g u = resume c hi u)
+    (ok : ∀ p, UpperOK noKeys c hi p) (full : size c s.position.board = 16)
+    (turn : s.position.sideToMove = c.opponent) (leg : IsLegalMove s.position m)
+    (test : coveredCapture hi s.position m = true) :
+    ForcesAtLeastDraw c.opponent g (stepState s m) := by
   simp only [coveredCapture, Bool.and_eq_true, beq_iff_eq] at test
-  have reduced := offer.reduced leg test.1
-  apply switched (by rw [reduced.attackers]; decide)
+  have count := count_other leg
+  rw [turn, Color.opponent_opponent, test.1, full] at count
+  have less : size c (stepState s m).position.board < 16 := Nat.le_of_eq count
+  apply switched switch less
   have eq : resume c hi = Bounds.defend noKeys c hi (claimLimit (stepState s m)) := by
     funext u
     simp [resume, Bounds.defend, Request, noKeys]
   rw [eq]
-  exact Bounds.defend_safe ok (fun _ bad => by contradiction)
-    (test.2.symm ▸ Nat.zero_le _) (fun mate =>
-      Color.opponent_ne_self c (reduced.turn ▸ mate.2))
+  have next : (stepState s m).position.sideToMove = c := by simp [stepState, applyMove, turn]
+  exact Bounds.defend_safe ok (fun _ bad => (Bool.false_ne_true bad).elim)
+    (test.2.symm ▸ Nat.zero_le _) (fun mate => Color.opponent_ne_self c (next ▸ mate.2))
+
+theorem Offer.continueWith (ok : ∀ p, UpperOK noKeys c hi p) (offer : Offer c h s)
+    (leg : IsLegalMove s.position m) (test : coveredCapture hi s.position m = true) :
+    ForcesAtLeastDraw c.opponent (play c h hi) (stepState s m) :=
+  after_first (fun _ less => by simp [play, less]) ok offer.before.facts.attackers offer.side leg test
 
 theorem defend {s : GameState} (ok : ∀ p, UpperOK noKeys c hi p) (cover : Covered c h hi)
     (before : Before c h s) :

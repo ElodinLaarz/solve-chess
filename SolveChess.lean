@@ -35,6 +35,7 @@ import SolveChess.Contact.Refute
 import SolveChess.Contact.Fallback
 import SolveChess.Contact.MateTwo
 import SolveChess.Entry.Play
+import SolveChess.Tempo.Play
 import SolveChess.ForwardExamples
 import SolveChess.ExactComplete
 import SolveChess.PawnDefense
@@ -116,6 +117,8 @@ tournament procedures):
 - `SolveChess.Entry.Play` tests a defense based on checked captures with 15 attackers left.
 - `SolveChess.Entry.Rook` and `Center` test two choices before that capture in separate builds.
 - `SolveChess.Entry.Result` rules out the whole restriction in a separate build.
+- `SolveChess.Tempo.Play` plays the opening up to a capture with a checked continuation.
+- `SolveChess.Tempo.Result` proves sharp deadlines for that capture in a separate build.
 - `SolveChess.ForwardExamples` replays a forced win after four opening plies.
 - `SolveChess.ExactComplete` proves completeness for exact tables closed under legal moves.
 - `SolveChess.PawnDefense` verifies an extracted 251-entry defense and proves a draw.

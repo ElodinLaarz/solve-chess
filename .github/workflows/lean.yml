@@ -23,6 +23,24 @@ jobs:
           "$RUNNER_TEMP/board-tests/bin/python" -m pip install "chess==1.11.2"
           "$RUNNER_TEMP/board-tests/bin/python" tools/test_board.py -v
 
+  tempo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: false
+          build: true
+          build-args: SolveChess.Tempo.Opening --wfail
+      - name: Check the deadlines, count the lines and verify the recaptures
+        run: |
+          lake build SolveChess.Tempo.Count --wfail
+          lake build SolveChess.Tempo.Exchange --wfail
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Tempo.lean
+
   capture:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -96,6 +114,7 @@ jobs:
           "$RUNNER_TEMP/cut-tests/bin/python" -m pip install "chess==1.11.2"
           "$RUNNER_TEMP/cut-tests/bin/python" checks/cuts.py
           "$RUNNER_TEMP/cut-tests/bin/python" checks/contact.py
+          "$RUNNER_TEMP/cut-tests/bin/python" checks/tempo.py
       - name: Check the fifth attack against the exported shelter defenses
         if: github.event_name == 'workflow_dispatch'
         run: |
