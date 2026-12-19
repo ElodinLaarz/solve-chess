@@ -52,6 +52,22 @@ def broken := stepState openWall breakWall
 
 theorem breakLegal : IsLegalMove openWall.position breakWall := by decide +kernel
 
+/-- The witness after the capture also survives the history and clock
+    checks for an actual game. Both players cooperate in this line. -/
+theorem mateLine : LegalLine broken afterBreak ∧
+    IsCheckmate (afterBreak.foldl stepState broken).position := by
+  have mate : IsCheckmate (afterBreak.foldl stepState broken).position := by decide +kernel
+  exact ⟨OpeningCertificate.legal_to_live (by decide +kernel) (by decide +kernel)
+    (fun dead => not_checkmate_of_deadPosition dead mate), mate⟩
+
+theorem onlyContinuation {m : Move} (legal : IsLegalMove openWall.position m) :
+    Ongoing (stepState openWall m) ↔ m = breakWall := by
+  constructor
+  · intro live
+    exact Classical.byContradiction fun ne => live ⟨_, otherDraw legal ne⟩
+  · rintro rfl
+    exact mateLine.1.1.1
+
 theorem whiteDefense {w : Strategy .white} (safe : ForcesAtLeastDraw .white w broken) :
     ForcesAtLeastDraw .white w openWall := by
   refine .oppTurn stillPlaying rfl (fun _ => .inr rfl) (fun _ _ _ => .inr rfl) ?_
