@@ -169,7 +169,7 @@ jobs:
         with:
           auto-config: false
           build: true
-          build-args: SolveChess.Reflect.FinishFirst SolveChess.Reflect.BlockData requests combine --wfail
+          build-args: SolveChess.Reflect.FinishFirst SolveChess.Reflect.BlockData SolveChess.Reflect.CoverExample requests combine covers --wfail
       - name: Rediscover the exits and the earlier counterattacks
         run: |
           python3 -m venv "$RUNNER_TEMP/finish-tests"
@@ -267,6 +267,29 @@ jobs:
           test "$(wc -l < .lake/played-all.tsv)" -eq 366
           "$py" checks/lines.py "$exe" --library > .lake/played-library.tsv
           test "$(wc -l < .lake/played-library.tsv)" -eq 1380
+      - name: Verify minimum covers with the earlier replies fixed
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Cover.lean
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/cover.cpp -o .lake/cover
+          for mode in legal tactical material; do
+            .lake/cover "$mode" .lake/compact.tsv .lake/all-wins.tsv ".lake/$mode-proof.txt" > ".lake/$mode-book.tsv"
+            .lake/build/bin/covers "$mode" .lake/compact.tsv .lake/all-wins.tsv \
+              ".lake/$mode-book.tsv" ".lake/$mode-proof.txt" > ".lake/$mode-cover.log"
+          done
+          grep -Fx 'legal minimum 20700 new keys from 20683 disjoint groups' .lake/legal-cover.log
+          grep -Fx 'tactical minimum 20704 new keys from 20687 disjoint groups' .lake/tactical-cover.log
+          grep -Fx 'material minimum 21145 new keys from 21139 disjoint groups' .lake/material-cover.log
+          .lake/rush 4 .lake/material-book.tsv
+          .lake/rush 7 .lake/material-book.tsv --sustain 1
+          .lake/rush --audit .lake/material-book.tsv > .lake/material-audit.txt
+          "$py" checks/rush.py .lake/material-book.tsv .lake/material-audit.txt
+          sort .lake/material-book.tsv > .lake/material-sorted.tsv
+          sort .lake/tactical-book.tsv > .lake/tactical-sorted.tsv
+          comm -13 .lake/material-sorted.tsv .lake/tactical-sorted.tsv > .lake/tactical-only.tsv
+          .lake/rush 4 .lake/tactical-only.tsv
+          .lake/rush 7 .lake/tactical-only.tsv --sustain 1
+          "$py" checks/covers.py .lake/compact.tsv .lake/material-book.tsv .lake/tactical-book.tsv .lake/legal-book.tsv
 
   tempo:
     runs-on: ubuntu-latest

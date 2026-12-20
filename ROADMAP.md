@@ -26,7 +26,7 @@ can stop at positions the smaller defenses already cover.
 | Small games | Extract and independently certify the proof for one start | Verified the [one-pawn](SolveChess/PawnDefense.lean) and [two-pawn](SolveChess/Duel/Proof.lean) draws. The extracted win still needs kernel replay |
 | Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fifth move](#how-soon-could-a-forced-win-end). A [computational check reaches turn eight](#how-far-does-the-e-file-defense-hold) |
 | Symmetry | Reuse one defense to play both colors | [One fixed pawn file would suffice](#can-one-defense-cover-both-colors). It remains open whether any file works |
-| Counterattack | Close branches by forcing mate | [289 pairs on the d-file](#can-the-defender-finish-the-game-instead) and [343 e-file counterattacks](#which-exits-can-we-close-for-the-whole-game) proved in both colors. [The combined library](#can-a-quiet-move-beat-every-sequence-of-checks) leaves 23,393 open pairs |
+| Counterattack | Close branches by forcing mate | [289 pairs on the d-file](#can-the-defender-finish-the-game-instead) and [343 e-file counterattacks](#which-exits-can-we-close-for-the-whole-game) proved in both colors. [Changing the fourth replies](#how-few-continuations-can-the-fourth-replies-leave) leaves 20,704 open pairs |
 | Capture | Survive until the number of pieces falls | [Proved from move one for both colors](#can-the-defense-last-until-a-capture). The continuation can use a fresh history |
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
@@ -1253,6 +1253,118 @@ lake exe combine --quiet .lake/compact.tsv .lake/all-wins.tsv .lake/unresolved.t
 lake exe combine --quiet .lake/wide.tsv .lake/wide-all.tsv .lake/wide-left.tsv
 uv run checks/lines.py .lake/build/bin/combine .lake/all-wins.tsv > .lake/played-all.tsv
 uv run checks/lines.py .lake/build/bin/combine --library > .lake/played-library.tsv
+```
+
+#### How few continuations can the fourth replies leave?
+
+**20,704 new position keys are necessary for this particular table
+method.** Keep all 3,642 internal rows of the compact book, including
+their clocks, and the 26 proved exits. For each attack the defender
+may return to an internal row, use a proved exit or choose any legal
+reply into a new table. A single proof can cover many keys. The
+minimum counts the keys that proof would have to cover.
+
+The [search](checks/cover.cpp) and the [independent Lean checker](Covers.lean)
+agree on three exact minima for this choice of earlier rows.
+
+| Allowed new replies | Minimum distinct new keys | What the example table does |
+| --- | ---: | --- |
+| Any legal move | 20,700 | Four exits allow immediate mate against the defense |
+| Exclude immediate mate | **20,704** | Avoids 4,681 old keys and introduces 1,992 |
+| Also keep the material filter | **21,145** | Avoids 3,833 old keys and introduces 1,585 |
+
+This is a reduction from 23,393 open pairs by **changing fourth
+replies**. The same 26 pairs have full-game proofs. No additional
+full-game wins are counted. Of the keys shared with the compact book,
+197 require a lower clock in each new candidate. No shared key
+requires a higher clock. We check both move orders at the new clocks.
+
+**Why four more keys matter.** The [necessity theorem](SolveChess/Reflect/Cover.lean)
+applies to any new table for which a valid full-game bound covers
+every entry. The stored clocks are all below 148, so two more plies
+still leave the clock below 150. At that clock a bound against White
+cannot allow White to mate immediately. Every successful table must
+therefore also pass the second test, even if the search did not ask
+for it. This does not prove that the 20,704 keys are defensible.
+
+**What the two candidates trade.** The material test allows Black
+to be down one pawn, including after an immediate capture and
+recapture. The smaller candidate introduces 436 keys relative to
+the material candidate. [Independent comparison](checks/covers.py)
+found that 435 of those fail the material test. Both candidates
+survived the search for mate within four further attacks and the
+test for seven attacking turns with at most one non-check. The
+material rule is a search preference. Neither finite test proves
+a defense for the rest of the game.
+
+**Why counting attacks overestimates the work.** These are three
+attacks in the fixed table. Black moves next in each.
+
+| A | B | C |
+| --- | --- | --- |
+| ![Black to move at clock one. Nf6 is marked.](docs/boards/cover-first.svg) | ![Black to move at clock zero. Bxb4 is marked.](docs/boards/cover-second.svg) | ![Black to move at clock zero. Nf6 is marked.](docs/boards/cover-third.svg) |
+
+All castling rights remain. B has a raw en passant target on b3,
+but Black has no legal en passant capture. A and C have no target.
+Each position has occurred once. The [kernel example](SolveChess/Reflect/CoverExample.lean)
+checks that **any two** can share a destination, and that **no one
+key** covers all three.
+
+| Attacks | Black's reply in the first | Black's reply in the second |
+| --- | --- | --- |
+| A and B | `Nf6` | `Bxb4` |
+| A and C | `Nb8` | `Bxb4` |
+| B and C | `Nb8` | `Nf6` |
+
+The 20,704-key candidate uses the first and last rows of this comparison.
+For A and B the shared destination needs a defense from clock zero.
+
+| From A, clock two | From B, clock zero |
+| --- | --- |
+| ![White to move after Nf6, clock two.](docs/boards/cover-first-return.svg) | ![White to move after Bxb4, clock zero.](docs/boards/cover-second-capture.svg) |
+
+Both positions retain all castling rights, have no en passant target
+and have occurred once. Capturing the pawn resets the clock. Moving
+the knight leaves it running. A continuation that works only from
+clock two would leave B uncovered.
+
+**How the minimum is checked.** The search found 25,776 distinct
+fourth attacks, of which 25,253 need new keys. It connects attacks
+that have an allowed destination in common. The largest connected
+component has 16 attacks. For each component the search chooses an
+uncovered attack, tries each possible destination and solves the
+remaining subset. Recording the best answer for each subset makes
+the calculation finite and small.
+
+For the lower bound the checker regenerates every legal reply to
+selected attacks. It rejects a request to count an attack that
+can return to either fixed table. It keeps any key the search
+tried to omit without a valid reason. Different groups must have
+disjoint destination sets. Within a group the checker rules out
+every smaller cover by trying each key in the first remaining row.
+
+For the 20,704 result, 20,675 single attacks each require one key.
+The other twelve groups require 29 more keys between them.
+[Lean proves that these costs add](SolveChess/ReplyCover.lean).
+The large numerical checks run in compiled Lean. The kernel checks
+the general theorems and the three-attack example.
+
+This lower bound applies only to tables with these fixed earlier
+rows and proved exits. We can change earlier moves, enlarge the
+proved region or use a proof that covers a family of keys without
+listing each one.
+
+Starting with the compact book and the 26 prior wins above, run
+
+```sh
+lake build covers SolveChess.Reflect.CoverExample --wfail
+lake env lean -j1 -M2048 -DwarningAsError=true checks/Cover.lean
+g++ -std=c++20 -O3 checks/cover.cpp -o .lake/cover
+for mode in legal tactical material; do
+  .lake/cover "$mode" .lake/compact.tsv .lake/all-wins.tsv ".lake/$mode-proof.txt" > ".lake/$mode-book.tsv"
+  lake exe covers "$mode" .lake/compact.tsv .lake/all-wins.tsv ".lake/$mode-book.tsv" ".lake/$mode-proof.txt"
+done
+uv run checks/covers.py .lake/compact.tsv .lake/material-book.tsv .lake/tactical-book.tsv .lake/legal-book.tsv
 ```
 
 #### How often must a winning player stop giving check?

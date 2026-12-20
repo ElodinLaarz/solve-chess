@@ -30,5 +30,9 @@ name = "combine"
 root = "Combine"
 
 [[lean_exe]]
+name = "covers"
+root = "Covers"
+
+[[lean_exe]]
 name = "counterChecks"
 root = "checks.Counter"

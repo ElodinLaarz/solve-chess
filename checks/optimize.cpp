@@ -1,85 +1,8 @@
 // Search for replies that lead to the same fourth attacks. This proposes
 // a book. Lean independently checks every legal move and both histories.
-#include "board.hpp"
-
-#include <array>
-#include <map>
-#include <numeric>
-#include <set>
+#include "book.hpp"
 
 namespace {
-// With known piece masks and White's squares, all other pieces are Black.
-// Only an en passant target that supports a legal capture distinguishes keys.
-using Key = std::array<Mask, 8>;
-Key key(const Board &b) {
-    int ep = b.ep;
-    if (ep >= 0 && !b.any([&](Move m, const Board &) { return m.to == ep && b.at(m.from) == pawn; }))
-        ep = -1;
-    return {b.side[white], b.piece[1], b.piece[2], b.piece[3],
-            b.piece[4],    b.piece[5], b.piece[6], Mask(b.rights * 128 + (ep + 1) * 2 + b.turn)};
-}
-struct Row {
-    Board b;
-    int tick;
-    std::string path;
-    int plies() const { return 1 + int(std::count(path.begin(), path.end(), ' ')); }
-    Row next(Move m, const Board &q) const {
-        return {q, b.at(m.from) == pawn || b.at(m.to) ? 0 : tick + 1, path + " " + m.text()};
-    }
-};
-using Table = std::map<Key, Row>;
-Table guard, home, exits, old, orig;
-void save(Table &t, const Row &r) {
-    auto [p, n] = t.emplace(key(r.b), r);
-    if (!n && p->second.tick > r.tick) p->second = r;
-}
-void output(const Table &t, std::string type) {
-    for (auto &[k, r] : t)
-        std::cout << "White\t" << type << "\t" << r.tick << "\t" << r.path << "\n";
-}
-void load(const std::string &file) {
-    std::ifstream f(file);
-    std::string line, stage, who;
-    int clock;
-    while (std::getline(f, line)) {
-        std::istringstream in(line);
-        if (!line.empty() && line.back() == '\r') line.pop_back();
-        if (!(in >> who >> stage >> clock) || who != "White" || clock < 0 ||
-            (stage != "home" && stage != "exit" && stage != "guard") ||
-            std::count(line.begin(), line.end(), '\t') != 3)
-            throw std::runtime_error("Invalid input row " + line);
-        std::string path = line.substr(line.rfind('\t') + 1);
-        Row r{replay(in), clock, path};
-        if (stage == "home" && r.plies() <= 4) save(home, r);
-        if (stage == "home" && r.plies() == 6) save(orig, r);
-        if (stage == "guard") save(guard, r);
-        if (stage == "exit") save(old, r);
-    }
-    if (!f.eof() || home.empty() || orig.empty() || guard.empty() || old.empty())
-        throw std::runtime_error("Missing guarded opening data");
-}
-// This heuristic includes possible immediate recaptures. The independent
-// Python replay checks the material filter on every exported exit.
-constexpr int price[] = {0, 1, 3, 3, 5, 9, 0};
-bool balanced(const Board &b) {
-    int net = 0;
-    for (int i = 1; i <= 5; i++)
-        net += price[i] *
-               (std::popcount(b.piece[i] & b.side[black]) - std::popcount(b.piece[i] & b.side[white]));
-    if (net < -1) return false;
-    if (net < 8 && b.any([&](Move m, const Board &q) {
-            int cost = b.at(m.to);
-            if (!cost && m.to == b.ep && b.at(m.from) == pawn) cost = pawn;
-            if (net - price[cost] >= -1) return false;
-            if (net - price[cost] + price[b.at(m.from)] < -1) return true;
-            return !q.any([&](Move n, const Board &) { return n.to == m.to; });
-        }))
-        return false;
-    return !rush(b, 1);
-}
-bool mate(const Board &q) {
-    return q.check() && !q.any([](Move, const Board &) { return true; });
-}
 bool can_close(const Row &r) {
     return r.b.any([&](Move m, const Board &q) {
         if (guard.contains(key(q))) return true;
@@ -90,17 +13,6 @@ bool can_close(const Row &r) {
         return false;
     });
 }
-Table attacks(const Table &t, int n) {
-    Table a;
-    for (auto &[k, r] : t)
-        if (r.plies() == 2 * n) {
-            r.b.any([&](Move m, const Board &q) {
-                save(a, r.next(m, q));
-                return false;
-            });
-        }
-    return a;
-}
 std::map<Key, int> ids;
 struct Candidate {
     Row row;
@@ -110,10 +22,6 @@ struct Candidate {
 };
 std::vector<std::vector<Candidate>> groups;
 std::vector<int> use, degree, selected;
-int eval(Move m, const Board &q) {
-    std::string name = m.text();
-    return (name == "f8b4" ? 0 : name == "g8f6" ? 1 : name == "d7d6" ? 2 : 3) + (!q.check() ? 5 : 0);
-}
 // In the wider search, prefer at least four legal moves unless a
 // known counterattack or immediate mate already settles the position.
 int min_replies = 1;
@@ -294,10 +202,6 @@ void optimize() {
         auto &c = groups[i].at(selected[i]);
         save(home, r.next(c.m, c.row.b));
     }
-}
-bool hit(const Table &t, const Row &q) {
-    auto it = t.find(key(q.b));
-    return it != t.end() && it->second.tick <= q.tick;
 }
 // After selecting the internal rows, return to them whenever possible.
 // Otherwise prefer a shared exit and then an exit from the old book.

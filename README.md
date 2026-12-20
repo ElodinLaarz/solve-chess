@@ -24,11 +24,19 @@ the pawn move over two turns, then reverses ranks and colors. Lean
 proves the equivalence on all eight files. Whether any file works
 for the whole game remains open.
 
+**[How few continuations can the fourth replies leave?](ROADMAP.md#how-few-continuations-can-the-fourth-replies-leave)**
+For the current internal rows and 26 proved exits, a successful
+continuation table must cover at least **20,704 new keys**. Changing
+the fourth replies brought the count down to that minimum while
+avoiding immediate mate. Keeping the material filter requires 21,145
+keys. Both candidates still need full-game defenses.
+
 **[A non-check closes two more pairs.](ROADMAP.md#can-a-quiet-move-beat-every-sequence-of-checks)**
 Changing earlier replies reduced the opening from 25,624 to 23,419
 pairs. Keeping those replies fixed, we proved 26 pairs won for the
-defending side. **23,393 pairs remain open.** In two of the wins,
-Lean proves that checks alone cannot force mate by the same deadline.
+defending side, leaving 23,393 open before changing the fourth
+replies. In two of the wins, Lean proves that checks alone cannot
+force mate by the same deadline.
 One player per color now handles all 378 verified counterattacks.
 
 **[The earlier e-file defense closes branches by force.](ROADMAP.md#which-exits-can-we-close-for-the-whole-game)**
