@@ -12,8 +12,11 @@ we already know how to play. The hard question is **how many different
 arguments we need to cover all those positions**.
 
 We now have [local proofs and small certificates](#what-can-we-already-check)
-to build on. The next step is to replay an extracted certificate in
-Lean, then [solve a game with a pawn on each side](#which-milestones-would-change-our-odds).
+to build on. Lean's kernel [replays extracted certificates](#what-the-kernel-replayed).
+The starts with one and with two pawns on each side are proved draws,
+and two pawns win against one. The next step is [three pawns on each
+side](#which-milestones-would-change-our-odds), which the present
+searches have not finished.
 Keep testing those same rules against replies from the real opening.
 
 | Part of the proof | What would settle it | Status |
@@ -22,7 +25,7 @@ Keep testing those same rules against replies from the real opening.
 | History | Replace the opening game tree by position and clock queries | [Proved](HISTORY.md) |
 | Composition | Prove the opening result by joining bounded parts of games | [Proved](SolveChess/Phase.lean) for existence of strategies |
 | Local verification | Check proposed moves and replies one step at a time | [Soundness and playable strategies](#from-a-local-bound-to-a-playable-strategy) proved in PRs 9 and 10 |
-| Small games | Extract and independently certify the proof for one start | [Compiled experiments](#what-the-ending-experiments-measured) in PRs 11-13. Kernel replay remains open |
+| Small games | Extract and independently certify the proof for one start | [Kernel replay](#what-the-kernel-replayed) of six starts, up to two pawns on each side. Three pawns on each side remains open |
 | Coverage | Exhibit a compact proof that includes the opening and survives every required reply | **Open. This is the main gap.** |
 | Delivery | Name the result, run the strategies and independently check their guarantees | Open |
 
@@ -239,6 +242,121 @@ and the automatic 75-move rule. The history reduction preserves the
 answer to a win query. It does not establish which game histories can
 reach every key in a search graph.
 
+### What the kernel replayed
+
+[`Replay`](SolveChess/Replay.lean) stores a certificate as a search tree
+of position codes and proves that a tree whose entries all pass gives
+valid bounds at every position. `lake exe endings --export` writes the
+tree as Lean modules, and the kernel checks each entry. [The method and
+its costs](BOUNDS.md#replaying-a-certificate-in-the-kernel) are in the
+bounds notes.
+
+| Start | Kernel-checked result | Entries |
+| --- | --- | ---: |
+| ![Black king a8 against white king e1 and pawn a4. Black to play.](docs/boards/corner-draw.svg) | [Draw](Certs/Corner.lean) at every clock and after every history | 183 |
+| ![White king e1 and pawn d2 against black king e8. White to play.](docs/boards/start-d-pawn.svg) | [White wins](Certs/DPawn.lean) at clock zero with one occurrence | 5,658 |
+| ![White king e1 and pawn d2 against black king e8 and pawn d7. White to play.](docs/boards/pawn-duel.svg) | [Draw](Certs/TwoPawn.lean) at every clock and after every history | 3,919 + 2,048 |
+| ![White king e1 and pawn d2 against black king e8 and pawn e7. White to play.](docs/boards/pawn-adjacent.svg) | [Draw](Certs/Adjacent.lean) at every clock and after every history | 3,436 + 955 |
+| ![White king e1 and pawns d2 and e2 against black king e8 and pawn d7. White to play.](docs/boards/pawn-two-one.svg) | [White wins](Certs/ThreePawn.lean) at clock zero with one occurrence | 90,403 |
+| ![White king e1 and pawns d2 and e2 against black king e8 and pawns d7 and e7. White to play.](docs/boards/pawn-four.svg) | [Draw](Certs/FourPawn.lean) at every clock and after every history | 98,766 + 50,268 |
+
+Each board shows a specified start at clock zero with one occurrence.
+The arrow on the first board marks `Kb8`, the move of the earlier corner
+rule. The replayed certificate plays `Ka7` instead.
+The draws need no claim by repetition, so they hold after any history.
+In each draw with two numbers the first is Black's defense and the
+second is White's. Each solution carries executable strategies for the players it
+names, and its axioms are `propext`, `Classical.choice` and `Quot.sound`.
+
+**The two-pawn start was easier than this roadmap expected.** Its pawns
+face each other on one file. Neither can pass, and no capture moves a
+pawn off the file. A pawn promotes only after a king has taken the other
+one, so the game never holds two sides with winning material. Play
+reaches 2,996,852 positions, where a full four-piece family with both
+promotions holds several hundred million. Competing promotions start
+with the next pawn.
+
+**The choice of move mattered more than the rule.** Taking the first
+accepted move, the two defenses need 283,540 and 305,747 entries.
+Preferring positions already covered brings them to 10,203 and 9,169
+with no rule. Stopping where the attacker has only a king then brings
+them to 3,919 and 2,048. With the first certificate's moves [the rule
+alone](BOUNDS.md#smaller-certificates) saves 1% to 3%. Here the rule
+paid only once the moves steered toward it.
+
+**The plan's growth test has not been met.** [The plan](PLAN.md#which-experiments-could-change-the-plan)
+stops scaling explicit tables when `log(C₂/C₁) / log(N₂/N₁)` exceeds 0.20
+on two successive increases. Its first step adds Black's d-pawn to the
+one-pawn win. The reachable keys grow 2.12 times and the entries from
+5,658 to 5,967, which gives 0.07. A separate comparison of two draws,
+from the corner benchmark to the two-pawn draw, gives 4.5 and is not one
+of those steps. The keys are counted in the position graph and are upper
+bounds on what legal games reach.
+
+**A proof for one side can be found without solving the game.** With
+White's e-pawn added, the walk over every reachable position passed 6
+million 18 plies in and was still growing. A [search for one side alone](BOUNDS.md#searching-for-one-side-alone)
+lets the side that holds the proof give up moves and positions. That can
+only weaken the bounds it finds, and the usual check still tests every
+reply of the other side.
+
+- **Two pawns win against one.** The search for White's win covers
+  18,650,419 positions and proves the win with 90,403 entries.
+- **Two pawns each is a draw.** Each defense comes from a search of
+  9,577,550 positions in which the defender never promotes and never
+  lets the attacker promote. The two hold 149,034 entries.
+- **Pawns on neighboring files draw as well.** A white d-pawn against a
+  black e-pawn needs 4,391 entries.
+
+From the two-pawn draw to the four-pawn draw the positions searched grow
+63 times and the entries 25 times, an exponent of 0.78. From the one-pawn
+win to the three-pawn win it is 0.72. Nobody has counted what play can
+reach from these starts, so these figures are not the plan's test.
+
+### How far does the opening search get?
+
+**The pipeline that solved the two-pawn start stops on the real opening
+before the sixth ply is done.** `lake exe endings --from startpos --limit 3000000`
+walks every legal move from the standard start, as it did for the two
+pawns. It must list every position play can reach before it solves any.
+
+![The standard start. White to move at clock 0 with all four castling rights.](docs/boards/opening-start.svg)
+
+The board shows the standard start with one occurrence and no en passant
+target.
+
+| Plies from the start | Positions first reached |
+| ---: | ---: |
+| 1 | 20 |
+| 2 | 400 |
+| 3 | 5,362 |
+| 4 | 72,013 |
+| 5 | 821,016 |
+
+The walk stopped at its limit with 3,010,884 positions listed. It had
+expanded 180,224 of the 821,016 positions five plies deep, in about 30
+seconds. The first three counts match the [published counts](https://oeis.org/A083276)
+of positions after each ply. The count at four plies is 65 below the
+published 72,078. Those 65 were first reached earlier. They are the
+start and the 64 pairs of double pawn steps that two single steps also
+reach.
+
+- **Where it breaks.** At listing. The family of the opening is the whole
+  game, about 4.8 × 10<sup>44</sup> positions by [Tromp's estimate](https://github.com/tromp/ChessPositionRanking).
+  The solver holds 3 × 10<sup>6</sup>.
+- **What the break shows.** The pipeline computes the value of every
+  position it lists and only then extracts a certificate. A weak solution
+  never needs those values. The three replayed certificates use 0.02%,
+  0.34% and 0.69% of the keys their starts can reach.
+- **What it leaves open.** The opening result, and whether a compact
+  cover exists at all. A walk that runs out of memory says nothing about
+  either.
+- **The cheapest assumption to relax.** Stop listing the family. Search
+  forward from the start and list [only what a proof needs](#from-the-opening-keep-only-what-a-proof-needs),
+  with rules and solved endings as exits. That search needs a source of
+  candidate moves, since no table exists to read them from, and at the
+  opening it needs middlegame rules that nobody has yet.
+
 ### What got faster?
 
 [PR 13](https://github.com/ElodinLaarz/solve-chess/pull/13) proves that [`fastLegalMoves`][FastMoves.lean]
@@ -346,15 +464,26 @@ does little good if its closure proof explodes.
 
 ## Which milestones would change our odds?
 
-**The next test is a game in which both sides can promote.** The
-one-pawn experiments can discharge an entire side of the proof with
-the lone-king rule. Give both sides a pawn and we have to handle
-competing promotion threats, refusal to trade, underpromotions and
-the possibility that both sides retain winning material.
+**The next test is three pawns on each side.** The starts through [two
+pawns each](#what-the-kernel-replayed) are done. Their pawns capture and
+pass each other, and each draw needs a table for each side. Every one of
+those defenses stops the attacker from promoting at all. Nothing yet
+tests a game in which both sides hold promoted pieces.
 
-| Four pieces | Five pieces | Target for general rules |
-| --- | --- | --- |
-| ![White king e1 and pawn d2 against black king e8 and pawn d7. White to play.](docs/boards/pawn-duel.svg) | ![White king e1 and pawns d2 and e2 against black king e8 and pawn d7. White to play.](docs/boards/pawn-two-one.svg) | ![Two kings and all 16 pawns on their starting squares. White to play.](docs/boards/pawn-start.svg) |
+**Two costs now bind.** The walk for one side lists every position it
+can reach before it solves any, 9.6 million for the six-piece start. A
+[search that keeps one move for the defender](BOUNDS.md#searching-for-one-side-alone)
+lists six to nine times fewer there. With the c-pawns added it ran out
+of memory after listing 16 million positions, with most of what it had
+committed unused. The kernel replays 1 to 2.5 entries per second on each
+thread, so the six-piece draw already takes 42 minutes on 24 threads.
+Both costs must fall before another pawn is worth adding. Flat tables and
+a better order of moves would cut the first. Rules that cover many
+positions with one entry would cut both.
+
+| Six pieces, done | Target for general rules |
+| --- | --- |
+| ![White king e1 and pawns d2 and e2 against black king e8 and pawns d7 and e7. White to play.](docs/boards/pawn-four.svg) | ![Two kings and all 16 pawns on their starting squares. White to play.](docs/boards/pawn-start.svg) |
 
 Start each test with White to move, clock zero, one occurrence,
 no castling rights and no en passant target. These are specified
@@ -372,9 +501,9 @@ game tests whether those rules generalize.
 
 | Milestone | What counts as progress | When to change course |
 | --- | --- | --- |
-| **1. Certify one extracted strategy** | Export the 251-entry defense, verify the root and every required reply in Lean, add the lone-king guarantee and run both players. Repeat for the 5,658-entry win. | If the kernel cannot replay a small certificate affordably, measure lookup and move generation separately before adding pieces. |
-| **2. Solve the two-pawn start** | Publish a checked win or both defenses. Cover every promotion choice and allow either side to decline exchanges. Reuse smaller endings after captures. | If a full four-piece table is too large, compute only the exits the proof needs and keep the others open. |
-| **3. Test whether the proof scales** | Add White's second pawn. Measure the change in proof size and cost with and without each rule. | If the rules save little proof work, examine uncovered replies before adding a sixth piece. |
+| **1. Certify one extracted strategy** | **Done.** The kernel replays a 183-entry defense with the lone-king guarantee beside it, and the 5,658-entry win. | The kernel's cost per entry rose with the entries per theorem. Small theorems fixed it. |
+| **2. Solve the two-pawn start** | **Done for facing pawns.** Both defenses are kernel-checked, with every promotion choice and every refusal to exchange. | The full four-piece table was not needed. The positions play can reach were enough. |
+| **3. Test whether the proof scales** | **Done through six pieces.** With White's second pawn the start is a win with 90,403 entries. With Black's second pawn it is a draw with 149,034. Both are kernel-checked and both came from searches for one side alone. | The walk over every reachable position did not finish at five pieces. The eight-piece search ran out of memory and the six-piece replay takes 42 minutes. Add rules before adding pawns. |
 | **4. Close real middlegame gaps** | In parallel, track all 20 opening moves. Freeze [two samples](PLAN.md#which-experiments-could-change-the-plan) before tuning. Check at least five new goals in each under the same budget. | If the rules mostly solve easy cases, work from the first uncovered replies. |
 | **5. Settle one entire first-move branch** | Prove a win or defense after a legal opening move against all later play. State the exact implication for the opening. | If the proof barely fits or shares little with other branches, try a different policy. |
 | **6. Finish the opening** | Close one attack cover or both defense covers and check every mandatory reply. | Any uncovered reply leaves that proof unfinished. One checked winning strategy settles the result immediately. |
@@ -405,6 +534,10 @@ To verify the results in PR 8, run these commands from the repository root.
 lake build --wfail
 lake env lean -DwarningAsError=true checks/Roadmap.lean
 ```
+
+To have the kernel replay the four smallest certificates, run
+`lake build Certs`. Run `lake build Certs.ThreePawn` and
+`lake build Certs.FourPawn` for the other two.
 
 These commands verify the phase reduction, local cover constructions,
 first-move obligations, path bound and examples. Each linked PR has its

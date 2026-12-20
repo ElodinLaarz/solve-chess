@@ -270,7 +270,17 @@ or about 4,900 to 5,700 per thread. That meets the target for compiled code.
 The kernel still checks 1 to 3 entries per second on the small tables
 above. At that speed the queen ending alone would take one to four
 core-days, and the kernel would also need an index it can evaluate.
-The kernel gap is the main obstacle to certifying a large table.
+
+**The kernel now replays extracted certificates.** [`Replay`](SolveChess/Replay.lean)
+gives the kernel an index it can evaluate, a search tree over one number
+per position. It checks about 2 entries per second on each thread,
+provided each theorem covers only a few entries. The [first three certificates](BOUNDS.md#replaying-a-certificate-in-the-kernel)
+hold 11,808 entries and replay in 5 minutes on 24 threads. The largest,
+with 149,034 entries, takes 42 minutes. That is far below the proposed 100
+entries per second. A certificate of a million entries would take about
+six core-days. A whole family of millions of
+positions is out of reach. The kernel gap now limits tables and no
+longer limits small certificates.
 
 ## Which experiments could change the plan?
 
@@ -287,11 +297,23 @@ The kernel gap is the main obstacle to certifying a large table.
    is solved and checked with this pipeline, including all promotions.
    The first start, with White's d-pawn alone, has a
    [checked certificate](BOUNDS.md#from-a-start-to-a-certificate).
-   None of the later starts is done. One pawn per side already reaches
-   four-piece endings with promotions on both sides. Those families
-   hold several hundred million positions. The solver stores each
-   position in full, so it first needs an index computed from the
-   squares. Lookups, not move generation, now dominate the check.
+   The second, with Black's d-pawn added, [is a draw](BOUNDS.md#a-pawn-on-each-side).
+   The kernel has replayed both. The facing pawns cannot pass, so play
+   from the second start reaches 2,996,852 positions and no four-piece
+   ending with a promoted piece. `lake exe endings --from` solves just
+   the positions a start can reach. With White's e-pawn added the pawns
+   can capture and pass, and play reaches five-piece endings with
+   promotions on both sides. That walk did not finish. [Searches for one
+   side alone](BOUNDS.md#searching-for-one-side-alone) settle the next
+   two starts all the same. The third is a win for White, from a search
+   of 18,650,419 positions in which White gives up moves and positions.
+   The fourth, with Black's e-pawn added, is a draw. Each of its defenses
+   comes from a search of 9,577,550 positions in which the defender never
+   promotes. The kernel has replayed the 90,403 entries of the win and
+   the 149,034 of the draw. The c-file is not done. A search that keeps
+   one move for the defender ran out of memory on it after listing 16
+   million positions.
+   Lookups, not move generation, now dominate the check.
 2. **Measure growth.** For each completed start, record distinct reachable
    position keys `N`, entries `C` in the smallest verified certificate
    found, total bytes, peak memory, search time and verification time.
@@ -312,16 +334,54 @@ The kernel gap is the main obstacle to certifying a large table.
    | --- | --- | ---: | ---: | ---: |
    | Ke1 and Pd2 against Ke8, White to move | White wins below clock 92 | 818,905 | 5,658 | 0.63 |
    | Ke1 and Pa4 against Ka8, Black to move | Draw | 805,449 | 251 | 0.41 |
+   | The same draw beside the lone-king rule | Draw | 805,449 | 183 | 0.38 |
+   | Ke1 and Pd2 against Ke8 and Pd7, White to move | Draw | 1,735,234 | 589,287 | 0.92 |
+   | The same draw beside the lone-king rule | Draw | 1,735,234 | 5,967 | 0.60 |
+   | Ke1, Pd2 and Pe2 against Ke8 and Pd7, White to move | White wins below clock 150 | not counted | 90,403 | |
+   | Ke1, Pd2 and Pe2 against Ke8, Pd7 and Pe7, White to move | Draw | not counted | 149,034 | |
 
    Each `N` counts keys reachable in the position graph, stopping at
    mate, stalemate, bare kings and a lone bishop or knight. It ignores
    the clock, repetition and other dead positions, so it is an upper
    bound on legal game reachability and not an exact game count.
-   Each `C` is an upper bound on the smallest certificate, since the
-   holder plays the first accepted move. In the draw, White's defense
-   is the lone-king rule and adds no entries. Both ratios are far above
-   0.20. The decision rule compares successive starts, so it needs a
-   four-piece start before it applies.
+   Each `C` is an upper bound on the smallest certificate, since none is
+   known to be the smallest. In the one-pawn win and in the rows without
+   the rule the holder plays the first accepted move. The rows beside
+   the lone-king rule and the five- and six-piece rows use the [smaller
+   certificates](BOUNDS.md#smaller-certificates), in which the holder
+   prefers positions already listed and, where a rule applies, the
+   positions it covers. In the one-pawn draw, White's defense is the lone-king rule and adds no
+   entries. The two-pawn and six-piece draws count both defenses. Every
+   ratio in the last column is far above 0.20.
+
+   **The planned first step measures 0.07.** Step 1 keeps the kings and
+   the turn and adds Black's d-pawn to White's. From that win to the
+   two-pawn draw `N` grows 2.12 times and `C` grows from 5,658 to 5,967,
+   so `log(C₂/C₁) / log(N₂/N₁)` is 0.07. That is below 0.20. Both `N` are
+   counts in the position graph, which stand in for exact counts of
+   legal game reachability, so this is a proxy for the rule's test. With
+   the first accepted move and no rule the draw needs 589,287 entries
+   and the figure is 6.2. The smaller certificates are what bring it
+   down.
+
+   **The rule has not been met.** It asks for two successive increases
+   above 0.20 with exact counts. The second step needs an `N` for the
+   five-piece start, and the five- and six-piece starts have none. Their
+   proofs were found without listing what play can reach. Against the
+   positions the one-sided searches list, the entries grow with
+   exponents of 0.72 and 0.78. Those figures are not the rule's test
+   either. The certificates themselves are 16 and 25 times larger than
+   those of the starts two pawns below them.
+
+   **A separate comparison of two draws measures 4.5.** The corner draw
+   is a benchmark outside the planned starts, with Black to move and the
+   pawn on a4. From it to the two-pawn draw, both beside the rule, `N`
+   grows 2.15 times and `C` grows 32.6 times, so the figure is 4.5.
+   Without the rule it is 10. The two starts differ in more than size.
+   This comparison is not one of the rule's successive increases, and
+   its `N` are graph counts as well. The [smaller certificates](BOUNDS.md#smaller-certificates)
+   saved 99% of the entries, about 97% from the choice of move and the
+   rest from the rule.
 3. **Test coverage.** Freeze two samples before tuning rules. Use 100
    unsolved leaves from opening searches and 100 positions with 8-10
    pieces. Publish the legal prefixes, goals and baseline search limits.
@@ -354,15 +414,21 @@ lake build planChecks --wfail
 lake exe planChecks
 lake build endings --wfail
 lake exe endings Q
+python3 checks/test_export.py
 lake env lean -j1 --profile -DwarningAsError=true checks/Kernel.lean
 lake env lean -DwarningAsError=true checks/Roadmap.lean
+lake build Certs --wfail
 ```
 
 [CI](.github/workflows/lean.yml) runs the proofs and compiled checks.
-The latter include both endgames, both [bound tables](BOUNDS.md) with three
+The compiled checks include both endgames, both [bound tables](BOUNDS.md) with three
 corrupted copies, and 19 [reference perft counts](https://www.chessprogramming.org/Perft_Results)
 across six positions. Perft counts legal move sequences while ignoring
 draws. CI also solves and checks the queen ending with `lake exe endings Q`.
+[`checks/test_export.py`](checks/test_export.py) checks that an export
+leaves other files alone, fails when its search finds no certificate and
+writes modules that build. A separate job has the kernel [replay the four
+smallest certificates](BOUNDS.md#replaying-a-certificate-in-the-kernel).
 Run `lake exe planChecks --deep` for the initial position through
 depth five (4,865,609 leaves). The manual workflow also runs this test.
 

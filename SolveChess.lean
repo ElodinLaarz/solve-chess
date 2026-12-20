@@ -25,6 +25,8 @@ import SolveChess.DrawExamples
 import SolveChess.Exact
 import SolveChess.TableIndex
 import SolveChess.FastMoves
+import SolveChess.Replay
+import SolveChess.ReplayExamples
 
 /-!
 # SolveChess: A Lean 4 Formalization of Weakly Solving Chess
@@ -73,6 +75,9 @@ tournament procedures):
 - `SolveChess.Exact` checks exact tables with one move list and one lookup per move.
 - `SolveChess.TableIndex` indexes a table by a hash that needs no proof.
 - `SolveChess.FastMoves` generates the same legal moves from each piece's reachable squares.
+- `SolveChess.Replay` stores a certificate as a search tree of position codes that the
+  kernel can check entry by entry.
+- `SolveChess.ReplayExamples` replays the queen ending from trees and rejects damaged copies.
 - `SolveChess.Examples`: Executable strategies with proofs for a mate in one and a draw,
   plus checks for special moves, automatic endings, and draw claims.
 -/
