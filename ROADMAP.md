@@ -28,7 +28,7 @@ Keep testing those same rules against replies from the real opening.
 | Small games | Extract and independently certify the proof for one start | [Kernel replay](#what-the-kernel-replayed) of six starts, up to two pawns on each side. Three pawns on each side remains open |
 | Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fifth move](#how-soon-could-a-forced-win-end). A [computational check reaches turn nine](#how-far-does-the-e-file-defense-hold) |
 | Symmetry | Reuse one defense to play both colors | [One fixed pawn file would suffice](#can-one-defense-cover-both-colors). It remains open whether any file works |
-| Counterattack | Close branches with threats or repeated checks | [289 pairs on the d-file](#can-the-defender-finish-the-game-instead) and [343 e-file counterattacks](#which-exits-can-we-close-for-the-whole-game) proved in both colors. [Checking defenses](#can-repeated-checks-close-an-opening-exit) leave 19,792 open pairs. [Sharing replies](#can-two-exits-share-a-defense-after-the-attack) reduces this to 19,089 independent requests. [Fifth-move refutations](#can-we-rule-out-attacks-before-solving-an-exit) preserve the exact value with one choice in 18 pairs. [Returns](#can-a-fifth-reply-return-to-the-book) reduce the earlier book to 290,170 fifth-move requests. [Switching books](#can-we-switch-between-opening-books) and verifying additional replies leave 212,664 |
+| Counterattack | Close branches with threats or repeated checks | [289 pairs on the d-file](#can-the-defender-finish-the-game-instead) and [343 e-file counterattacks](#which-exits-can-we-close-for-the-whole-game) proved in both colors. [Checking defenses](#can-repeated-checks-close-an-opening-exit) leave 19,792 open pairs. [Sharing replies](#can-two-exits-share-a-defense-after-the-attack) reduces this to 19,089 independent requests. [Fifth-move refutations](#can-we-rule-out-attacks-before-solving-an-exit) preserve the exact value with one choice in 18 pairs. [Returns](#can-a-fifth-reply-return-to-the-book) reduce the earlier book to 290,170 fifth-move requests. [Switching books](#can-we-switch-between-opening-books) and verifying additional replies leave 212,664. [Sharing fifth replies](#can-fifth-replies-share-a-continuation) reduces this to 156,810 |
 | Capture | Survive until the number of pieces falls | [Proved from move one for both colors](#can-the-defense-last-until-a-capture). The continuation can use a fresh history |
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
@@ -1412,9 +1412,43 @@ uv run checks/lines.py .lake/build/bin/combine .lake/all-wins.tsv > .lake/played
 uv run checks/lines.py .lake/build/bin/combine --library > .lake/played-library.tsv
 ```
 
+#### Can fifth replies share a continuation?
+
+**Yes. There are 156,810 requests left in this plan.** Start with the
+[combined book](#can-we-switch-between-opening-books) and keep the
+earlier moves fixed. Some attacks allow different replies that reach
+the same position. A single defense there can answer all of them if
+it works at the earliest required clock.
+
+| Stage | Black to move after nine plies | White to move after ten plies | Total |
+| --- | ---: | ---: | ---: |
+| Combined book with returns | 212,664 | 0 | 212,664 |
+| Share the destinations of 101,552 replies | 111,112 | 46,343 | 157,455 |
+| Reuse answers from the retained positions | 110,470 | 46,340 | **156,810** |
+
+The columns use the direct move order. The [Lean replay](Family.lean)
+checks both move orders. The [search](checks/fold.cpp) compares full
+keys after grouping by hash. It uses material and short tactical tests
+to choose candidate destinations. These tests cannot certify a defense.
+
+The second reduction removes three White turns by checking every
+attack, 133 Black turns by borrowing an answer implied by a retained
+White turn, and 509 more Black turns through an intermediate reply.
+Lean checks all 1,121 local rows and 1,225 borrowed keys. Each borrowed
+answer must follow from a retained request at a sufficient clock.
+This rules out circular borrowing among the removed requests.
+
+[Responses.closeAfter](SolveChess/Reflect/Responses.lean) turns a
+full-game defense for the final list into a weak solution, given the
+checked opening and reductions. The list still needs that defense.
+In particular, a White turn can require many more branches than a
+Black turn. The change in count measures shared work and says nothing
+about how hard the remaining continuations are. Run the final steps of
+[the family check](checks/family.sh) to reproduce both reductions.
+
 #### Can we switch between opening books?
 
-**Yes. The combined defense needs 212,664 more continuations.**
+**Yes. Combining the books and checking returns left 212,664 requests before sharing fifth replies.**
 Each request asks for a way to avoid losing against every legal
 continuation at a specified clock. A complete answer to this list
 would give both players a drawing strategy. We do not know whether

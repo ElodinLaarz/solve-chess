@@ -133,6 +133,91 @@ def close {f : Fin 8} (start : roots f exits = true) (prior d : Defense)
   exact Nat.eq_zero_of_le_zero (enough (restores ok done)
     (List.all_eq_true.mp start m ((mem_fastLegalMoves_iff _ _).mpr leg)))
 
+/-- Keep an obligation or play one legal defender move and ask for a
+    defense at its destination. The new table can contain both turns.
+    Several sources may choose the same destination at different clocks. -/
+def redirect (requests next : Table) (choose : Position → Option Move) : Bool :=
+  requests.entries.toList.all fun e =>
+    match choose e.position with
+    | none => Replies.listed next e.position e.bound
+    | some m => e.position.sideToMove == .black && okMove e.position m &&
+        Replies.listed next (applyMove e.position m) (tick e.position e.bound m)
+
+/-- A one-ply minimization can recover a reply at play time. -/
+def backup (d : Defense) : Defense where
+  bound := Replies.extend .white (.ofList []) d.bound
+  respects := Replies.respects _ _ d.respects
+  valid := Replies.valid_of_replies d.respects d.valid (by simp [Table.ofList])
+
+variable {next : Table} {choose : Position → Option Move}
+
+theorem recover (ok : redirect requests next choose = true)
+    (done : answers d.bound next = true) : answers (backup d).bound requests = true := by
+  apply List.all_eq_true.mpr
+  intro e mem
+  apply decide_eq_true
+  have row := List.all_eq_true.mp ok e mem
+  simp only [backup, Replies.extend]
+  split at row
+  · have le := enough done row
+    split <;> exact Nat.le_trans (Nat.min_le_right _ _) le
+  · rename_i m _
+    simp only [Bool.and_eq_true, beq_iff_eq] at row
+    rw [if_neg (by simp [row.1.1])]
+    apply Nat.le_trans (Nat.min_le_left _ _)
+    apply Replies.needed_le.mpr
+    exact .inr ⟨m, Contact.legal_ok row.1.2, Replies.cost_le
+      (Nat.le_trans (Nat.min_le_right _ _) (enough done row.2))⟩
+
+/-- A reduction supplies a full-game bound on the source table from a
+    full-game bound on the target table. It may change the strategy. -/
+abbrev Reduction (src dst : Table) :=
+  (d : Defense) → answers d.bound dst = true → {v : Defense // answers v.bound src = true}
+
+def compose {a b c : Table} (first : Reduction a b) (second : Reduction b c) :
+    Reduction a c := fun d done =>
+  let v := second d done
+  first v.val v.property
+
+def redirectTo (ok : redirect requests next choose = true) : Reduction requests next :=
+  fun d done => ⟨backup d, recover ok done⟩
+
+/-- A borrowed answer must come from an independently retained row.
+    A helper may use another helper, including a return to the source,
+    provided the simultaneous local check passes. -/
+def relay (prior : Defense) (src rows grants dst : Table) (index : Share.Index) : Bool :=
+  (grants.entries.toList.all fun e =>
+    Replies.listed dst e.position e.bound || Share.shared dst index e.position e.bound) &&
+  check prior rows grants &&
+  (src.entries.toList.all fun e =>
+    Replies.listed rows e.position e.bound || Replies.listed grants e.position e.bound)
+
+def relayTo {rows grants : Table} {index : Share.Index}
+    (ok : relay prior requests rows grants next index = true) : Reduction requests next := by
+  intro d done
+  simp only [relay, Bool.and_eq_true] at ok
+  have paid : answers d.bound grants = true := by
+    apply List.all_eq_true.mpr
+    intro e mem
+    apply decide_eq_true
+    rcases (Bool.or_eq_true _ _).mp (List.all_eq_true.mp ok.1.1 e mem) with hit | via
+    · exact enough done hit
+    exact (Share.inherited d.valid d.respects done via).1
+  refine ⟨extend prior d ok.1.2 paid, List.all_eq_true.mpr ?_⟩
+  intro e mem
+  apply decide_eq_true
+  rcases (Bool.or_eq_true _ _).mp (List.all_eq_true.mp ok.2 e mem) with hit | via
+  · exact enough (restores ok.1.2 paid) hit
+  exact Nat.le_trans (Nat.min_le_right _ _)
+    (Nat.le_trans (Nat.min_le_right _ _) (enough paid via))
+
+def closeAfter {f : Fin 8} (start : roots f exits = true) (prior d : Defense)
+    (book : check prior exits requests = true)
+    (reduce : Reduction requests next)
+    (done : answers d.bound next = true) : WeakSolution :=
+  let v := reduce d done
+  close start prior v.val book v.property
+
 open OpeningCertificate
 
 /-- Append one move to a previously checked history. -/
@@ -219,6 +304,32 @@ theorem decisive {f : Fin 8} (start : roots f exits = true)
   let exactBound : Defense := ⟨cutoff .white, cutoff_congr _, valid_cutoff _⟩
   apply out
   refine (close start prior exactBound ok ?_).hasValue
+  apply List.all_eq_true.mpr
+  intro x mem
+  apply decide_eq_true
+  apply Nat.le_of_not_gt
+  intro lt
+  have early := Nat.lt_of_lt_of_le lt (cutoff_le .white x.position)
+  obtain ⟨a, ms, paths⟩ := paired x (Array.mem_toList_iff.mp mem)
+  exact none ⟨x, Array.mem_toList_iff.mp mem, a, ms, paths, pair_wins paths ((cutoff_iff early).mpr lt)⟩
+
+/-- After coalescing defender replies, a decisive opening still needs
+    a winning attack in both histories of one retained or new request. -/
+theorem decisiveAfter {f : Fin 8} (start : roots f exits = true)
+    (book : check prior exits requests = true)
+    (reduce : Reduction requests next)
+    (paired : ∀ x ∈ next.entries, ∃ a ms, pairOK f x a ms = true)
+    (out : ¬ HasValue initialState .draw) :
+    ∃ x ∈ next.entries, ∃ a ms, pairOK f x a ms = true ∧
+      ReachableState (endOf (directLine f a ms)) ∧
+      HasValue (endOf (directLine f a ms)) .whiteWins ∧
+      ReachableState (endOf (splitLine f a ms)) ∧
+      HasValue (endOf (splitLine f a ms)) .blackWins := by
+  apply Classical.byContradiction
+  intro none
+  let exactBound : Defense := ⟨cutoff .white, cutoff_congr _, valid_cutoff _⟩
+  apply out
+  refine (closeAfter start prior exactBound book reduce ?_).hasValue
   apply List.all_eq_true.mpr
   intro x mem
   apply decide_eq_true

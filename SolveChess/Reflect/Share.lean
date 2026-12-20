@@ -57,7 +57,7 @@ private theorem follow (low : hi p ≤ k) (early : k < 99)
 
 private theorem share (valid : ∀ q, UpperOK noKeys .white hi q)
     (r : Respects hi) (low : hi e.position ≤ e.bound) (ok : via e m p k = true) :
-    ∃ d, IsLegalMove p d ∧ hi (applyMove p d) ≤ tick p k d := by
+    hi p ≤ k ∧ ∃ d, IsLegalMove p d ∧ hi (applyMove p d) ≤ tick p k d := by
   simp only [via, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, sameKey_iff,
     Bool.not_eq_true', ← Bool.not_eq_true, List.isEmpty_iff] at ok
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨side, early⟩, can⟩, full⟩, eq⟩, clock⟩, soon⟩, pieces⟩, has⟩ := ok
@@ -71,6 +71,7 @@ private theorem share (valid : ∀ q, UpperOK noKeys .white hi q)
     · contradiction
     rw [if_pos side] at moves
     exact Nat.le_trans (follow low early (moves _ leg)) clock
+  refine ⟨le, ?_⟩
   have other : p.sideToMove ≠ .white := by
     rw [← show (applyMove e.position m).sideToMove = p.sideToMove from
       congrArg PositionKey.sideToMove eq]
@@ -87,10 +88,10 @@ private theorem share (valid : ∀ q, UpperOK noKeys .white hi q)
   obtain ⟨d, reply, stop⟩ := moves
   exact ⟨d, reply, follow le soon stop⟩
 
-private theorem inherited (valid : ∀ q, UpperOK noKeys .white hi q)
+theorem inherited (valid : ∀ q, UpperOK noKeys .white hi q)
     (r : Respects hi) (done : answers hi exits = true)
     (ok : shared exits index p k = true) :
-    ∃ d, IsLegalMove p d ∧ hi (applyMove p d) ≤ tick p k d := by
+    hi p ≤ k ∧ ∃ d, IsLegalMove p d ∧ hi (applyMove p d) ≤ tick p k d := by
   unfold shared at ok
   split at ok
   · contradiction
@@ -124,7 +125,7 @@ private theorem response (valid : ∀ q, UpperOK noKeys .white hi q)
       refine ⟨d, leg, Nat.le_trans (Nat.min_le_left _ _) ?_⟩
       simpa [Table.upper, found] using le
     exact enough d leg (paid r done exit)
-  · obtain ⟨d, leg, low⟩ := inherited valid r done use
+  · obtain ⟨d, leg, low⟩ := (inherited valid r done use).2
     exact enough d leg low
   obtain ⟨d, h, won⟩ := List.any_eq_true.mp win
   have mat : Counter.test .black [] 0 (applyMove p d) = true :=

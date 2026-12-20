@@ -62,3 +62,15 @@ grep -F 'Unpaired attack' "$bad.log"
 head -n 1 .lake/family-wins.txt > "$bad-batch.txt"
 if "$exe" --extend checks/check_runs.tsv "$bad" > "$bad.log" 2>&1; then exit 1; fi
 grep -F 'Open defense in batch' "$bad.log"
+
+# Share fifth replies, then verify all uses of the retained positions.
+g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/fold.cpp -o .lake/fold
+.lake/fold .lake/family-left.tsv > .lake/fold.txt
+"$exe" --fold .lake/family-left.tsv .lake/fold.txt .lake/fold-left.tsv
+.lake/fold .lake/fold-left.tsv --relay > .lake/fold-links.txt
+"$exe" --fold .lake/family-left.tsv .lake/fold.txt .lake/fold-check.tsv \
+    .lake/fold-links.txt .lake/fold-final.tsv | tee .lake/fold.log
+cmp .lake/fold-left.tsv .lake/fold-check.tsv
+grep -Fx 'Checked 101552 replies to 46343 keys, 157455 requests remain' .lake/fold.log
+grep -Fx 'Checked 1121 local rows and 1225 borrowed keys, 156810 remaining' .lake/fold.log
+test "$(wc -l < .lake/fold-final.tsv)" = 156810

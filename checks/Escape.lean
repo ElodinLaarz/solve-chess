@@ -50,6 +50,18 @@ private def terminal := applyMove exposed attack
 private def out := applyMove initialPosition ⟨g1,f3,none⟩
 private def across := applyMove out ⟨g8,f6,none⟩
 private def back := applyMove across ⟨f3,g1,none⟩
+private def lone (p : Position) (k : Nat) := Table.ofList [⟨p,k⟩]
+#guard Responses.redirect (lone out 1) (lone across 2) (fun _ => some ⟨g8,f6,none⟩)
+#guard !Responses.redirect (lone out 1) (lone across 3) (fun _ => some ⟨g8,f6,none⟩)
+#guard !Responses.redirect (lone out 1) (lone across 2) (fun _ => some ⟨g8,f5,none⟩)
+#guard !Responses.redirect (lone initialPosition 0) (lone out 1) (fun _ => some ⟨g1,f3,none⟩)
+#guard Responses.relay empty (lone out 1) (.ofList []) (lone out 1) (lone initialPosition 0)
+  (fun _ => some (0, ⟨g1,f3,none⟩))
+#guard !Responses.relay empty (lone out 1) (.ofList []) (lone out 1) (.ofList [])
+  (fun _ => some (0, ⟨g1,f3,none⟩))
+#guard !Responses.relay empty (lone out 1) (.ofList []) (lone out 1) (lone initialPosition 1)
+  (fun _ => some (0, ⟨g1,f3,none⟩))
+
 private def ring (k : Nat) :=
   Table.ofList [⟨initialPosition,k⟩, ⟨out,1⟩, ⟨across,2⟩, ⟨back,3⟩]
 private def others (p : Position) (skip : Move) :=
@@ -96,3 +108,15 @@ private def splitStart := endOf (splitLine 4 sample.first sample.tail)
 
 /-- info: 'SolveChess.Reflect.Split.Develop.Finish.FamilyExample.both' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Finish.FamilyExample.both
+
+/-- info: 'SolveChess.Reflect.Split.Develop.Responses.closeAfter' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Responses.closeAfter
+
+/-- info: 'SolveChess.Reflect.Split.Develop.Responses.decisiveAfter' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Responses.decisiveAfter
+
+/-- info: 'SolveChess.Reflect.Split.Develop.Responses.relayTo' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Responses.relayTo
+
+/-- info: 'SolveChess.Reflect.Split.Develop.Responses.redirectTo' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Responses.redirectTo
