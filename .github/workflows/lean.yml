@@ -393,9 +393,15 @@ jobs:
           fi
           grep -F 'Invalid checking plan' .lake/changed-promotion.log
           g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/check_run.cpp -o .lake/check_run
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/returns.cpp -o .lake/returns
+          .lake/circuit --hold checks/return_seeds.txt > .lake/holds.txt
+          "$exe" .lake/holds.txt --hold | grep -Fx '10 unconditional defenses from 698 all-clock rows'
       - name: Partition all fifth attacks and check the threats
         if: github.event_name == 'workflow_dispatch'
         run: bash checks/check_run.sh "$RUNNER_TEMP/finish-tests/bin/python"
+      - name: Verify the return moves and both histories of every remaining request
+        if: github.event_name == 'workflow_dispatch'
+        run: bash checks/returns.sh "$RUNNER_TEMP/finish-tests/bin/python"
       - name: Replay all fifth-move proofs in the kernel
         if: github.event_name == 'workflow_dispatch'
         run: |

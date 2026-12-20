@@ -3,16 +3,7 @@
 // search, its cache, the choice of horizon or the list of exceptions.
 #include "book.hpp"
 
-#include <unordered_map>
-
 namespace {
-struct Hash {
-    size_t operator()(const Key &k) const {
-        Mask h = 31;
-        for (auto x : k) h = std::rotl(h ^ x, 13) * 0xff51afd7ed558ccdULL;
-        return h;
-    }
-};
 struct Interval {
     int yes = 0;
     int no = 1000;

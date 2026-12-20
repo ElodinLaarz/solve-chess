@@ -26,7 +26,7 @@ can stop at positions the smaller defenses already cover.
 | Small games | Extract and independently certify the proof for one start | Verified the [one-pawn](SolveChess/PawnDefense.lean) and [two-pawn](SolveChess/Duel/Proof.lean) draws. The extracted win still needs kernel replay |
 | Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fifth move](#how-soon-could-a-forced-win-end). A [computational check reaches turn nine](#how-far-does-the-e-file-defense-hold) |
 | Symmetry | Reuse one defense to play both colors | [One fixed pawn file would suffice](#can-one-defense-cover-both-colors). It remains open whether any file works |
-| Counterattack | Close branches with threats or repeated checks | [289 pairs on the d-file](#can-the-defender-finish-the-game-instead) and [343 e-file counterattacks](#which-exits-can-we-close-for-the-whole-game) proved in both colors. [Checking defenses](#can-repeated-checks-close-an-opening-exit) leave 19,792 open pairs. [Sharing replies](#can-two-exits-share-a-defense-after-the-attack) reduces this to 19,089 independent requests. [Fifth-move refutations](#can-we-rule-out-attacks-before-solving-an-exit) preserve the exact value with one choice in 18 pairs |
+| Counterattack | Close branches with threats or repeated checks | [289 pairs on the d-file](#can-the-defender-finish-the-game-instead) and [343 e-file counterattacks](#which-exits-can-we-close-for-the-whole-game) proved in both colors. [Checking defenses](#can-repeated-checks-close-an-opening-exit) leave 19,792 open pairs. [Sharing replies](#can-two-exits-share-a-defense-after-the-attack) reduces this to 19,089 independent requests. [Fifth-move refutations](#can-we-rule-out-attacks-before-solving-an-exit) preserve the exact value with one choice in 18 pairs. [Returns](#can-a-fifth-reply-return-to-the-book) reduce the smaller book to 290,170 fifth-move requests |
 | Capture | Survive until the number of pieces falls | [Proved from move one for both colors](#can-the-defense-last-until-a-capture). The continuation can use a fresh history |
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
@@ -1295,6 +1295,92 @@ uv run checks/lines.py .lake/build/bin/combine .lake/all-wins.tsv > .lake/played
 uv run checks/lines.py .lake/build/bin/combine --library > .lake/played-library.tsv
 ```
 
+#### Can a fifth reply return to the book?
+
+**Yes. The smaller plan now needs 290,170 continuations.**
+It is enough to answer either book in full. The two lists overlap
+at 284,250 keys and contain 299,858 distinct keys between them.
+We kept all the fourth-move exits and their clocks.
+
+| Revised book | After the first 24 threats | Direct returns | Through a helper | Separate defenses | Overlap with returns | Still needed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Smaller | 294,408 | 4,032 | 197 | 10 | 1 | **290,170** |
+| Material filter | 298,123 | 3,993 | 183 | 10 | 1 | **293,938** |
+
+**How a reply can save work.** The two lines below start with
+`1.Na3 e5 2.g4 Bb4 3.Bg2 Qh4`. In the longer line Black captures
+the pawn on g5. On the next move the queen can return to g4.
+
+| After `4.g5 Qxg5 5.Kf1` | After `5...Qg4` | After `4.Kf1 Qxg4` instead |
+| --- | --- | --- |
+| ![Black can move the queen from g5 to g4 at clock 1.](docs/boards/return-queen.svg) | ![White to move at clock 2 after the queen retreats.](docs/boards/return-later.svg) | ![White to move at clock 0 after the queen captures.](docs/boards/return-earlier.svg) |
+
+Both destinations are first occurrences with the same repetition
+key. The shorter line already asks for a defense at clock zero.
+That covers clock two as well. A defense that only works at clock
+two could not justify the capture on the shorter line.
+
+**Why a loop cannot hide a loss.** We put both players' turns in
+one table. On White's turn we check every legal attack. On Black's
+turn we check that at least one legal reply works. An edge must
+reach a local row at a sufficient clock, an existing full-game
+defense or a listed request. No edge can allow White to mate.
+For the extra intermediate positions, every possible attack has
+to pass the same check. This costs 189 extra rows in the smaller
+plan and 175 in the other.
+
+The [Lean proof](SolveChess/Reflect/Responses.lean) establishes
+all the local bounds together. `Responses.close` turns answers
+to the remaining requests into players for both colors, using
+the [split pawn move](#can-one-defense-cover-both-colors).
+`Responses.decisive` gives a test in the other direction. If chess
+has a winner, each checked book must contain a remaining request
+where White wins on the direct history and Black wins on the
+reflected history. The witness may differ between books.
+Finding a winning attack on one book would refute that proposed
+defense. The opening could still be drawn.
+
+**Ten defenses stand on their own.** From [ten fifth-move
+positions](checks/return_seeds.txt) a [separate search](checks/circuit.cpp)
+found 698 positions after defensive replies. The
+[closed-table check](SolveChess/Reflect/Protected.lean) verifies
+them at clock zero with no outside requests. One of the ten keys
+also had a conditional return in each book.
+
+![Black can play Nc6 without giving check. White's king is on c4, the clock is 3 and neither side has visited this key before.](docs/boards/return-knight.svg)
+
+After `1.d4 e5 2.Kd2 Bb4+ 3.Kd3 e4+ 4.Kc4 Qe7 5.Nd2`,
+`5...Nc6` wins without giving check on that turn. The proof allows at most
+seven moves by Black, including the knight move. This
+is one of eight forced mates among the ten defenses. For the other
+two we have a draw or better.
+
+**What is still open.** Every one of the 19,089 unsolved exits in
+the smaller book and 19,537 in the other still has an attack on
+the remaining list. In 176 and 208 exits respectively, exactly
+one attack is on the list. Other attacks may rely on a conditional
+return. Proving one more reply does not necessarily settle that
+whole exit independently.
+
+**Verification.** The general theorems are kernel checked.
+[Compiled Lean](Responses.lean) checks both large graphs, the
+ten independent defenses and both histories at the minimum clock
+for each remaining key. [Python](checks/returns.py) independently
+replays the moves and the clock comparisons. These large tables
+have not been reduced in the kernel. The [tests](checks/Escape.lean)
+include a loop with a missing escape and an insufficient clock.
+
+After the [checking run](#can-checks-alone-answer-every-fifth-move),
+use the same Python environment with `chess==1.11.2`.
+
+```sh
+g++ -std=c++20 -O3 checks/returns.cpp -o .lake/returns
+g++ -std=c++20 -O3 checks/circuit.cpp -o .lake/circuit
+lake build responses --wfail
+lake env lean -j1 -M2048 -DwarningAsError=true checks/Escape.lean
+bash checks/returns.sh python3
+```
+
 #### Can checks alone answer every fifth move?
 
 **No. All 19,901 remaining exits admit an attack that breaks a run
@@ -1364,7 +1450,7 @@ both books. A shared key can cover more than one attack.
 | Smaller | 294,535 | 294,432 | 294,408 | 19,089 |
 | Material filter | 298,249 | 298,147 | 298,123 | 19,537 |
 
-The union still needs **304,080** replies. None can be won by
+Before testing returns the union needs **304,080** replies. None can be won by
 giving only checks against every legal response. A useful next
 search is for threats that force the opponent to spend a move
 defending. A position can also be safe without forcing mate.

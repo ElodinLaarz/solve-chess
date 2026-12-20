@@ -10,16 +10,56 @@ bool repeated(const Board &b) {
 }
 
 // A positive result either closes a circuit or covers all legal escapes.
-bool holds(const Board &b, int n) {
+bool holds(const Board &b, int n, bool quiet = false) {
     if (repeated(b)) return true;
     if (n == 0) return mate(b);
     past.push_back(key(b));
     bool escaped = b.any([&](Move, const Board &s) {
-        return !s.any([&](Move, const Board &t) { return holds(t, n - 1); }, true);
+        return !s.any([&](Move, const Board &t) {
+            return holds(t, n - 1, quiet && t.check());
+        }, !quiet || n == 1);
     });
     past.pop_back();
-    // Each call follows a legal check, so no escape means mate.
+    // A stalemate also suffices when a non-check is allowed.
     return !escaped;
+}
+
+// On the fifth move allow one non-check on each branch. Export every
+// position after a defense, including the entry and any mates. The
+// all-clock checker reconstructs the edges independently.
+void collect(const Board &p, int n, bool quiet, const std::string &path) {
+    for (int i = 1; i <= n; ++i) {
+        for (int allow = 0; allow <= int(quiet); ++allow) {
+            if (p.any([&](Move d, const Board &q) {
+                bool left = allow && q.check();
+                if (!holds(q, i - 1, left)) return false;
+                if (repeated(q)) return true;
+                auto next = path + " " + d.text();
+                std::cout << next << "\n";
+                past.push_back(key(q));
+                q.any([&](Move a, const Board &r) {
+                    collect(r, i - 1, left, next + " " + a.text());
+                    return false;
+                });
+                past.pop_back();
+                return true;
+            }, !allow || i == 1)) return;
+        }
+    }
+    throw std::runtime_error("No defense after " + path);
+}
+
+void fifth(const std::string &file) {
+    std::ifstream in(file);
+    std::string path;
+    while (std::getline(in, path)) {
+        if (!path.empty() && path.back() == '\r') path.pop_back();
+        if (std::count(path.begin(), path.end(), ' ') != 8)
+            throw std::runtime_error("Expected nine moves");
+        std::istringstream line(path);
+        collect(replay(line), 7, true, path);
+    }
+    if (!in.eof()) throw std::runtime_error("Missing defense seeds");
 }
 
 void emit(const Board &b, int n, const std::string &path) {
@@ -85,8 +125,12 @@ void search(const Table &rows, int turn) {
 } // namespace
 
 int main(int argc, char **argv) try {
-    if (argc != 2) throw std::runtime_error("Usage: circuit BOOK.tsv");
     init();
+    if (argc == 3 && std::string(argv[1]) == "--hold") {
+        fifth(argv[2]);
+        return 0;
+    }
+    if (argc != 2) throw std::runtime_error("Usage: circuit BOOK.tsv | --hold SEEDS");
     load(argv[1]);
     home.insert(orig.begin(), orig.end());
     for (int i = 1; i <= 3; ++i) search(home, i);

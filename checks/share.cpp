@@ -5,16 +5,8 @@
 #include "book.hpp"
 
 #include <random>
-#include <unordered_map>
 
 namespace {
-struct Hash {
-    size_t operator()(const Key &k) const {
-        Mask h = 31;
-        for (auto x : k) h = std::rotl(h ^ x, 13) * 0xff51afd7ed558ccdULL;
-        return h;
-    }
-};
 struct Node {
     Row row;
     bool request;
@@ -38,10 +30,6 @@ std::vector<Attack> attacksOf;
 std::unordered_map<Key, int, Hash> indexByKey;
 std::unordered_map<Key, std::vector<Source>, Hash> sources;
 int firstGuard, firstExit, firstExtra;
-
-int tick(const Board &b, Move m, int n) {
-    return b.at(m.from) == pawn || b.at(m.to) ? 0 : n + 1;
-}
 
 int findRow(const Board &b, int k) {
     auto p = indexByKey.find(key(b));

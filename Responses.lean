@@ -63,8 +63,113 @@ private structure Request where
   line : String
   move : Move
 
+/-- Check a separate set of continuations at clock zero, without
+    consulting the opening or any of its outstanding requests. -/
+private def independent (file : String) : IO (Defense × Std.HashSet Nat) := do
+  let mut rows : Std.HashMap Nat Entry := {}
+  let mut starts := #[]
+  for ms in ← IO.FS.lines file do
+    let path ← parseLine ms
+    let p := (endOf path).position
+    unless path.length ≥ 10 && p.sideToMove == .white do throw (IO.userError "Bad tactic")
+    if path.length == 10 then
+      let start := endOf path.dropLast
+      let pre ← readRow (toString start.halfMoveClock)
+        (String.intercalate " " (path.dropLast.map uci)) (pair := some 4)
+      starts := starts.push pre
+    rows := rows.insert (Replay.code p) ⟨{p with board := p.board.pack}, 0⟩
+  let g := Table.hashed rows.values.toArray
+  if pass : Protected.check g = true then
+    let library : Defense := ⟨Protected.limit g, Replies.respects _ _ (fun _ _ _ => rfl),
+      Protected.valid pass⟩
+    let mut keys : Std.HashSet Nat := {}
+    for x in starts do
+      let k := Replay.code x.position
+      unless !keys.contains k && library.bound x.position == 0 do
+        throw (IO.userError "Duplicate or unsupported defense")
+      keys := keys.insert k
+    if keys.isEmpty then throw (IO.userError "Empty defense")
+    IO.println s!"{keys.size} unconditional defenses from {g.entries.size} all-clock rows"
+    return (library, keys)
+  else throw (IO.userError "Open continuation")
+
+/-- Recheck all the opening moves, using the same exits and request clocks.
+    The file proposes which requests to drop. It cannot add assumptions. -/
+private def verifyReturns (stem : String) (prior : Defense) (rows : Array Entry)
+    (requests : Array Request) (extra : Std.HashSet Nat) : IO Unit := do
+  let mut home := #[]
+  let mut drop : Std.HashMap String Nat := {}
+  let mut helpers := 0
+  for line in ← IO.FS.lines (stem ++ "-links.tsv") do
+    let ["White",kind,clock,ms] := line.splitOn "\t" | throw (IO.userError "Bad local row")
+    if kind == "return" then
+      let some n := clock.toNat? | throw (IO.userError "Bad return clock")
+      if drop.contains ms then throw (IO.userError "Repeated return")
+      drop := drop.insert ms n
+    else
+      let e ← readRow clock ms
+      unless e.position.sideToMove == .white do throw (IO.userError "Expected White on move")
+      match kind with
+      | "guard" => home := home.push {e with bound := 0}
+      | "local" => home := home.push e
+      | "helper" =>
+        helpers := helpers + 1
+        home := home.push e
+      | _ => throw (IO.userError "Invalid local row")
+  let mut left := #[]
+  let mut closed := 0
+  let mut overlap := 0
+  let mut replies : Std.HashMap Nat Entry := {}
+  for r in requests do
+    let ms := s!"{r.line} {uci r.move}"
+    let key := Replay.code r.e.position
+    let known := extra.contains key
+    if known then closed := closed + 1
+    if let some n := drop[ms]? then
+      unless n == r.e.bound do throw (IO.userError s!"Changed request clock at {ms}")
+      if known then overlap := overlap + 1
+      else replies := replies.insert key r.e
+      drop := drop.erase ms
+    else if !known then left := left.push r
+  unless drop.isEmpty do throw (IO.userError "Return outside the request list")
+  let needed := Table.hashed (left.map (·.e))
+  -- A Black turn can be reached at an earlier clock from a different row.
+  for e in home do
+    if prior.bound e.position ≤ e.bound then continue
+    for a in fastLegalMoves e.position do
+      let p := applyMove e.position a
+      let n := Frozen.tick e.position e.bound a
+      if Replies.listed needed p n then continue
+      let k := Replay.code p
+      if let some old := replies[k]? then
+        if old.bound ≤ n then continue
+      replies := replies.insert k ⟨{p with board := p.board.pack}, n⟩
+  let all := home ++ rows ++ replies.values.toArray
+  let graph := Table.hashed all
+  unless (Std.HashSet.ofList (all.toList.map fun e => Replay.code e.position)).size == all.size do
+    throw (IO.userError "Duplicate local key")
+  unless roots 4 graph do throw (IO.userError "Missing opening move")
+  let full : Defense := ⟨base prior.bound, base_key prior.respects,
+    upperOK_min (Counter.valid .black [] 0) prior.valid⟩
+  unless Responses.check full graph needed do throw (IO.userError "Incomplete return graph")
+  -- scanBook already checked pairOK for each parent. Check both histories
+  -- once more at the representative that attained the minimum clock.
+  let mut prefixes : Std.HashMap String (GameState × GameState) := {}
+  for r in left do
+    unless prefixes.contains r.line do
+      let a :: _ :: tail ← parseLine r.line | throw (IO.userError "Missing opening moves")
+      prefixes := prefixes.insert r.line (endOf (directLine 4 a tail), endOf (splitLine 4 a tail))
+    let some (direct, reflected) := prefixes[r.line]? | throw (IO.userError "Missing prefix")
+    unless Responses.nextPair direct reflected r.move r.e do
+      throw (IO.userError s!"Unpaired fifth attack at {r.line} {uci r.move}")
+  IO.FS.withFile (stem ++ "-after-returns.tsv") .write fun out => do
+    for r in left do out.putStrLn s!"{r.e.bound}\t{r.line} {uci r.move}"
+  IO.println s!"{stem} checked {rows.size} pairs, {helpers} helpers and {replies.size} defender rows"
+  IO.println s!"{stem} returns {requests.size - left.size - closed + overlap} requests, {closed} independent, {overlap} overlap, {left.size} left"
+
 private def scanBook (stem : String) (prior : Defense) (cuts : Std.HashSet Nat)
-    (escapes : CheckIO.Escapes := {}) (extra : Bool := false) : IO (Std.HashMap Nat Nat) := do
+    (escapes : CheckIO.Escapes := {}) (extra : Bool := false)
+    (links : Option (Defense × Std.HashSet Nat) := none) : IO (Std.HashMap Nat Nat) := do
   let mut verified : Std.HashMap Nat Nat := {}
   let mut worst := 0
   let mut rows := #[]
@@ -108,6 +213,9 @@ private def scanBook (stem : String) (prior : Defense) (cuts : Std.HashSet Nat)
     unless worst ≤ 7 do throw (IO.userError "Missing short escape")
     IO.println s!"{stem} can break a run at every open pair by checking turn {worst}"
   if rows.isEmpty then throw (IO.userError "No exits")
+  if let some (library, keys) := links then
+    verifyReturns stem (merge prior library) rows requests keys
+    return verified
   let exits := Table.hashed rows
   let needed := Table.hashed (requests.map (·.e))
   unless Responses.check prior exits needed do throw (IO.userError "Uncovered fifth attack")
@@ -147,7 +255,7 @@ private def fixed (stem : String) (base : Defense) : IO Unit := do
 
 private inductive Audit where
   | escape (file : String)
-  | threat (file : String) (checkBook : Bool)
+  | threat (file : String) (checkBook : Bool) (file? : Option String)
 
 private def classify (file first second : String) (data : Audit) (prior : Defense)
     (old : Std.HashSet Nat) : IO Unit := do
@@ -165,7 +273,7 @@ private def classify (file first second : String) (data : Audit) (prior : Defens
       if prior.bound p == 0 then known := known + 1
       cuts := cuts.insert key
     IO.println s!"{plans.length} checking plans, {known} already covered"
-    if let .threat threats checkBook := data then
+    if let .threat threats checkBook file? := data then
       let more ← readPlans threats
       if checked : more.all Finish.Case.check = true then
         let extra := indexed _ (Finish.closed checked)
@@ -176,9 +284,10 @@ private def classify (file first second : String) (data : Audit) (prior : Defens
             throw (IO.userError "Repeated or unsupported threat")
           cuts := cuts.insert k
         IO.println s!"{more.length} additional mating replies"
+        let links ← file?.mapM independent
         for stem in [first, second] do
           if checkBook then fixed stem (merge full extra)
-          else discard <| scanBook stem (merge full extra) cuts (extra := true)
+          else discard <| scanBook stem (merge full extra) cuts (extra := true) (links := links)
         return
       else throw (IO.userError "Invalid threat")
     let .escape trees := data | throw (IO.userError "Missing escapes")
@@ -194,6 +303,9 @@ private def classify (file first second : String) (data : Audit) (prior : Defens
 
 def main (args : List String) : IO Unit := do
   let file :: args := args | throw (IO.userError "Expected a certificate file")
+  if args == ["--hold"] then
+    discard <| independent file
+    return
   if let "--run" :: tokens := args then
     let plans ← CheckIO.readPlans file
     if pass : plans.all Circuit.Plan.check = true then
@@ -237,11 +349,13 @@ def main (args : List String) : IO Unit := do
     if let ["--classify",circuits,trees,first,second] := args then
       return ← classify circuits first second (.escape trees) prior keys
     if let ["--threats",circuits,threats,first,second] := args then
-      return ← classify circuits first second (.threat threats false) prior keys
+      return ← classify circuits first second (.threat threats false none) prior keys
+    if let ["--returns",circuits,threats,holds,first,second] := args then
+      return ← classify circuits first second (.threat threats false (some holds)) prior keys
     if let ["--fixed",circuits,threats,first,second] := args then
-      return ← classify circuits first second (.threat threats true) prior keys
+      return ← classify circuits first second (.threat threats true none) prior keys
     let [first, second] := args |
-      throw (IO.userError "Expected STEM MATERIAL-STEM, --classify, --threats, --fixed, --library, --play or --batch")
+      throw (IO.userError "Expected STEM MATERIAL-STEM, --classify, --threats, --returns, --hold, --fixed, --library, --play or --batch")
     discard <| scanBook first prior keys
     discard <| scanBook second prior keys
   else throw (IO.userError "Invalid tactical certificate")

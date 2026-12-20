@@ -131,8 +131,8 @@ def generate(source, dest):
           f"{stats['mate']} mate leaves and {stats['back']} returns per color")
 
 
-def threats(folder, dest):
-    roots = read(folder / "threats.txt")
+def mating_lines(file, limit):
+    roots = read(file)
     entries = {}
     for start, tree in roots.items():
         for a, (d, child) in tree.items():
@@ -141,9 +141,26 @@ def threats(folder, dest):
             b.push_uci(d.uci())
             split(b)
             n = verify(b, child, int(b.is_check()))
-            if n > 4:
+            if n > limit:
                 raise ValueError(f"Long threat after {path}")
             entries[path] = (tuple(b.move_stack), n, child)
+    return entries
+
+
+def deep_mates(folder, dest):
+    # The escape trees are checked separately by the all-request audit.
+    # Only mate is needed to discharge an additional request.
+    entries = mating_lines(folder / "deep.txt", 6)
+    cases = sorted(entries)
+    for i in range(0, len(cases), 2):
+        space = f"Deep{i // 2}"
+        path = dest / f"{space}.lean"
+        export([entries[p] for p in cases[i:i + 2]], path, space, "check_run.py")
+    print(f"{len(cases)} additional forced mates")
+
+
+def threats(folder, dest):
+    entries = mating_lines(folder / "threats.txt", 4)
     proofs = {}
     with (folder / "stops.tsv").open(encoding="utf-8-sig") as f:
         for row in f:
@@ -185,6 +202,11 @@ def threats(folder, dest):
 
 
 if __name__ == "__main__":
-    plans, output = map(Path, sys.argv[1:])
-    generate(plans, output)
-    threats(output.parent, output)
+    if sys.argv[1] == "--deep":
+        output = Path(sys.argv[2])
+        output.mkdir(exist_ok=True)
+        deep_mates(output.parent, output)
+    else:
+        plans, output = map(Path, sys.argv[1:])
+        generate(plans, output)
+        threats(output.parent, output)

@@ -24,12 +24,18 @@ the pawn move over two turns, then reverses ranks and colors. Lean
 proves the equivalence on all eight files. Whether any file works
 for the whole game remains open.
 
+**[Can a fifth reply return to the book?](ROADMAP.md#can-a-fifth-reply-return-to-the-book)**
+The smaller book now needs **290,170** fifth-move defenses.
+We checked 4,229 returns and ten independent defenses, with one
+overlap. The returns work if the remaining requests can be answered.
+Every open fourth-move exit still has an unanswered attack.
+
 **[Can checks alone answer every fifth move?](ROADMAP.md#can-checks-alone-answer-every-fifth-move)**
 We classified **304,207** requests across the two revised books.
 At 103 keys the defender can keep checking until mate or a return.
 At every other key the opponent can break the run. In 24 of those
 positions the defender can force mate by including a non-check.
-The two books still need **304,080** distinct replies between them.
+This left 304,080 distinct requests before checking returns.
 
 **[Can we rule out attacks before solving an exit?](ROADMAP.md#can-we-rule-out-attacks-before-solving-an-exit)**
 Lean checked **1,754 fifth moves that lose by force** across 953

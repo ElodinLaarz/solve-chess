@@ -8,6 +8,7 @@
 #include <map>
 #include <numeric>
 #include <set>
+#include <unordered_map>
 
 namespace {
 // With known piece masks and White's squares, all other pieces are Black.
@@ -20,13 +21,24 @@ Key key(const Board &b) {
     return {b.side[white], b.piece[1], b.piece[2], b.piece[3],
             b.piece[4],    b.piece[5], b.piece[6], Mask(b.rights * 128 + (ep + 1) * 2 + b.turn)};
 }
+struct Hash {
+    size_t operator()(const Key &k) const {
+        Mask h = 31;
+        for (auto x : k) h = std::rotl(h ^ x, 13) * 0xff51afd7ed558ccdULL;
+        return h;
+    }
+};
+int tick(const Board &b, Move m, int n) {
+    return b.at(m.from) == pawn || b.at(m.to) ? 0 : n + 1;
+}
+
 struct Row {
     Board b;
     int tick;
     std::string path;
     int plies() const { return 1 + int(std::count(path.begin(), path.end(), ' ')); }
     Row next(Move m, const Board &q) const {
-        return {q, b.at(m.from) == pawn || b.at(m.to) ? 0 : tick + 1, path + " " + m.text()};
+        return {q, ::tick(b, m, tick), path + " " + m.text()};
     }
 };
 using Table = std::map<Key, Row>;
