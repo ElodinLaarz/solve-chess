@@ -1,0 +1,113 @@
+import SolveChess.Reflect.CheckIO
+import SolveChess.Reflect.Reuse
+import SolveChess.Reflect.ReplayParts
+
+/-! Verify a sparse reduction of an existing sixth-attack list.
+    Unreferenced lines pass through byte for byte apart from line endings.
+    Every provider is retained and every removed row is replayed. -/
+
+open SolveChess SolveChess.Bounds SolveChess.Horizon SolveChess.OpeningIO
+open SolveChess.Reflect.Split SolveChess.Reflect.Split.Develop
+
+private abbrev Index := Std.HashMap Nat Entry
+
+private def add (t : Index) (e : Entry) : Index :=
+  let k := Replay.code e.position
+  if t[k]?.any (·.bound ≤ e.bound) then t else t.insert k e
+
+private def next (e : Entry) (m : Move) : Entry :=
+  let p := applyMove e.position m
+  ⟨{p with board := p.board.pack}, Frozen.tick e.position e.bound m⟩
+
+private def play (e : Entry) (word : String) : IO Entry := do
+  let m ← CheckIO.readMove word
+  unless okMove e.position m do throw (IO.userError s!"Illegal move {word}")
+  return next e m
+
+private def blank : OpeningReplay.Defense :=
+  ⟨fun _ => 150, fun _ _ _ => rfl, fun _ => .inl (Nat.le_refl _)⟩
+
+def main (args : List String) : IO Unit := do
+  let [input, plan, output] := args | throw (IO.userError "Usage: reuse INPUT PLAN OUTPUT")
+  let source ← IO.FS.lines input
+  let mut seen : Std.HashSet Nat := {}
+  let mut removed : Std.HashSet Nat := {}
+  let mut changed := #[]
+  let mut kept := #[]
+  let mut grants : Index := {}
+  let mut holds : Index := {}
+  let mut replies := #[]
+  let mut root : Option Entry := none
+  let mut independent := 0
+  let mut transfers := 0
+  for line in ← IO.FS.lines plan do
+    let kind :: index :: tail := line.splitOn " " | throw (IO.userError "Expected hint")
+    if kind == "line" then
+      let some r := root | throw (IO.userError "Missing hold")
+      let mut e := r
+      for word in index :: tail do
+        e := { (← play e word) with bound := 0 }
+        holds := add holds e
+      continue
+    root := none
+    let some i := index.toNat? | throw (IO.userError "Expected row number")
+    let some row := source[i]? | throw (IO.userError "Missing row")
+    let [clock,path] := row.splitOn "\t" | throw (IO.userError "Expected clock and path")
+    if seen.contains i then throw (IO.userError s!"Duplicate row {i}")
+    seen := seen.insert i
+    let e ← CheckIO.pairedRequest clock path
+    unless e.position.sideToMove == .black do throw (IO.userError "Expected Black turn")
+    match kind, tail with
+    | "keep", [] =>
+      kept := kept.push e
+      grants := add grants e
+      continue
+    | "hold", witness =>
+      let a :: _ :: ms ← (path.splitOn " ").mapM CheckIO.readMove |
+        throw (IO.userError "Missing opening")
+      let ws ← witness.mapM CheckIO.readMove
+      unless Replay.Part.live (directLine 4 a ms) ws &&
+          Replay.Part.live (splitLine 4 a ms) (ws.map Reflect.move) do
+        throw (IO.userError "Missing path to mate")
+      let r := {e with bound := 0}
+      root := some r
+      holds := add holds r
+      independent := independent + 1
+    | "grant", [] =>
+      grants := add grants e
+      transfers := transfers + 1
+    | "reply", [word] => replies := replies.push (e, ← play e word)
+    | _, _ => throw (IO.userError s!"Invalid hint {line}")
+    removed := removed.insert i
+    changed := changed.push e
+  if changed.isEmpty then throw (IO.userError "Empty reduction")
+  IO.println s!"Paired {changed.size} removed and {kept.size} retained requests"
+  (← IO.getStdout).flush
+  let closed := Table.hashed holds.values.toArray
+  unless Responses.check blank closed (Table.ofList []) do throw (IO.userError "Incomplete defense")
+  IO.println s!"Checked {independent} independent defenses across {closed.entries.size} keys"
+  let mut locals := holds
+  for (p,q) in replies do locals := add (add locals p) q
+  let rows := Table.hashed locals.values.toArray
+  let dst := Table.hashed kept
+  let mut attacks := 0
+  for (_,q) in replies do
+    for a in fastLegalMoves q.position do
+      attacks := attacks + 1
+      let p := next q a
+      unless Replies.listed rows p.position p.bound do grants := add grants p
+  let external := Table.hashed grants.values.toArray
+  let mut ep := 0
+  for e in external.entries do
+    unless Reuse.castling dst e.position e.bound do
+      unless Reuse.hit dst e do throw (IO.userError "Missing independent answer")
+      ep := ep + 1
+  IO.println s!"Checked {transfers} direct transfers, {ep} distinct grants need en passant simulation"
+  unless Sixth.covers (Table.hashed changed) rows external do throw (IO.userError "Missing source")
+  unless Responses.check blank rows external do throw (IO.userError "Incomplete return")
+  IO.FS.withFile output .write fun out => do
+    for h : i in [:source.size] do
+      unless removed.contains i do out.putStrLn source[i]
+    out.flush
+  IO.println s!"Checked {replies.size} replies against {attacks} attacks"
+  IO.println s!"Remaining requests {source.size - removed.size}"

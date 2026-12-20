@@ -19,22 +19,12 @@ private def readSource (file : String) : IO (Array Entry × Array String) := do
   let mut seen : Std.HashSet Nat := {}
   for line in ← IO.FS.lines file do
     let [clock,path] := line.splitOn "\t" | throw (IO.userError "Expected clock and path")
-    let words := path.splitOn " "
-    unless words.length == 9 || words.length == 10 do throw (IO.userError "Wrong depth")
-    let first :: jumpMove :: tail ← words.mapM CheckIO.readMove | throw (IO.userError "Short line")
-    let direct := directLine 4 first tail
-    let other := splitLine 4 first tail
-    let s := endOf direct
-    let t := endOf other
-    unless jumpMove == jump 4 && Queen.legalFast initialState direct &&
-        Queen.legalFast initialState other && clock.toNat? == some s.halfMoveClock &&
-        t.halfMoveClock == s.halfMoveClock &&
-        sameKey (positionKey (Reflect.pos t.position)) (positionKey s.position) do
-      throw (IO.userError s!"Unpaired request at {line}")
-    let k := Replay.code s.position
+    unless [9,10].contains (path.splitOn " ").length do throw (IO.userError "Wrong depth")
+    let e ← CheckIO.pairedRequest clock path
+    let k := Replay.code e.position
     if seen.contains k then throw (IO.userError "Duplicate request")
     seen := seen.insert k
-    entries := entries.push (compact s.position s.halfMoveClock)
+    entries := entries.push e
     paths := paths.push path
   if entries.isEmpty then throw (IO.userError "Empty input")
   return (entries,paths)

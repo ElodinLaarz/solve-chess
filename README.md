@@ -40,6 +40,12 @@ verifies 4,961 forced mates and 3,029 returns, leaving **977,237**.
 For two pairs the kernel also proves that one move preserves the exact
 game value and every alternative loses.
 
+**[Which defenses can we reuse?](checks/reuse.md)**
+We found 151 more independent defenses, including 11 forced wins.
+The kernel checks both move orders. Another 9,385 requests can borrow
+a retained answer and 890 can return after a reply. That leaves
+**966,811** requests for full-game defenses in the fixed opening.
+
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the
 opening fixed, we found ten forced mates, 22 more independent defenses and

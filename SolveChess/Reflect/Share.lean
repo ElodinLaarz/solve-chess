@@ -44,7 +44,7 @@ def check (home exits : Table) (index : Index) : Bool :=
     (fastLegalMoves e.position).all fun a =>
       supports home exits index (applyMove e.position a) (tick e.position e.bound a)
 
-private theorem follow (low : hi p ≤ k) (early : k < 99)
+theorem follow (low : hi p ≤ k) (early : k < 99)
     (stops : Stops noKeys .white hi p m) :
     hi (applyMove p m) ≤ tick p k m := by
   have h := stops.1.resolve_left (by simp [noKeys])
@@ -100,7 +100,7 @@ theorem inherited (valid : ∀ q, UpperOK noKeys .white hi q)
   exact share valid r (of_decide_eq_true (List.all_eq_true.mp done e
     (Array.mem_toList_iff.mpr (Array.mem_of_getElem? mem)))) yes
 
-private theorem paid (r : Respects hi) (done : answers hi exits = true)
+theorem paid (r : Respects hi) (done : answers hi exits = true)
     (hit : Replies.listed exits p k = true) : hi p ≤ k := by
   obtain ⟨n, found, le⟩ := Replies.listed_iff.mp hit
   obtain ⟨e, mem, eq, bound⟩ := Table.find?_mem found

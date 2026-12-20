@@ -181,6 +181,30 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         run: .lake/rush 10 .lake/develop.tsv --sustain 2
 
+  continuations:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 30 }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: false
+          build: true
+          build-args: sixth reuse SolveChess.Examples SolveChess.Reflect.QuietSixth --wfail
+      - name: Check cyclic defenses and ranked counterattacks
+        run: |
+          python3 -m venv "$RUNNER_TEMP/continuation-tests"
+          py="$RUNNER_TEMP/continuation-tests/bin/python"
+          "$py" -m pip install "chess==1.11.2"
+          bash checks/loops.sh "$py"
+          bash checks/sixth.sh "$py"
+      - name: Check transfers and replay the independent defenses in both move orders
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then export KERNEL_JOBS=2; fi
+          bash checks/reuse.sh "$RUNNER_TEMP/continuation-tests/bin/python"
+
   finish:
     runs-on: ubuntu-latest
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 240 || 120 }}
@@ -443,22 +467,13 @@ jobs:
       - name: Combine opening replies and replay the remaining histories
         if: github.event_name == 'workflow_dispatch'
         run: bash checks/family.sh "$RUNNER_TEMP/finish-tests/bin/python"
-      - name: Link the separately checked defenses at both opening histories
+      - name: Replay each reduction on the complete request list
+        if: github.event_name == 'workflow_dispatch'
         run: |
           py="$RUNNER_TEMP/finish-tests/bin/python"
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            bash checks/loops.sh "$py" .lake/fold-final.tsv
-          else
-            bash checks/loops.sh "$py"
-          fi
-      - name: Check the sixth attack choices and replay the ranked counterattacks
-        run: |
-          py="$RUNNER_TEMP/finish-tests/bin/python"
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            bash checks/sixth.sh "$py" .lake/loops/remaining.tsv
-          else
-            bash checks/sixth.sh "$py"
-          fi
+          bash checks/loops.sh "$py" .lake/fold-final.tsv
+          bash checks/sixth.sh "$py" .lake/loops/remaining.tsv
+          bash checks/reuse.sh "$py" .lake/sixth/remaining.tsv
       - name: Publish the outstanding paired requests and their clocks
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -479,6 +494,13 @@ jobs:
         with:
           name: sixth-requests
           path: .lake/sixth/remaining.tsv
+          if-no-files-found: error
+      - name: Publish the requests still needed after transfers
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: reuse-requests
+          path: .lake/reuse/remaining.tsv
           if-no-files-found: error
       - name: Replay all fifth-move proofs in the kernel
         if: github.event_name == 'workflow_dispatch'

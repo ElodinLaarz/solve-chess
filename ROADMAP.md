@@ -1556,6 +1556,28 @@ where seven checks fail to do so. Searching for checks alone misses
 that defense. The larger open issue is the number of positions still
 requiring an answer even after these wins and transpositions.
 
+#### Which defenses can we reuse?
+
+Keep the replies fixed and [compare the rights on each board](checks/reuse.md).
+An answer against extra White castling rights also works when those
+rights are lost. Black may ignore an en passant option if the other
+position supplies a real reply and every possible reply transfers.
+These implications require a full-game defense at a sufficient clock.
+
+| Further reduction | Distinct requests left |
+| --- | ---: |
+| Starting list after the sixth attack | 977,237 |
+| Remove 151 independent defenses, including 11 forced wins | 977,086 |
+| Transfer 9,385 requests to retained positions | 967,701 |
+| Check all 9,058 attacks after 890 more replies | **966,811** |
+
+The [kernel proofs](checks/reuse_proof.py) cover the 151 pairs and
+the [general reduction](SolveChess/Reflect/Reuse.lean) separates the
+remaining assumptions. The other 10,275 cases depend on answers
+still outstanding. The list is much larger than the
+156,806 mixed requests before expansion. We need a defense that
+applies to many distinct boards before expanding another whole turn.
+
 #### Can we switch between opening books?
 
 **Yes. Combining the books and checking returns left 212,664 requests before sharing fifth replies.**
