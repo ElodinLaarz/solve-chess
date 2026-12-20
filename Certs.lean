@@ -7,7 +7,7 @@ import Certs.Adjacent
 
 Each module states a result for one start and proves it from a tree of
 bounds that `lake exe endings` wrote. The kernel checks every entry of
-every tree. See [BOUNDS.md](../BOUNDS.md#replaying-a-certificate-in-the-kernel).
+every tree. See [BOUNDS.md](BOUNDS.md#replaying-a-certificate-in-the-kernel).
 
 - `Certs.Corner.solution`. King and a-pawn against a king in the corner is
   a draw.

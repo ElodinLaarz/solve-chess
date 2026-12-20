@@ -344,12 +344,15 @@ longer limits small certificates.
    mate, stalemate, bare kings and a lone bishop or knight. It ignores
    the clock, repetition and other dead positions, so it is an upper
    bound on legal game reachability and not an exact game count.
-   Each `C` is an upper bound on the smallest certificate, since the
-   holder plays the first accepted move. In the one-pawn draw, White's
-   defense is the lone-king rule and adds no entries. The two-pawn draw
-   counts both defenses. Its rows with the rule use the [smaller
-   certificates](BOUNDS.md#smaller-certificates), which also prefer
-   positions already covered. Every ratio is far above 0.20.
+   Each `C` is an upper bound on the smallest certificate, since none is
+   known to be the smallest. In the one-pawn win and in the rows without
+   the rule the holder plays the first accepted move. The rows beside
+   the lone-king rule and the five- and six-piece rows use the [smaller
+   certificates](BOUNDS.md#smaller-certificates), in which the holder
+   prefers positions already listed and, where a rule applies, the
+   positions it covers. In the one-pawn draw, White's defense is the lone-king rule and adds no
+   entries. The two-pawn and six-piece draws count both defenses. Every
+   ratio in the last column is far above 0.20.
 
    **The planned first step measures 0.07.** Step 1 keeps the kings and
    the turn and adds Black's d-pawn to White's. From that win to the

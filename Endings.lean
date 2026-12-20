@@ -666,7 +666,10 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
   -- For each start, count what play can reach and what a certificate needs.
   for s in starts do
     match index (positionKey s) with
-    | none => IO.println s!"{label} {side}: the start {fen s} is outside this family"
+    | none =>
+      IO.println s!"{label} {side}: the start {fen s} is outside this family"
+      -- `run` stops an export with such a start before either side is written.
+      noExport out s!"{label} {side}"
     | some row =>
       let bound := values[row]!
       -- Every edge of the position graph the solver uses.
@@ -775,6 +778,13 @@ def run (spec : String) (starts : List Position) (out : Option Target := none) :
   let all := families.foldl (fun acc m => acc ++ positions m) #[]
   let label := name material
   IO.println s!"{label}: {all.size} positions in {families.map name}"
+  -- An export needs its start in the family. Stop before either side is
+  -- written or dropped. The test is by hash, as the solver's index is.
+  if let some target := out then
+    for s in starts do
+      let wanted := keyHash (positionKey s)
+      unless (parMap all fun p => keyHash (positionKey p) == wanted).any id do
+        fail s!"{label}: the start {fen s} is outside this family, so --export wrote nothing. The files under {target.name} are unchanged."
   for c in [Color.white, Color.black] do
     let side := if c == .white then "White" else "Black"
     if all.all fun p => decide (OnlyKing c p.board) then
@@ -902,12 +912,11 @@ def givenUp (c : Color) (board : Board) : Bool :=
     | some piece => piece.color != c && piece.kind != .king && piece.kind != .pawn
     | none => false
 
-/-- The moves the one-sided search follows from a position. -/
-def movesOne (c : Color) (p : Position) : List Move :=
+/-- The moves the one-sided search follows from a position, out of its
+    legal ones. -/
+def movesOne (c : Color) (p : Position) (legal : List Move) : List Move :=
   if givenUp c p.board then []
-  else
-    let legal := fastLegalMoves p
-    if p.sideToMove = c then legal.filter (attackerPlays p) else legal
+  else if p.sideToMove = c then legal.filter (attackerPlays p) else legal
 
 /-- What the walk learns at one position: its bound where play stops,
     whose turn it is, and the code and reset flag of each move it follows. -/
@@ -921,11 +930,12 @@ structure Seen where
 
 def lookOne (c : Color) (k : Nat) : Seen :=
   let p := packed (Replay.decode k)
-  if (fastLegalMoves p).isEmpty then
+  let legal := fastLegalMoves p
+  if legal.isEmpty then
     let mate := Fast.fastInCheck p.board p.sideToMove && p.sideToMove.opponent == c
     ⟨some (if mate then 150 else 0), false, #[], false⟩
   else
-    let moves := movesOne c p
+    let moves := movesOne c p legal
     -- No move is left where the attacker gave up, on the board or on its moves.
     if moves.isEmpty then ⟨some 0, false, #[], false⟩
     else ⟨none, decide (p.sideToMove = c), moves.toArray.map fun m =>
@@ -1505,6 +1515,8 @@ def main (args : List String) : IO Unit := do
       | .ok target => pure (some target)
       | .error message => throw (IO.userError message)
   let limit := options.limit
+  if args == ["--from"] then
+    Endings.fail "--from needs a placement and a turn, such as \"4k3/3p4/8/8/8/8/3P4/4K3 w\", or startpos"
   -- A family given by a start holds exactly the positions play can reach from it.
   if let "--from" :: text :: rest := args then
     unless rest.isEmpty do
@@ -1534,6 +1546,7 @@ def main (args : List String) : IO Unit := do
     Endings.fail "--win-for and --hold-for apply only with --from"
   let rec split : List String → Except String (List String × List Position)
     | ["--start"] => .error "--start needs a placement and a turn, such as \"4k3/8/8/8/8/8/3P4/4K3 w\""
+    | "--from" :: _ => .error "--from comes first, with its start after it, and takes no family of pieces"
     | "--start" :: text :: rest => do
       let start ← Endings.parseStart text
       let (specs, starts) ← split rest
