@@ -145,6 +145,8 @@ tournament procedures):
 - `SolveChess.Reflect.FinishResult` solves 14 pairs of exits in a separate build.
 - `SolveChess.Reflect.GuardResult` proves the revised e-file counterattacks in a separate build.
 - `SolveChess.Reflect.LineResult` solves 149 pairs of e-file positions in a separate build.
+- `SolveChess.Reflect.Sixth` checks a shared table of mating deadlines and returns to the book.
+- `SolveChess.Reflect.SixthData` proves exact choices at two pairs in a separate build.
 - `SolveChess.Perpetual` proves draws where leaving a region allows immediate mate.
 - `SolveChess.Perpetual.Search` discovers forced cycles and checks the recorded moves.
 - `SolveChess.Perpetual.Knights` solves a live 32-piece position in a separate build.

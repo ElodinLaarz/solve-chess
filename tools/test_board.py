@@ -78,6 +78,12 @@ class Boards(unittest.TestCase):
         first = loop + "Qc1+ Qd1 Bb4+ Nc3 Bxc3+ bxc3 Qxc3+ Qd2 Qxa1+".split()
         checked = set()
         for name, fen, moves, arrow in [
+            ("sixth-quiet", None, "f2f4 e7e5 e1f2 d8h4 g2g3 f8c5 f2f3 e5e4 f3e4 h4e7 e4d5".split(), "b7b5"),
+            ("sixth-quiet-split", None, "e2e3 f7f5 e3e4 e8f7 d1h5 g7g6 f1c4 f7f6 e4e5 f6e5 h5e2 e5d4".split(), "b2b4"),
+            ("sixth-run", None, "f2f4 e7e5 e1f2 d8h4 g2g3 f8c5 f2f3 e5e4 f3e4 h4e7".split(), "e4f3"),
+            ("sixth-run-split", None, "e2e3 f7f5 e3e4 e8f7 d1h5 g7g6 f1c4 f7f6 e4e5 f6e5 h5e2".split(), "e5f6"),
+            ("sixth-take", None, "g1f3 e7e5 f3h4 f8b4 e2e3 d8h4 f1d3 b4d2 e1e2 h4g4".split(), "e2d2"),
+            ("sixth-take-split", None, "e2e3 g8f6 e3e4 f6h5 f1b5 e7e6 d1h5 f8d6 b5d7 e8e7 h5g5".split(), "e7d7"),
             ("loop-direct", None, loop, "Qc1+"),
             ("loop-split", None, "e3 c6 e4 Qa5 Nc3 d6 Bc4 Bg4 Qxg4 c5".split(), "Qc8+"),
             ("loop-first", None, first, "Qd1"),

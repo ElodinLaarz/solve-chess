@@ -33,6 +33,13 @@ bring that to **156,806** without changing the book. Some requests require
 covering every opposing move. Finding a full-game defense for all of
 them would settle the opening as a draw.
 
+**[What is left after every sixth attack?](checks/sixth.md)**
+Expanding the 46,340 White turns and retaining the Black turns gives
+985,227 distinct requests with Black to move. A compiled Lean check
+verifies 4,961 forced mates and 3,029 returns, leaving **977,237**.
+For two pairs the kernel also proves that one move preserves the exact
+game value and every alternative loses.
+
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the
 opening fixed, we found ten forced mates, 22 more independent defenses and

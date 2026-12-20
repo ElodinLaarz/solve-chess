@@ -451,6 +451,14 @@ jobs:
           else
             bash checks/loops.sh "$py"
           fi
+      - name: Check the sixth attack choices and replay the ranked counterattacks
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            bash checks/sixth.sh "$py" .lake/loops/remaining.tsv
+          else
+            bash checks/sixth.sh "$py"
+          fi
       - name: Publish the outstanding paired requests and their clocks
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -464,6 +472,13 @@ jobs:
         with:
           name: remaining-requests
           path: .lake/loops/remaining.tsv
+          if-no-files-found: error
+      - name: Publish the remaining positions with Black to move in the direct opening
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sixth-requests
+          path: .lake/sixth/remaining.tsv
           if-no-files-found: error
       - name: Replay all fifth-move proofs in the kernel
         if: github.event_name == 'workflow_dispatch'

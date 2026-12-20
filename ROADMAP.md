@@ -1531,6 +1531,31 @@ Black turn. The change in count measures shared work and says nothing
 about how hard the remaining continuations are. Run the final steps of
 [the family check](checks/family.sh) to reproduce both reductions.
 
+#### What is left after every sixth attack?
+
+We can now [ask for a defense at Black turns only](checks/sixth.md).
+Keep the 110,466 Black turns and play all 1,301,268 legal attacks at
+the 46,340 White turns. When positions coincide, use the earliest
+required clock. Ten keys occur after both nine and eleven plies.
+
+| Stage | Distinct requests, Black to move |
+| --- | ---: |
+| Expand the mixed list, including the original Black turns | 985,227 |
+| Remove 4,961 independent mating continuations | 980,266 |
+| Check 3,029 replies that return to the retained White turns | **977,237** |
+
+The [reduction](SolveChess/Reflect/Sixth.lean) recovers a defense of
+the mixed list given a defense of these requests. It permits returns
+only after a simultaneous check of every attack. The full count comes
+from [compiled Lean](Sixth.lean) and an [independent replay](checks/sixth_audit.py).
+The kernel separately checks [two pairs](SolveChess/Reflect/SixthData.lean)
+where we can preserve the exact value with a single move.
+
+One quiet reply [forces mate in two](checks/sixth.md#why-the-pawn-moves-first)
+where seven checks fail to do so. Searching for checks alone misses
+that defense. The larger open issue is the number of positions still
+requiring an answer even after these wins and transpositions.
+
 #### Can we switch between opening books?
 
 **Yes. Combining the books and checking returns left 212,664 requests before sharing fifth replies.**
