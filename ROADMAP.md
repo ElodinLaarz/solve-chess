@@ -26,7 +26,7 @@ can stop at positions the smaller defenses already cover.
 | Small games | Extract and independently certify the proof for one start | Verified the [one-pawn](SolveChess/PawnDefense.lean) and [two-pawn](SolveChess/Duel/Proof.lean) draws. The extracted win still needs kernel replay |
 | Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fifth move](#how-soon-could-a-forced-win-end). A [computational check reaches turn nine](#how-far-does-the-e-file-defense-hold) |
 | Symmetry | Reuse one defense to play both colors | [One fixed pawn file would suffice](#can-one-defense-cover-both-colors). It remains open whether any file works |
-| Counterattack | Close branches with threats or repeated checks | [289 pairs on the d-file](#can-the-defender-finish-the-game-instead) and [343 e-file counterattacks](#which-exits-can-we-close-for-the-whole-game) proved in both colors. [Checking defenses](#can-repeated-checks-close-an-opening-exit) leave 19,792 open pairs. [Sharing replies](#can-two-exits-share-a-defense-after-the-attack) reduces this to 19,089 independent requests |
+| Counterattack | Close branches with threats or repeated checks | [289 pairs on the d-file](#can-the-defender-finish-the-game-instead) and [343 e-file counterattacks](#which-exits-can-we-close-for-the-whole-game) proved in both colors. [Checking defenses](#can-repeated-checks-close-an-opening-exit) leave 19,792 open pairs. [Sharing replies](#can-two-exits-share-a-defense-after-the-attack) reduces this to 19,089 independent requests. [Fifth-move refutations](#can-we-rule-out-attacks-before-solving-an-exit) preserve the exact value with one choice in 18 pairs |
 | Capture | Survive until the number of pieces falls | [Proved from move one for both colors](#can-the-defense-last-until-a-capture). The continuation can use a fresh history |
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
@@ -1293,6 +1293,117 @@ lake exe combine --quiet .lake/compact.tsv .lake/all-wins.tsv .lake/unresolved.t
 lake exe combine --quiet .lake/wide.tsv .lake/wide-all.tsv .lake/wide-left.tsv
 uv run checks/lines.py .lake/build/bin/combine .lake/all-wins.tsv > .lake/played-all.tsv
 uv run checks/lines.py .lake/build/bin/combine --library > .lake/played-library.tsv
+```
+
+#### Can we rule out attacks before solving an exit?
+
+**We can discard 1,754 fifth moves across 953 positions.** Every one
+lets the other side force checkmate in at most six replies. The
+[search](checks/escape.cpp) restricted the counterattacker to checks.
+The side trying to escape could make any legal move. A failed search
+leaves the move open.
+
+The two [revised plans](#can-two-exits-share-a-defense-after-the-attack)
+together require 19,901 different pairs. The search examined 485,530
+legal fifth moves. Different histories can lead to the same position.
+The refutations cover **1,494 distinct repetition keys** after the
+attack. Of these, 34 already had a defense at clock zero in the
+combined library through the checking circuits. This adds **1,460
+keys** to that coverage. No entire exit closed in this pass.
+
+**At 18 exits we can keep a single legal move without changing the
+game value.** Seventeen occur in both plans. The eighteenth occurs
+only in the material-filtered plan. In both colors, [Lean proves](SolveChess/Reflect/EscapeData.lean)
+that the parent and retained child are reachable and that one has a
+given value exactly when the other does. This includes the possibility
+that every move loses.
+
+Consider `1.d4 e5 2.Kd2 Bb4+ 3.Kd3 e4+ 4.Ke3 Qg5+`. White has two
+choices. The right-hand game reverses the colors after splitting the
+e-pawn move over two turns. Both clocks read two.
+
+| White can block with 5.f4 | Black can block with 5...f5 |
+| --- | --- |
+| ![White in check, only Black has castling rights](docs/boards/escape-f4.svg) | ![Black in check, only White has castling rights](docs/boards/escape-f5.svg) |
+
+What happens if the king takes the pawn instead? The d-pawn check
+starts a forced mate in at most three moves by the counterattacker.
+Every escape leads to mate. The player has to choose the right
+follow-up depending on which way the king runs.
+
+| After 5.Kxe4, Black plays 5...d5+ | After 5...Kxe5, White plays 6.d4+ |
+| --- | --- |
+| ![Black to play d5 with check](docs/boards/escape-check.svg) | ![White to play d4 with check](docs/boards/escape-check-split.svg) |
+
+That leaves the pawn block as a value-preserving move. Both blocks
+reset the clock. The target on f3 or f6 matters here because the
+e-pawn can legally capture en passant with check. These are first
+occurrences, and after the block the player on move has **48 legal
+replies**. The arrows show one possibility. Whether a reply forces
+mate remains open.
+
+| After 5.f4, Black can play 5...exf3+ | After 5...f5, White can play 6.exf6+ |
+| --- | --- |
+| ![Black can take en passant on f3](docs/boards/escape-ep.svg) | ![White can take en passant on f6](docs/boards/escape-ep-split.svg) |
+
+**What remains to prove.** We can ask for a defense at an exit or
+ask separately for a reply after each remaining attack. The second
+method gives the defender a choice of moves. When attacks transpose,
+the earliest clock is sufficient for all of them.
+
+| Revised plan | Open exits | Legal attacks | Refuted moves | Refuted keys | Remaining keys | Of these, reached at different clocks |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Smaller | 19,089 | 469,053 | 1,723 | 1,470 | 294,535 | 69,093 |
+| Material filter | 19,537 | 475,883 | 1,673 | 1,443 | 298,249 | 70,683 |
+
+Each row in the final request file contains the required halfmove
+clock and a legal direct history reaching the key at that clock.
+The numbers count the keys left after this particular set of
+refutations. They are neither a lower bound on the size of a proof
+nor evidence that all these positions can be defended.
+
+The [response theorem](SolveChess/Reflect/Responses.lean) checks
+every legal move at each open exit and requires that the move does
+not deliver mate. The checked library or a request at an adequate
+clock must cover the result. A valid full-game defense for the
+requests then restores the original exit bounds. `Responses.finish`
+connects those bounds to both players from the opening.
+
+The [value theorem](SolveChess/Reflect/Escape.lean) uses the actual
+histories. It checks that no repetition key occurs twice before or
+after any of the choices, and that the clock is below 99 before
+the move. The opponent's win on every discarded move rules out
+winning by playing one. It also means the opponent can force a
+win from the parent whenever they can force one after the retained
+move. Determinacy gives the same equivalence for a draw.
+
+**Verification.** Lean's kernel checked the 1,754 counterattack
+trees in 49 generated batches. The 18 reductions use 28 of those
+trees and have a separate kernel replay. The opening tables and
+the counts above use compiled checks. The [independent replay](checks/lines.py)
+played both colors to mate along all 3,854 lines against the Lean
+players. The [clock audit](checks/responses.py) regenerated the keys
+and checked the minimum clock on every remaining row.
+
+Generate both revised plans as described below. The final loop
+replays all batches and can take several minutes.
+
+```sh
+lake build responses SolveChess.Reflect.EscapeData --wfail
+g++ -std=c++20 -O3 checks/escape.cpp -o .lake/escape
+sort -u .lake/queen-revised.tsv .lake/queen-material-revised.tsv > .lake/pending-union.tsv
+.lake/escape .lake/pending-union.tsv > .lake/escape.txt
+uv run checks/escape.py .lake
+diff -u SolveChess/Reflect/EscapeData.lean .lake/EscapeData.lean
+lake env lean -j1 -M2048 -DwarningAsError=true checks/Escape.lean
+exe=.lake/build/bin/responses
+"$exe" .lake/escape.txt .lake/queen .lake/queen-material
+uv run checks/responses.py .lake
+uv run checks/lines.py "$exe" --library --responses .lake/escape.txt > .lake/escape-games.tsv
+"$exe" .lake/escape.txt --play d2d4 e7e5 e1d2 f8b4 d2d3 e5e4 d3e3 d8g5 e3e4 -- '?' e4d3 '?' e2e4 '?'
+for batch in .lake/escape-proof/Batch*.lean; do
+  lake env lean -j1 -M1550 -DwarningAsError=true "$batch" || exit 1
+done
 ```
 
 #### Can two exits share a defense after the attack?

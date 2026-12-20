@@ -1,5 +1,6 @@
 import SolveChess.Reflect.Share
 import SolveChess.Reflect.Circuit
+import SolveChess.Reflect.Value
 
 /-! # One exit covers two checks
 
@@ -75,39 +76,13 @@ def Equivalent (xs ys : List Move) : Prop :=
   ReachableState (endOf xs) ∧ ReachableState (endOf ys) ∧
   ∀ o, HasValue (endOf xs) o ↔ HasValue (endOf ys) o
 
-private theorem uniqueValue {a b : GameState}
-    (same : ∀ c, Frozen.test a c = true ↔ Frozen.test b c = true) :
-    ∀ o, HasValue a o ↔ HasValue b o := by
-  have w : HasValue a .whiteWins ↔ HasValue b .whiteWins := by
-    simpa only [Frozen.test_iff] using same .white
-  have k : HasValue a .blackWins ↔ HasValue b .blackWins := by
-    simpa only [Frozen.test_iff] using same .black
-  intro o
-  cases o with
-  | whiteWins => exact w
-  | blackWins => exact k
-  | draw =>
-    constructor
-    · intro da
-      obtain ⟨o, ho, _⟩ := exists_unique_gameValue b
-      cases o with
-      | whiteWins => cases da.unique (w.mpr ho)
-      | blackWins => cases da.unique (k.mpr ho)
-      | draw => exact ho
-    · intro db
-      obtain ⟨o, ho, _⟩ := exists_unique_gameValue a
-      cases o with
-      | whiteWins => cases db.unique (w.mp ho)
-      | blackWins => cases db.unique (k.mp ho)
-      | draw => exact ho
-
 theorem equivalent {xs ys : List Move} {forced : Move} {finish : List Move}
     (ok : compares xs ys forced finish = true) : Equivalent xs ys := by
   simp only [compares, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', ← Bool.not_eq_true,
     decide_eq_true_eq, sameKey_iff, Circuit.route_iff] at ok
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨px, sx⟩, cx⟩, py⟩, sy⟩, cy⟩, only⟩, full⟩, reset⟩, eq⟩, wx⟩, wy⟩ := ok
   refine ⟨.replay .initial (legal_to_live (Queen.fast_prefix px) sx (live_of_path wx)),
-    .replay .initial (legal_to_live (Queen.fast_prefix py) sy (live_of_path wy)), uniqueValue ?_⟩
+    .replay .initial (legal_to_live (Queen.fast_prefix py) sy (live_of_path wy)), sameValue ?_⟩
   have legal (m : Move) : IsLegalMove (endOf xs).position m ↔ m = forced := by
     simp only [← mem_fastLegalMoves_iff, only, List.mem_singleton]
   have has : HasLegalMove (endOf xs).position := ⟨forced, (legal _).mpr rfl⟩

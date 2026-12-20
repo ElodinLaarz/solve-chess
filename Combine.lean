@@ -1,5 +1,5 @@
 import SolveChess.Reflect.Alternatives
-import SolveChess.Reflect.OpeningIO
+import SolveChess.Reflect.ContinuationIO
 import SolveChess.Reflect.CircuitResult
 
 /-! Report the remaining obligations for one fixed book. Input and
@@ -12,27 +12,6 @@ open SolveChess.Reflect.Split.Develop.OpeningReplay
 private def save (path : String) (rows : Array String) : IO Unit :=
   IO.FS.withFile path .write fun out => do
     for row in rows do out.putStrLn row
-
-private def continuation (c : Color) (play : Strategy c) (moves : List Move)
-    (tokens : List String) : IO Unit := do
-  let mut s := endOf moves
-  let mut log := (moves.map uci).toArray
-  for token in tokens do
-    if repetitionCount s >= 5 || s.halfMoveClock >= 150 then
-      throw (IO.userError "Automatic draw already reached")
-    let legal := fastLegalMoves s.position
-    let m ← if s.position.sideToMove == c then do
-        let .move d := play s | throw (IO.userError "Strategy chose a draw claim")
-        unless legal.contains d && (token == "?" || uci d == token) do
-          throw (IO.userError s!"Expected {uci d}, got {token}")
-        pure d
-      else do
-        let some a := legal.find? (fun d => uci d == token) |
-          throw (IO.userError s!"Illegal escape {token}")
-        pure a
-    log := log.push (uci m)
-    s := stepState s m
-  IO.println (String.intercalate " " log.toList)
 
 private def playCase (full cycles : Bool) (tokens : List String) : IO Unit := do
   let path := tokens.takeWhile (· != "--")

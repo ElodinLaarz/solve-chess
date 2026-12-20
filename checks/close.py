@@ -33,7 +33,7 @@ def load(path):
 def block(i, row):
     line, n, tree = row
     first, jump, *tail = line
-    if jump.uci() != "e7e5" or len(line) not in (4, 6, 8):
+    if jump.uci() != "e7e5" or len(line) not in (4, 6, 8, 10):
         raise ValueError(f"Bad prefix in guard {i}")
     hints = list(dict.fromkeys(moves(tree)))
     return (f"def plan{i} : Case :=\n  ⟨" + lean(first) + ", [" + ", ".join(map(lean, tail))

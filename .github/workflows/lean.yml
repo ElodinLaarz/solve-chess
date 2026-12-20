@@ -169,7 +169,7 @@ jobs:
         with:
           auto-config: false
           build: true
-          build-args: SolveChess.Reflect.FinishFirst SolveChess.Reflect.BlockData SolveChess.Reflect.CoverExample requests combine covers share SolveChess.Reflect.ShareExample --wfail
+          build-args: SolveChess.Reflect.FinishFirst SolveChess.Reflect.BlockData SolveChess.Reflect.CoverExample requests combine covers share responses SolveChess.Reflect.ShareExample SolveChess.Reflect.EscapeData --wfail
       - name: Rediscover the exits and the earlier counterattacks
         run: |
           python3 -m venv "$RUNNER_TEMP/finish-tests"
@@ -363,6 +363,30 @@ jobs:
           grep -Fx 'Revised keeps 2 checked defenses and 19537 outstanding pairs' .lake/queen-material-share.log
           "$py" checks/share.py .lake > .lake/shared-moves.tsv
           test "$(wc -l < .lake/shared-moves.tsv)" = 2838
+      - name: Check and play the fifth-move counterattacks
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/escape.cpp -o .lake/escape
+          sort -u .lake/queen-revised.tsv .lake/queen-material-revised.tsv > .lake/pending-union.tsv
+          test "$(wc -l < .lake/pending-union.tsv)" = 19901
+          .lake/escape .lake/pending-union.tsv > .lake/escape.txt
+          "$py" checks/escape.py .lake
+          diff -u SolveChess/Reflect/EscapeData.lean .lake/EscapeData.lean
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Escape.lean
+          exe=.lake/build/bin/responses
+          "$exe" .lake/escape.txt .lake/queen .lake/queen-material > .lake/responses.log
+          grep -Fx '1754 checked plans, 1494 attack keys, 34 already covered' .lake/responses.log
+          grep -Fx '.lake/queen has 19091 pairs, 2 covered, 469053 attacks, 1723 refuted at 1470 keys, 294535 replies needed' .lake/responses.log
+          grep -Fx '.lake/queen-material has 19539 pairs, 2 covered, 475883 attacks, 1673 refuted at 1443 keys, 298249 replies needed' .lake/responses.log
+          "$py" checks/responses.py .lake
+          "$py" checks/lines.py "$exe" --library --responses .lake/escape.txt > .lake/escape-games.tsv
+          test "$(wc -l < .lake/escape-games.tsv)" = 3854
+      - name: Replay all fifth-move proofs in the kernel
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -- .lake/escape-proof/Batch*.lean
+          test "$#" = 49
+          printf '%s\n' "$@" | xargs -n 1 -P 3 lake env lean -j1 -M1550 -DwarningAsError=true
       - name: Compare the first two plies and play both nine-turn defenses
         run: |
           py="$RUNNER_TEMP/finish-tests/bin/python"

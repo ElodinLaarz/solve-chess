@@ -34,24 +34,27 @@ def split(direct):
     return board
 
 
-def play(player, board, start, budget):
+def play(player, board, start, budget, choose=False):
     """Use the proved player for its choices and python-chess for all attacks."""
-    if board.is_checkmate():
+    if board.is_checkmate() and not choose:
         yield tuple(board.move_stack)
         return
     if not budget or board.is_game_over(claim_draw=True):
         raise ValueError(f"No forced mate at {board.fen()}")
-    for escape in board.generate_legal_moves():
-        board.push(escape)
+    if choose:
         line = [m.uci() for m in board.move_stack]
         print(*line[:start], "--", *line[start:], "?", file=player.stdin, flush=True)
         result = player.stdout.readline().split()
-        if result[:-1] != line or board.is_game_over():
+        if result[:-1] != line:
             raise ValueError(f"Invalid continuation after {line}")
         board.push_uci(result[-1])
         yield from play(player, board, start, budget - 1)
         board.pop()
-        board.pop()
+    else:
+        for escape in board.generate_legal_moves():
+            board.push(escape)
+            yield from play(player, board, start, budget, choose=True)
+            board.pop()
 
 
 def cases(command, source):
@@ -74,9 +77,12 @@ def cases(command, source):
 
 def main():
     exe, source, *options = sys.argv[1:]
-    if options not in ([], ["--joint"]):
-        raise ValueError("Usage: lines.py EXE EXITS.tsv|--library [--joint]")
-    command = [exe, *options]
+    if source == "--library" and len(options) == 2 and options[0] == "--responses":
+        command = [exe, options[1]]
+    elif options in ([], ["--joint"]):
+        command = [exe, *options]
+    else:
+        raise ValueError("Usage: lines.py EXE EXITS.tsv|--library [--joint|--responses FILE]")
     output = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
     count = lines = 0
     with subprocess.Popen([*command, "--batch"], stdin=subprocess.PIPE,
@@ -84,7 +90,7 @@ def main():
         for count, (board, budget) in enumerate(cases(command, source), start=1):
             for color, start in [("Black", board), ("White", split(board))]:
                 n = len(start.move_stack)
-                for path in play(player, start, n, budget):
+                for path in play(player, start, n, budget, choose=options[:1] == ["--responses"]):
                     output.writerow([count, color, n, " ".join(m.uci() for m in path)])
                     lines += 1
         player.stdin.close()

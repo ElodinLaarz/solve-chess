@@ -24,6 +24,12 @@ the pawn move over two turns, then reverses ranks and colors. Lean
 proves the equivalence on all eight files. Whether any file works
 for the whole game remains open.
 
+**[Can we rule out attacks before solving an exit?](ROADMAP.md#can-we-rule-out-attacks-before-solving-an-exit)**
+Lean checked **1,754 fifth moves that lose by force** across 953
+positions. At 18 exits, one move preserves the exact game value
+and every alternative loses. The common value remains unknown.
+Both players have been tested against every escape in these lines.
+
 **[Can two exits share a defense after the attack?](ROADMAP.md#can-two-exits-share-a-defense-after-the-attack)**
 A defense for **19,089 independent pairs** would suffice. Keeping all
 earlier positions gives 19,743. Changing replies avoids 668 exits
