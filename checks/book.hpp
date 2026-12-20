@@ -39,7 +39,7 @@ inline void output(const Table &t, std::string type) {
     for (auto &[k, r] : t)
         std::cout << "White\t" << type << "\t" << r.tick << "\t" << r.path << "\n";
 }
-void load(const std::string &file) {
+inline void load(const std::string &file) {
     std::ifstream f(file);
     std::string line, stage, who;
     int clock;

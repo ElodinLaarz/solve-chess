@@ -41,10 +41,26 @@ void emit(const Board& b, int depth, bool quiet, const std::string& path) {
         throw std::runtime_error("Missing winning reply after " + path + " " + a.text());
     });
 }
+// The first move belongs to the defender when replaying a request
+// after the fifth attack. Include that move in the allowance.
+bool answer(const Board& b, int depth, const std::string& path) {
+    if (!win(b, depth, true)) return false;
+    for (int n = 1; n <= depth; ++n) {
+        if (b.any([&](Move d, const Board& q) {
+            if (!finishes(q, n, q.check())) return false;
+            auto line = path + " " + d.text();
+            std::cout << line << '\n';
+            emit(q, n - 1, q.check(), line);
+            return true;
+        })) return true;
+    }
+    throw std::runtime_error("Missing first move after " + path);
+}
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 3) throw std::runtime_error("Usage: quiet DEPTH OUTSTANDING.tsv");
+    bool fifth = argc == 4 && std::string(argv[3]) == "--escapes";
+    if (argc != 3 && !fifth) throw std::runtime_error("Usage: quiet DEPTH FILE [--escapes]");
     int depth = std::stoi(argv[1]);
     std::ifstream file(argv[2]);
     if (depth < 1 || !file) throw std::runtime_error("Invalid depth or input file");
@@ -53,6 +69,19 @@ int main(int argc, char** argv) {
     int count = 0, wins = 0;
     while (std::getline(file, row)) {
         if (!row.empty() && row.back() == '\r') row.pop_back();
+        if (fifth) {
+            if (std::count(row.begin(), row.end(), '\t') != 3)
+                throw std::runtime_error("Expected escape row");
+            auto first = row.find('\t') + 1;
+            auto path = row.substr(first, row.find('\t', first) - first);
+            std::istringstream line(path);
+            auto b = replay(line);
+            if (b.turn != black || std::count(path.begin(), path.end(), ' ') != 8)
+                throw std::runtime_error("Expected a fifth attack");
+            ++count;
+            if (answer(b, depth, path)) ++wins;
+            continue;
+        }
         std::istringstream in(row);
         std::string side, kind;
         int clock;
@@ -71,5 +100,6 @@ int main(int argc, char** argv) {
         }
     }
     if (!count || file.bad()) throw std::runtime_error("Missing exit rows");
-    std::cerr << "Searched " << count << " exit pairs, found " << wins << " candidates\n";
+    std::cerr << "Searched " << count << (fifth ? " attacks" : " exit pairs")
+              << ", found " << wins << " candidates\n";
 }

@@ -10,32 +10,44 @@ open Bounds Horizon Frozen OpeningCertificate
 
 namespace Circuit
 
-def defense : OpeningReplay.Defense := OpeningReplay.indexed _ (closed passed)
+variable {xs : List Plan}
+
+def library (pass : xs.all Plan.check = true) : OpeningReplay.Defense :=
+  OpeningReplay.indexed _ (closed pass)
 
 /-- Treat the attacker as White in the table. -/
-def play (c : Color) : Strategy c.opponent := resume c (defense.bound ∘ view c)
+def player (pass : xs.all Plan.check = true) (c : Color) : Strategy c.opponent :=
+  resume c ((library pass).bound ∘ view c)
 
 /-- Any history and clock work, including positions inside the trees. -/
-theorem holds {c : Color} {s : GameState} (side : s.position.sideToMove = c)
-    (hit : Finish.known (collect plans) (view c s.position) = true) :
-    ForcesAtLeastDraw c.opponent (play c) s := by
-  have ok : ∀ p, UpperOK noKeys c (defense.bound ∘ view c) p := by
+theorem safe (pass : xs.all Plan.check = true) {c : Color} {s : GameState} (side : s.position.sideToMove = c)
+    (hit : Finish.known (collect xs) (view c s.position) = true) :
+    ForcesAtLeastDraw c.opponent (player pass c) s := by
+  have ok : ∀ p, UpperOK noKeys c ((library pass).bound ∘ view c) p := by
     cases c with
-    | white => exact defense.valid
-    | black => exact Reflect.upper defense.valid
+    | white => exact (library pass).valid
+    | black => exact Reflect.upper (library pass).valid
   have turn : (view c s.position).sideToMove = .white := by
     cases c <;> simp [view, pos, side, Color.opponent]
-  have enough : (defense.bound ∘ view c) s.position ≤ s.halfMoveClock := by
-    rw [defense, OpeningReplay.indexed_eq]
+  have enough : ((library pass).bound ∘ view c) s.position ≤ s.halfMoveClock := by
+    rw [library, OpeningReplay.indexed_eq]
     simp [Finish.upper, Finish.covered, turn, hit]
   have nm : ¬ Mate c s.position := by
     intro mate
     exact Color.opponent_ne_self _ (side ▸ mate.2)
-  have eq : play c = Bounds.defend noKeys c (defense.bound ∘ view c) (claimLimit s) := by
+  have eq : player pass c = Bounds.defend noKeys c ((library pass).bound ∘ view c) (claimLimit s) := by
     funext t
-    simp [play, resume, Bounds.defend, Request, noKeys]
+    simp [player, resume, Bounds.defend, Request, noKeys]
   rw [eq]
   exact Bounds.defend_safe ok (fun _ h => by contradiction) enough nm
+
+def defense := library passed
+def play := player passed
+
+theorem holds {c : Color} {s : GameState} (side : s.position.sideToMove = c)
+    (hit : Finish.known (collect plans) (view c s.position) = true) :
+    ForcesAtLeastDraw c.opponent (play c) s :=
+  safe passed side hit
 
 /-- At a checked history the final move is itself a certified choice. -/
 def Starts (ms : List Move) (c : Color) (f : Strategy c) : Prop :=
@@ -63,36 +75,40 @@ private theorem earlier {ms : List Move} {c : Color} {f : Strategy c}
   simp only [stepState, List.length_cons] at h
   exact (if_neg (by omega : t.history.length ≠ (endOf ds).history.length)).symm
 
-private theorem lines {x : Plan} (mem : x ∈ plans) :
+private theorem lines (pass : xs.all Plan.check = true) {x : Plan} (mem : x ∈ xs) :
     (LegalLine initialState x.direct ∧ (endOf x.direct).position.sideToMove = .white ∧
-      ForcesAtLeastDraw .black (play .white) (endOf x.direct)) ∧
+      ForcesAtLeastDraw .black (player pass .white) (endOf x.direct)) ∧
     (LegalLine initialState x.split ∧ (endOf x.split).position.sideToMove = .black ∧
-      ForcesAtLeastDraw .white (play .black) (endOf x.split)) := by
-  have ok := List.all_eq_true.mp passed x mem
+      ForcesAtLeastDraw .white (player pass .black) (endOf x.split)) := by
+  have ok := List.all_eq_true.mp pass x mem
   simp only [Plan.check, Plan.paths, Bool.and_eq_true, beq_iff_eq, sameKey_iff, route_iff] at ok
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨a,b⟩,sa⟩,sb⟩,_⟩,eq⟩,side⟩,_⟩,wa⟩,wb⟩,_⟩ := ok
   have flipped : (endOf x.split).position.sideToMove = .black := by
     have h : (endOf x.split).position.sideToMove.opponent = .white :=
       (congrArg PositionKey.sideToMove eq).trans side
     simpa using congrArg Color.opponent h
-  have found : x.position ∈ collect plans :=
+  have found : x.position ∈ collect xs :=
     List.mem_flatMap.mpr ⟨x, mem, root _ _ _⟩
   exact ⟨⟨legal_to_live (Queen.fast_prefix a) sa (live_of_path wa), side,
-      holds side (Finish.known_iff.mpr ⟨_, found, rfl⟩)⟩,
+      safe pass side (Finish.known_iff.mpr ⟨_, found, rfl⟩)⟩,
     ⟨legal_to_live (Queen.fast_prefix b) sb (live_of_path wb), flipped,
-      holds flipped (Finish.known_iff.mpr ⟨_, found, eq.symm⟩)⟩⟩
+      safe pass flipped (Finish.known_iff.mpr ⟨_, found, eq.symm⟩)⟩⟩
 
 theorem both {x : Plan} (mem : x ∈ plans) :
     (ReachableState (endOf x.direct) ∧ ForcesAtLeastDraw .black (play .white) (endOf x.direct)) ∧
     (ReachableState (endOf x.split) ∧ ForcesAtLeastDraw .white (play .black) (endOf x.split)) := by
-  obtain ⟨⟨a, _, sa⟩, ⟨b, _, sb⟩⟩ := lines mem
+  obtain ⟨⟨a, _, sa⟩, ⟨b, _, sb⟩⟩ := lines passed mem
   exact ⟨⟨.replay .initial a, sa⟩, ⟨.replay .initial b, sb⟩⟩
 
-theorem enterBoth {x : Plan} (mem : x ∈ plans) :
-    Starts x.direct .black (play .white) ∧ Starts x.split .white (play .black) := by
-  obtain ⟨⟨a, turn, sa⟩, ⟨b, flipped, sb⟩⟩ := lines mem
+theorem enter (pass : xs.all Plan.check = true) {x : Plan} (mem : x ∈ xs) :
+    Starts x.direct .black (player pass .white) ∧ Starts x.split .white (player pass .black) := by
+  obtain ⟨⟨a, turn, sa⟩, ⟨b, flipped, sb⟩⟩ := lines pass mem
   exact ⟨earlier (by simp [Plan.direct, directLine, before]) a turn sa,
     earlier (by simp [Plan.split, splitLine, after]) b flipped sb⟩
+
+theorem enterBoth {x : Plan} (mem : x ∈ plans) :
+    Starts x.direct .black (play .white) ∧ Starts x.split .white (play .black) :=
+  enter passed mem
 
 end Circuit
 

@@ -1295,6 +1295,137 @@ uv run checks/lines.py .lake/build/bin/combine .lake/all-wins.tsv > .lake/played
 uv run checks/lines.py .lake/build/bin/combine --library > .lake/played-library.tsv
 ```
 
+#### Can checks alone answer every fifth move?
+
+**No. All 19,901 remaining exits admit an attack that breaks a run
+of checks by the defender's seventh turn.** This holds for both
+move orders. The proof lets the checking side keep playing through
+draw claims. In the actual game, a strategy that forces a win must
+make a non-check on some legal line. The defender could still draw
+or win by other means.
+
+After the [first refutations](#can-we-rule-out-attacks-before-solving-an-exit),
+the two books together have **304,207 distinct requests** on the
+defender's turn. We classified every one.
+
+| What the defender can do | Distinct keys |
+| --- | ---: |
+| Force mate with the supplied checking tree | 8 |
+| Keep checking until mate or a return to an earlier key | 95 |
+| Opponent can break every run of checks | 304,104 |
+
+The first two rows count the supplied plans. A return proves a
+draw or better and leaves open whether the defender can force mate.
+The [checking trees](checks/check_runs.tsv) supply 103 defenses.
+The prior library could already defend 43 of those keys at clock
+zero. That adds **60** to its coverage.
+
+**Why there is no depth loophole.** A [checking plan](SolveChess/Reflect/CircuitSound.lean)
+has to give a legal check after every escape. Each branch ends in
+mate or returns to an earlier key with the same legal moves. A
+[finite escape tree](SolveChess/Reflect/CheckRun.lean) works in the
+opposite direction. It answers *every* check, down to positions
+where no legal check remains. Running out of depth fails the test.
+The two witnesses cannot both succeed at the same key. Nothing in
+the escape proof limits how long the eventual win might take.
+
+**A win that requires a non-check.** These are first occurrences
+at clock zero. The double pawn push set a target on g3 or g6.
+Neither side has a legal en passant capture.
+
+| Direct after `1.Nf3 e5 2.Nxe5 Bb4 3.Ng4 Qh4 4.Nf6+ Nxf6 5.g4` | Split after `1.e3 Nf6 2.e4 Nxe4 3.Bb5 Ng5 4.Qh5 Nf3+ 5.Nxf3 g5` |
+| --- | --- |
+| ![Black can capture g4 with the knight.](docs/boards/run-threat.svg) | ![White can capture g5 with the knight.](docs/boards/run-threat-split.svg) |
+
+Black has two checks, `Qxf2+` and `Bxd2+`. White can answer them
+with `Kxf2` and `Qxd2` respectively and break the run by the fourth
+checking turn. Instead Black can win with the knight.
+
+| After `5...Nxg4` | After `6.Nxg5` |
+| --- | --- |
+| ![White to move at clock zero, first occurrence.](docs/boards/run-knight.svg) | ![Black to move at clock zero, first occurrence.](docs/boards/run-knight-split.svg) |
+
+The knight protects the square where the queen gives mate. Every
+one of White's 13 replies allows `Qxf2#`. In the split line every
+Black reply allows `Qxf7#`. The [search allowing a non-check](checks/quiet.cpp)
+finds **24 forced wins** among the 304,104 escape keys. Each proof
+starts at the same history as its escape proof. One non-check per
+line suffices and every winning strategy has to use a non-check on
+at least one line. The [knight example](checks/CheckRun.lean) also
+runs in the regular test suite. The Lean player reached mate in all
+782 lines across both colors in the independent replay.
+
+**What remains.** No opening reply changed. All requests retain
+the earliest clock required in their book. The 24 wins occur in
+both books. A shared key can cover more than one attack.
+
+| Revised plan | Requests before | After checking plans | After the 24 wins | Exits still open |
+| --- | ---: | ---: | ---: | ---: |
+| Smaller | 294,535 | 294,432 | 294,408 | 19,089 |
+| Material filter | 298,249 | 298,147 | 298,123 | 19,537 |
+
+The union still needs **304,080** replies. None can be won by
+giving only checks against every legal response. A useful next
+search is for threats that force the opponent to spend a move
+defending. A position can also be safe without forcing mate.
+
+**Cross-check against the original books.** We also froze the
+books *before* the sharing step. [Compiled Lean](Responses.lean)
+checked the two move orders and their clocks. After merging the
+fifth-move defenses it tried each remaining row against the
+combined bound and any rows accepted earlier in that pass.
+
+| Original book | Original guards | Earlier circuits | Merge fifth replies | Try each row |
+| --- | ---: | ---: | ---: | ---: |
+| Smaller | 19,794 | 19,792 | 19,792 | 19,792 |
+| Material filter | 20,161 | 20,159 | 20,159 | 20,159 |
+
+The same [two checking defenses](#can-repeated-checks-close-an-opening-exit)
+explain the entire reduction. No exit was avoided. Separately,
+adding the two-pawn libraries from Duel and PR 14 at `938174a` to
+the original guards covered zero exits in either book. The two-pawn
+trial used the external certificates and is separate from the
+reproduction below.
+
+**Two ways to explore the certificates.** The arrows in this pair
+show the first checks of a plan with returns. Both positions are
+first occurrences at clock one.
+
+| After `1.e3 e5 2.Ke2 Bb4 3.e4 Nc6 4.Kd3 d5 5.Ne2` | After `1.e3 e6 2.e4 Ke7 3.Bb5 e5 4.Nc3 Kd6 5.d4 Ne7` |
+| --- | --- |
+| ![Black can start with dxe4+.](docs/boards/run-start.svg) | ![White can start with dxe5+.](docs/boards/run-start-split.svg) |
+
+The longest escape certificate cuts off checks by turn 17. This
+is a verified upper bound. Both keys below are first occurrences
+at clock four. No claim about the shortest escape is needed.
+
+| After `1.e4 e5 2.Ke2 Nc6 3.b3 Bb4 4.Ke3 Nf6 5.Be2` | After `1.e3 e5 2.e4 Ke7 3.Nc3 b6 4.Bb5 Ke6 5.Nf3 Be7` |
+| --- | --- |
+| ![Black can start with any of four checks.](docs/boards/run-escape.svg) | ![White can start with any of four checks.](docs/boards/run-escape-split.svg) |
+
+**Verification.** The kernel checks the general theorems and
+[generated proofs](checks/check_run.py) for the 103 defenses, eight
+mate strategies and 24 wins with their escape trees. The large
+partition uses [compiled Lean](Responses.lean) and an independent
+[python-chess replay](checks/check_escapes.py). The opening still
+needs a proof of every remaining continuation and kernel replay
+of the large tables.
+
+Start with the response files generated in the next section and
+the `.lake/quiet` executable. The script takes the path to a Python
+interpreter with chess 1.11.2. It includes all 26 kernel batches.
+
+```sh
+lake build responses --wfail
+lake env lean -j1 -M2048 -DwarningAsError=true checks/CheckRun.lean
+g++ -std=c++20 -O3 -Wall -Wextra -Werror checks/check_run.cpp -o .lake/check_run
+bash checks/check_run.sh python3
+exe=.lake/build/bin/responses
+"$exe" checks/check_runs.tsv --run e2e3 e7e5 e1e2 f8b4 e3e4 b8c6 e2d3 d7d5 g1e2 -- '?'
+"$exe" checks/check_runs.tsv --run e2e3 e7e6 e3e4 e8e7 f1b5 e6e5 b1c3 e7d6 d2d4 g8e7 -- '?'
+"$exe" .lake/escape.txt --fixed checks/check_runs.tsv .lake/threats.txt .lake/queen .lake/queen-material
+```
+
 #### Can we rule out attacks before solving an exit?
 
 **We can discard 1,754 fifth moves across 953 positions.** Every one

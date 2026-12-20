@@ -381,6 +381,21 @@ jobs:
           "$py" checks/responses.py .lake
           "$py" checks/lines.py "$exe" --library --responses .lake/escape.txt > .lake/escape-games.tsv
           test "$(wc -l < .lake/escape-games.tsv)" = 3854
+      - name: Check both players entering a checking defense
+        run: |
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/CheckRun.lean
+          exe=.lake/build/bin/responses
+          "$exe" checks/check_runs.tsv --run e2e3 e7e5 e1e2 f8b4 e3e4 b8c6 e2d3 d7d5 g1e2 -- '?' | grep ' d5e4$'
+          "$exe" checks/check_runs.tsv --run e2e3 e7e6 e3e4 e8e7 f1b5 e6e5 b1c3 e7d6 d2d4 g8e7 -- '?' | grep ' d4e5$'
+          sed -n 's/c2d1q/c2d1n/p' checks/check_runs.tsv > .lake/changed-promotion.tsv
+          if "$exe" .lake/changed-promotion.tsv --run e2e3 e7e5 e1e2 f8b4 e3e4 b8c6 e2d3 d7d5 g1e2 -- '?' 2> .lake/changed-promotion.log; then
+            exit 1
+          fi
+          grep -F 'Invalid checking plan' .lake/changed-promotion.log
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/check_run.cpp -o .lake/check_run
+      - name: Partition all fifth attacks and check the threats
+        if: github.event_name == 'workflow_dispatch'
+        run: bash checks/check_run.sh "$RUNNER_TEMP/finish-tests/bin/python"
       - name: Replay all fifth-move proofs in the kernel
         if: github.event_name == 'workflow_dispatch'
         run: |

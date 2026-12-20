@@ -11,9 +11,10 @@ namespace SolveChess.Reflect.Split.Develop.Circuit
 
 open Bounds Frozen Horizon OpeningCertificate
 
-private def Supported (ps : List Position) (p : Position) : Prop :=
+def Supported (ps : List Position) (p : Position) : Prop :=
   ∀ a, IsLegalMove p a → ∃ d, IsLegalMove (applyMove p a) d ∧
-    applyMove (applyMove p a) d ∈ ps
+    let r := applyMove (applyMove p a) d
+    Fast.fastInCheck r.board r.sideToMove = true ∧ r ∈ ps
 
 theorem root (n : Nat) (p : Position) (t : Tree) : p ∈ nodes n p t := by
   cases n <;> cases t <;> simp [nodes]
@@ -56,7 +57,8 @@ private theorem sound {n : Nat} {past ps : List Position} {p : Position} {t : Tr
         obtain ⟨⟨m,d,t⟩, edge, eq⟩ := covered a ((mem_fastLegalMoves_iff _ _).mpr leg)
         change m = a at eq
         subst m
-        exact ⟨d, Contact.legal_ok (choices _ edge).1.1.2, child edge _ (root _ _ _)⟩
+        exact ⟨d, Contact.legal_ok (choices _ edge).1.1.2, (choices _ edge).1.2,
+          child edge _ (root _ _ _)⟩
       intro q mem
       rcases List.mem_cons.mp mem with eq | later
       · exact eq ▸ here
@@ -68,11 +70,17 @@ private theorem sound {n : Nat} {past ps : List Position} {p : Position} {t : Tr
       exact prior _ old
 termination_by n
 
-theorem closed {xs : List Plan} (ok : xs.all Plan.check = true) :
-    Finish.Closed (collect xs) := by
+theorem supports {xs : List Plan} (ok : xs.all Plan.check = true) :
+    ∀ p ∈ collect xs, Supported (collect xs) p := by
   intro p mem
   obtain ⟨x, h, hit⟩ := List.mem_flatMap.mp mem
   have pass := (Bool.and_eq_true _ _).mp (List.all_eq_true.mp ok x h)
   exact sound pass.2 (by simp) (fun q m => List.mem_flatMap.mpr ⟨x, h, m⟩) p hit
+
+theorem closed {xs : List Plan} (ok : xs.all Plan.check = true) :
+    Finish.Closed (collect xs) := by
+  intro p mem a leg
+  obtain ⟨d, can, _, next⟩ := supports ok p mem a leg
+  exact ⟨d, can, next⟩
 
 end SolveChess.Reflect.Split.Develop.Circuit

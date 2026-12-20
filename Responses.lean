@@ -1,4 +1,4 @@
-import SolveChess.Reflect.CircuitResult
+import SolveChess.Reflect.CheckIO
 import SolveChess.Reflect.ContinuationIO
 import SolveChess.Reflect.Responses
 
@@ -63,7 +63,10 @@ private structure Request where
   line : String
   move : Move
 
-private def scanBook (stem : String) (prior : Defense) (cuts : Std.HashSet Nat) : IO Unit := do
+private def scanBook (stem : String) (prior : Defense) (cuts : Std.HashSet Nat)
+    (escapes : CheckIO.Escapes := {}) (extra : Bool := false) : IO (Std.HashMap Nat Nat) := do
+  let mut verified : Std.HashMap Nat Nat := {}
+  let mut worst := 0
   let mut rows := #[]
   let mut byKey : Std.HashMap Nat Nat := {}
   let mut requests : Array Request := #[]
@@ -78,6 +81,7 @@ private def scanBook (stem : String) (prior : Defense) (cuts : Std.HashSet Nat) 
     if prior.bound e.position ≤ e.bound then
       saved := saved + 1
       continue
+    let mut earliest := 1000
     for a in fastLegalMoves e.position do
       count := count + 1
       let p := applyMove e.position a
@@ -87,6 +91,11 @@ private def scanBook (stem : String) (prior : Defense) (cuts : Std.HashSet Nat) 
         used := used.insert k
       else
         let j := Frozen.tick e.position e.bound a
+        if !escapes.isEmpty then
+          let some (clock,n) := escapes[k]? | throw (IO.userError s!"Unclassified attack at {ms}")
+          unless clock ≤ j do throw (IO.userError "Missed a lower clock")
+          earliest := min earliest n
+          verified := verified.insert k (min j (verified.getD k j))
         let req : Request := ⟨⟨{p with board := p.board.pack}, j⟩, ms, a⟩
         if let some i := byKey[k]? then
           let some old := requests[i]? | throw (IO.userError "Invalid row index")
@@ -94,13 +103,21 @@ private def scanBook (stem : String) (prior : Defense) (cuts : Std.HashSet Nat) 
         else
           byKey := byKey.insert k requests.size
           requests := requests.push req
+    worst := max worst earliest
+  if !escapes.isEmpty then
+    unless worst ≤ 7 do throw (IO.userError "Missing short escape")
+    IO.println s!"{stem} can break a run at every open pair by checking turn {worst}"
   if rows.isEmpty then throw (IO.userError "No exits")
   let exits := Table.hashed rows
   let needed := Table.hashed (requests.map (·.e))
   unless Responses.check prior exits needed do throw (IO.userError "Uncovered fifth attack")
-  IO.FS.withFile (stem ++ "-responses.tsv") .write fun out => do
+  let suffix := if extra then "-after-threats.tsv" else if escapes.isEmpty then "-responses.tsv"
+    else "-after-checks.tsv"
+  IO.FS.withFile (stem ++ suffix) .write fun out => do
     for r in requests do out.putStrLn s!"{r.e.bound}\t{r.line} {uci r.move}"
-  IO.println s!"{stem} has {rows.size} pairs, {saved} covered, {count} attacks, {removed} refuted at {used.size} keys, {requests.size} replies needed"
+  let label := if escapes.isEmpty && !extra then "refuted" else "covered"
+  IO.println s!"{stem} has {rows.size} pairs, {saved} covered, {count} attacks, {removed} {label} at {used.size} keys, {requests.size} replies needed"
+  return verified
 
 private def play (plans : List Finish.Case) (args : List String) : IO Unit := do
   let line := args.takeWhile (· != "--")
@@ -115,8 +132,82 @@ private def play (plans : List Finish.Case) (args : List String) : IO Unit := do
         x.split.dropLast more
   throw (IO.userError "No checked fifth attack at this history")
 
+private def fixed (stem : String) (base : Defense) : IO Unit := do
+  let (book, rows) ← readDevelop (stem ++ "-joint-book.tsv")
+  let start := scan fastGuards book
+  let previous := scan withCircuits book
+  let left := scan base book
+  let extended := left.foldl tryRow base
+  let rest := scan extended book
+  IO.println s!"{stem} fixed exits at guards, circuits, fifth replies, extension"
+  IO.println s!"{start.length} {previous.length} {left.length} {rest.length}"
+  for e in book.exits.entries, row in rows do
+    if extended.bound e.position ≤ e.bound && withCircuits.bound e.position > e.bound then
+      IO.println s!"New full-game defense at {row}"
+
+private inductive Audit where
+  | escape (file : String)
+  | threat (file : String) (checkBook : Bool)
+
+private def classify (file first second : String) (data : Audit) (prior : Defense)
+    (old : Std.HashSet Nat) : IO Unit := do
+  let plans ← CheckIO.readPlans file
+  if pass : plans.all Circuit.Plan.check = true then
+    let library := Circuit.library pass
+    let full := merge prior library
+    let mut cuts := old
+    let mut known := 0
+    for x in plans do
+      let p := (endOf x.direct.dropLast).position
+      let key := Replay.code p
+      unless !cuts.contains key && library.bound p == 0 do
+        throw (IO.userError "Duplicate or unsupported checking plan")
+      if prior.bound p == 0 then known := known + 1
+      cuts := cuts.insert key
+    IO.println s!"{plans.length} checking plans, {known} already covered"
+    if let .threat threats checkBook := data then
+      let more ← readPlans threats
+      if checked : more.all Finish.Case.check = true then
+        let extra := indexed _ (Finish.closed checked)
+        for x in more do
+          let p := (endOf x.direct.dropLast).position
+          let k := Replay.code p
+          unless !cuts.contains k && extra.bound p == 0 do
+            throw (IO.userError "Repeated or unsupported threat")
+          cuts := cuts.insert k
+        IO.println s!"{more.length} additional mating replies"
+        for stem in [first, second] do
+          if checkBook then fixed stem (merge full extra)
+          else discard <| scanBook stem (merge full extra) cuts (extra := true)
+        return
+      else throw (IO.userError "Invalid threat")
+    let .escape trees := data | throw (IO.userError "Missing escapes")
+    let escapes ← CheckIO.readEscapes trees
+    if escapes.isEmpty then throw (IO.userError "Missing escape certificates")
+    let a ← scanBook first full cuts escapes
+    let b ← scanBook second full cuts escapes
+    for (key,k,n) in escapes do
+      unless !cuts.contains key && min (a.getD key 150) (b.getD key 150) == k && k < 150 && n > 0 do
+        throw (IO.userError "Extra escape tree or incorrect minimum clock")
+    IO.println s!"{escapes.size} distinct requests still open across both books"
+  else throw (IO.userError "Invalid checking certificate")
+
 def main (args : List String) : IO Unit := do
   let file :: args := args | throw (IO.userError "Expected a certificate file")
+  if let "--run" :: tokens := args then
+    let plans ← CheckIO.readPlans file
+    if pass : plans.all Circuit.Plan.check = true then
+      let path := tokens.takeWhile (· != "--")
+      let "--" :: more := tokens.drop path.length | throw (IO.userError "Missing --")
+      for x in plans do
+        if x.direct.dropLast.map uci == path then
+          return ← continuation .black (Finish.Guard.enter x.direct (Circuit.player pass .white))
+            x.direct.dropLast more
+        if x.split.dropLast.map uci == path then
+          return ← continuation .white (Finish.Guard.enter x.split (Circuit.player pass .black))
+            x.split.dropLast more
+      throw (IO.userError "Missing checking plan")
+    else throw (IO.userError "Invalid checking plan")
   let plans ← readPlans file
   if valid : plans.all Finish.Case.check = true then
     if args == ["--library"] then
@@ -133,8 +224,6 @@ def main (args : List String) : IO Unit := do
         output.flush
       return
     if let "--play" :: tokens := args then return ← play plans tokens
-    let [first, second] := args |
-      throw (IO.userError "Expected STEM MATERIAL-STEM, --library, --play or --batch")
     let fresh := indexed _ (Finish.closed valid)
     let prior := merge withCircuits fresh
     let mut keys : Std.HashSet Nat := {}
@@ -145,6 +234,14 @@ def main (args : List String) : IO Unit := do
       keys := keys.insert k
       if withCircuits.bound p == 0 then known := known.insert k
     IO.println s!"{plans.length} checked plans, {keys.size} attack keys, {known.size} already covered"
-    scanBook first prior keys
-    scanBook second prior keys
+    if let ["--classify",circuits,trees,first,second] := args then
+      return ← classify circuits first second (.escape trees) prior keys
+    if let ["--threats",circuits,threats,first,second] := args then
+      return ← classify circuits first second (.threat threats false) prior keys
+    if let ["--fixed",circuits,threats,first,second] := args then
+      return ← classify circuits first second (.threat threats true) prior keys
+    let [first, second] := args |
+      throw (IO.userError "Expected STEM MATERIAL-STEM, --classify, --threats, --fixed, --library, --play or --batch")
+    discard <| scanBook first prior keys
+    discard <| scanBook second prior keys
   else throw (IO.userError "Invalid tactical certificate")

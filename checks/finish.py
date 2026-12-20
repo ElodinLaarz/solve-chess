@@ -54,10 +54,9 @@ def moves(tree):
 
 
 def lean(move):
-    if move.promotion:
-        raise ValueError("Unexpected promotion")
     uci = move.uci()
-    return "⟨" + uci[:2] + "," + uci[2:] + ",none⟩"
+    choice = "some ." + chess.piece_name(move.promotion) if move.promotion else "none"
+    return "⟨" + uci[:2] + "," + uci[2:4] + "," + choice + "⟩"
 
 
 def render(tree, pad):
