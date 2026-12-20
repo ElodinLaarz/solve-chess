@@ -133,14 +133,18 @@ def capture : Position → Move := fun _ => take
 def child := stepState target take
 def request : Table := Table.ofList [⟨child.position, 0⟩]
 
-theorem black : ForcesAtLeastDraw .black
-    (splice target 1 .white capture (resume .white (Duel.defenses.bound .white))) target :=
+def player (c : Color) : Strategy c.opponent :=
+  splice target 1 c capture (resume c (Duel.bound c))
+
+/-- info: 'FrontierChecks.Cut.player' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms player
+
+theorem black : ForcesAtLeastDraw .black (player .white) target :=
   Horizon.close (c := .white) (s := target) (d := capture) (n := 1) (requests := request)
     Duel.defenses
     (sound (by decide +kernel)) (by decide +kernel) (by decide +kernel)
 
-theorem white : ForcesAtLeastDraw .white
-    (splice target 1 .black capture (resume .black (Duel.defenses.bound .black))) target :=
+theorem white : ForcesAtLeastDraw .white (player .black) target :=
   Horizon.close (c := .black) (s := target) (d := capture) (n := 1) (requests := request)
     Duel.defenses
     (sound (by decide +kernel)) (by decide +kernel) (by decide +kernel)

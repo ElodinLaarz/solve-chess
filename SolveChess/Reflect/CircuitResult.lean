@@ -15,9 +15,15 @@ variable {xs : List Plan}
 def library (pass : xs.all Plan.check = true) : OpeningReplay.Defense :=
   OpeningReplay.indexed _ (closed pass)
 
-/-- Treat the attacker as White in the table. -/
-def player (pass : xs.all Plan.check = true) (c : Color) : Strategy c.opponent :=
-  resume c ((library pass).bound ∘ view c)
+/-- Store the same keys as the certified library. The player only
+    needs the index, so no proof of closure enters its definition. -/
+def keysFor (xs : List Plan) : Std.HashSet Nat :=
+  .ofList ((collect xs).map Replay.code)
+
+def fromKeys (keys : Std.HashSet Nat) (c : Color) : Strategy c.opponent :=
+  resume c (fun p => if OpeningReplay.marked keys (view c p) then 0 else 150)
+
+def player (_pass : xs.all Plan.check = true) := fromKeys (keysFor xs)
 
 /-- Any history and clock work, including positions inside the trees. -/
 theorem safe (pass : xs.all Plan.check = true) {c : Color} {s : GameState} (side : s.position.sideToMove = c)
@@ -36,13 +42,20 @@ theorem safe (pass : xs.all Plan.check = true) {c : Color} {s : GameState} (side
     intro mate
     exact Color.opponent_ne_self _ (side ▸ mate.2)
   have eq : player pass c = Bounds.defend noKeys c ((library pass).bound ∘ view c) (claimLimit s) := by
+    change resume c ((library pass).bound ∘ view c) = _
     funext t
-    simp [player, resume, Bounds.defend, Request, noKeys]
+    simp [resume, Bounds.defend, Request, noKeys]
   rw [eq]
   exact Bounds.defend_safe ok (fun _ h => by contradiction) enough nm
 
 def defense := library passed
-def play := player passed
+
+-- A closed index is shared by every candidate move in every replay.
+-- Partially applying player to passed rebuilt it inside each lookup.
+private def planKeys := keysFor plans
+def play := fromKeys planKeys
+
+theorem play_eq : play = player passed := rfl
 
 theorem holds {c : Color} {s : GameState} (side : s.position.sideToMove = c)
     (hit : Finish.known (collect plans) (view c s.position) = true) :

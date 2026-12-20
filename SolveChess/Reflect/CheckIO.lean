@@ -57,8 +57,9 @@ def readPlans (file : String) : IO (List Circuit.Plan) := do
       | _ => none
     let (t, []) ← parse Circuit.Tree.fork tip (n+1) (tree.splitOn " ") |
       throw (IO.userError "Unused checking moves")
-    plans := plans.push (⟨a, tail ++ [← readMove first], ← (live.splitOn " ").mapM readMove,
-      n, t⟩ : Circuit.Plan)
+    -- The entering check can itself be mate, with an empty witness.
+    let witness ← if live.isEmpty then pure [] else (live.splitOn " ").mapM readMove
+    plans := plans.push (⟨a, tail ++ [← readMove first], witness, n, t⟩ : Circuit.Plan)
   if plans.isEmpty then throw (IO.userError "No checking trees")
   unless plans.all CheckRun.starts do throw (IO.userError "Invalid entry into a checking tree")
   return plans.toList

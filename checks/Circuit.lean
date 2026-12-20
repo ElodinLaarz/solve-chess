@@ -6,6 +6,13 @@ open SolveChess.Reflect.Split.Develop.OpeningReplay
 open SolveChess.Reflect.Split.Develop.Circuit
 
 #guard plans.length == 54
+#guard (keysFor plans).size == 401
+
+/-- info: 'SolveChess.Reflect.Split.Develop.Circuit.player' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Circuit.player
+
+/-- info: 'SolveChess.Reflect.Split.Develop.Circuit.play' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Circuit.play
 #guard (Std.HashSet.ofList (plans.map fun x => code x.position)).size == 54
 #guard (Std.HashSet.ofList (plans.map fun x => code (endOf x.direct.dropLast).position)).size == 52
 #guard plans.all fun x =>

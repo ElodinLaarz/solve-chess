@@ -91,6 +91,14 @@ private def child (e : Entry) (m : Move) : IO Entry := do
   let p := applyMove e.position m
   return ⟨{p with board := p.board.pack}, Frozen.tick e.position e.bound m⟩
 
+-- A source can also occur as a reply to an earlier source. Whichever
+-- one we read first, retain the most demanding clock for each key.
+private def keepEarliest (rows : Std.HashMap Nat Entry) (e : Entry) : Std.HashMap Nat Entry :=
+  let k := Replay.code e.position
+  match rows[k]? with
+  | some prev => if prev.bound ≤ e.bound then rows else rows.insert k e
+  | none => rows.insert k e
+
 /-- Check returns and borrowed answers without enumerating every attack
     from the independent table. Each borrowed key has an explicit witness. -/
 private def relay (src : Table) (paths : Array String) (links output : String) : IO Unit := do
@@ -109,15 +117,12 @@ private def relay (src : Table) (paths : Array String) (links output : String) :
     if skip.contains i then throw (IO.userError "Repeated omission")
     skip := skip.insert i
     if tag == "borrow" && rest.isEmpty then continue
-    localRows := localRows.insert (Replay.code e.position) e
+    localRows := keepEarliest localRows e
     if tag == "local" && rest.isEmpty then continue
     let [token] := rest | throw (IO.userError "Missing reply")
     unless tag == "reply" && e.position.sideToMove == .black do throw (IO.userError "Wrong turn")
     let q ← child e (← CheckIO.readMove token)
-    let k := Replay.code q.position
-    if let some earlier := localRows[k]? then
-      if earlier.bound ≤ q.bound then continue
-    localRows := localRows.insert k q
+    localRows := keepEarliest localRows q
   let mut retained := #[]
   let mut lines := #[]
   let mut indices : Std.HashMap Nat Nat := {}
@@ -144,16 +149,14 @@ private def relay (src : Table) (paths : Array String) (links output : String) :
     for a in fastLegalMoves e.position do
       let q ← child e a
       if Replies.listed grants q.position q.bound then continue
-      let k := Replay.code q.position
-      if let some earlier := localRows[k]? then
-        if earlier.bound ≤ q.bound then continue
-      localRows := localRows.insert k q
+      localRows := keepEarliest localRows q
   let prior : Defense := ⟨Counter.bound .black [] 0, Counter.respects _ _ _, Counter.valid _ _ _⟩
   let rows := Table.hashed localRows.values.toArray
   unless Responses.relay prior src rows grants dst (fun p => witnesses[Replay.code p]?) do
     throw (IO.userError "Uncovered return or invalid witness")
-  let out ← IO.FS.Handle.mk output .write
-  for line in lines do out.putStrLn line
+  IO.FS.withFile output .write fun out => do
+    for line in lines do out.putStrLn line
+    out.flush
   IO.println s!"Checked {rows.entries.size} local rows and {extra.size} borrowed keys, {retained.size} remaining"
 
 /-- Move selected requests one ply forward, leaving the others at
@@ -203,9 +206,10 @@ private def foldReplies (file plan output : String) (rest : List String) : IO Un
   let after := Table.hashed table
   unless Responses.redirect before after (fun p => moves[Replay.code p]?) do
     throw (IO.userError "Missing reply or insufficient clock")
-  let out ← IO.FS.Handle.mk output .write
-  for h : i in [:table.size] do
-    out.putStrLn s!"{table[i].bound}\t{paths[i]!}"
+  IO.FS.withFile output .write fun out => do
+    for h : i in [:table.size] do
+      out.putStrLn s!"{table[i].bound}\t{paths[i]!}"
+    out.flush
   IO.println s!"Checked {moves.size} replies to {keys.size} keys, {table.size} requests remain"
 
   match rest with
@@ -254,8 +258,9 @@ private def verify (stem : String) (initial : Defense) (guards : Table) (extra :
   unless roots 4 graph do throw (IO.userError "Missing opening move")
   unless Responses.check prior graph required do throw (IO.userError "Incomplete graph")
   if extra then
-    let out ← IO.FS.Handle.mk (stem ++ "-left.tsv") .write
-    for line in kept do out.putStrLn line
+    IO.FS.withFile (stem ++ "-left.tsv") .write fun out => do
+      for line in kept do out.putStrLn line
+      out.flush
   IO.println s!"Checked all roots and {replies.size} local replies with {required.entries.size} remaining requests"
 
 def main (args : List String) : IO Unit := do

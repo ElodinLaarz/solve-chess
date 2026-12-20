@@ -71,7 +71,25 @@ class Boards(unittest.TestCase):
             "h2h3 f5f4 d1e1 h5h4 e1f2 b5b4"
         ).split()
         delayed = wall[:44] + "d2c2 d7d5 c2d1".split() + wall[47:] + ["a2a4"]
+        queen_exit = "Na3 e5 g4 Bb4 Bg2 Qh4".split()
+        threat = "Nf3 e5 Nxe5 Bb4 Ng4 Qh4 Nf6+ Nxf6 g4".split()
+        threat_split = "e3 Nf6 e4 Nxe4 Bb5 Ng5 Qh5 Nf3+ Nxf3 g5".split()
+        checked = set()
         for name, fen, moves, arrow in [
+            ("family-push", None, "e3 e5 b4 Bxb4 Ke2 Nc6 Kf3 e4+ Kf4".split(), "d5"),
+            ("family-split", None, "e3 e6 e4 b5 Bxb5 Ke7 Nc3 Kf6 e5+ Kf5".split(), "d4"),
+            ("return-earlier", None, queen_exit + ["Kf1", "Qxg4"], None),
+            ("return-queen", None, queen_exit + ["g5", "Qxg5", "Kf1"], "Qg4"),
+            ("return-later", None, queen_exit + ["g5", "Qxg5", "Kf1", "Qg4"], None),
+            ("return-knight", None, "d4 e5 Kd2 Bb4+ Kd3 e4+ Kc4 Qe7 Nd2".split(), "Nc6"),
+            ("run-threat", None, threat, "Nxg4"),
+            ("run-threat-split", None, threat_split, "Nxg5"),
+            ("run-knight", None, threat + ["Nxg4"], None),
+            ("run-knight-split", None, threat_split + ["Nxg5"], None),
+            ("run-start", None, "e3 e5 Ke2 Bb4 e4 Nc6 Kd3 d5 Ne2".split(), "dxe4+"),
+            ("run-start-split", None, "e3 e6 e4 Ke7 Bb5 e5 Nc3 Kd6 d4 Ne7".split(), "dxe5+"),
+            ("run-escape", None, "e4 e5 Ke2 Nc6 b3 Bb4 Ke3 Nf6 Be2".split(), None),
+            ("run-escape-split", None, "e3 e5 e4 Ke7 Nc3 b6 Bb5 Ke6 Nf3 Be7".split(), None),
             ("split-direct", None, "e2e4 d7d5".split(), None),
             ("split-delayed", None, "d2d3 e7e5 d3d4".split(), None),
             ("split-trap-direct", None,
@@ -219,15 +237,19 @@ class Boards(unittest.TestCase):
             ("pawn-six", "4k3/2ppp3/8/8/8/8/2PPP3/4K3 w - - 0 1", [], None),
             ("pawn-start", pawns, [], None),
         ]:
+            checked.add(name)
             with self.subTest(name=name):
                 expected = (ROOT / path_for(name)).read_text(encoding="utf-8")
                 self.assertEqual(render(fen, moves, arrow, fresh=True), expected)
 
-    def test_bound_examples(self):
+        self.check_bound_examples(checked)
+        self.assertEqual(checked, {p.stem for p in (ROOT / "docs/boards").glob("*.svg")})
+
+    def check_bound_examples(self, checked):
         # The bound tables and the larger endings arrive in separate PRs.
         guide = ROOT / "BOUNDS.md"
         if not guide.exists():
-            self.skipTest("No bound tables in this revision")
+            return
         text = guide.read_text(encoding="utf-8")
         for name, fen, moves, arrow in [
             ("bound-win", "8/k7/2K5/8/8/8/7Q/8 w - - 97 90", [], "Qc7+"),
@@ -237,6 +259,7 @@ class Boards(unittest.TestCase):
         ]:
             path = path_for(name)
             if path.as_posix() in text or (ROOT / path).exists():
+                checked.add(name)
                 with self.subTest(name=name):
                     expected = (ROOT / path).read_text(encoding="utf-8")
                     self.assertEqual(render(fen, moves, arrow, fresh=True), expected)

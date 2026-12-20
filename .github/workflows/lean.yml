@@ -99,7 +99,7 @@ jobs:
           for ((i=0; i<${#parts[@]}; i+=3)); do
             lake build "${parts[@]:i:3}" --wfail
           done
-          lake build SolveChess.Fifth.Result --wfail
+          lake build SolveChess.Fifth.Result SolveChess.Fifth.Reduced --wfail
 
   counterattack:
     runs-on: ubuntu-latest
@@ -362,7 +362,13 @@ jobs:
           done
           grep -Fx 'After adding the checking circuits, 19792 pairs remain' .lake/queen-circuits.log
           grep -Fx 'After adding the checking circuits, 20159 pairs remain' .lake/queen-material-circuits.log
+      - name: Play both circuit defenses to mate or repetition
+        timeout-minutes: 10
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          exe=.lake/build/bin/combine
           "$py" checks/challenge.py "$exe" .lake > .lake/circuit-games.tsv
+          test "$(wc -l < .lake/circuit-games.tsv)" = 773
           start=(d2d3 e7e5 e1d2 f8b4 d2e3 d8g5 e3f3 g5f5 --)
           loop=(f3g3 '?' g3f3 '?')
           play=("$exe" --circuits --play "${start[@]}" "${loop[@]}" "${loop[@]}" "${loop[@]}" "${loop[@]}")
@@ -408,6 +414,12 @@ jobs:
         run: |
           lake env lean -j1 -M2048 -DwarningAsError=true checks/CheckRun.lean
           exe=.lake/build/bin/responses
+          start=(f2f3 e7e5 g2g4 b8c6 a2a3 g8f6 a3a4 f6g8 b2b3)
+          printf '%s\td8h4\t0\t\tmate\n' "${start[*]}" > .lake/first-mate.tsv
+          "$exe" .lake/first-mate.tsv --run "${start[@]}" -- '?' | grep -Fx "${start[*]} d8h4"
+          sed 's/d8h4/d8g5/' .lake/first-mate.tsv > .lake/false-mate.tsv
+          if "$exe" .lake/false-mate.tsv --run "${start[@]}" -- '?' 2> .lake/false-mate.log; then exit 1; fi
+          grep -F 'Invalid checking plan' .lake/false-mate.log
           "$exe" checks/check_runs.tsv --run e2e3 e7e5 e1e2 f8b4 e3e4 b8c6 e2d3 d7d5 g1e2 -- '?' | grep ' d5e4$'
           "$exe" checks/check_runs.tsv --run e2e3 e7e6 e3e4 e8e7 f1b5 e6e5 b1c3 e7d6 d2d4 g8e7 -- '?' | grep ' d4e5$'
           sed -n 's/c2d1q/c2d1n/p' checks/check_runs.tsv > .lake/changed-promotion.tsv
@@ -418,6 +430,8 @@ jobs:
           g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/check_run.cpp -o .lake/check_run
           g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/returns.cpp -o .lake/returns
           g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/family.cpp -o .lake/book-family
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/fold.cpp -o .lake/fold
+          lake env lean -DwarningAsError=true checks/FamilyExport.lean
           .lake/circuit --hold checks/return_seeds.txt > .lake/holds.txt
           "$exe" .lake/holds.txt --hold | grep -Fx '10 unconditional defenses from 698 all-clock rows'
       - name: Partition all fifth attacks and check the threats
@@ -569,10 +583,12 @@ jobs:
       # An export leaves other files alone, fails when its search finds no
       # certificate, and writes modules that build.
       - run: python3 checks/test_export.py -v
-      - if: github.event_name == 'workflow_dispatch'
+      - name: Compare the exported pawn rows against the kernel proof
         run: |
           lake exe endings P --start "k7/8/8/8/P7/8/8/4K3 b" --rows > .lake/pawn-rows.tsv
           lake env lean -DwarningAsError=true checks/Export.lean
+      - if: github.event_name == 'workflow_dispatch'
+        run: |
           lake exe endings duel --rows > .lake/duel.tsv
           lake exe endings shrink-duel .lake/duel.tsv > .lake/small.tsv
           lake exe endings verify-duel .lake/small.tsv
