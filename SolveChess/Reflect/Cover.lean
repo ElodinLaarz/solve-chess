@@ -168,12 +168,15 @@ theorem safe (valid : UpperOK noKeys .white hi p) (small : hi p < 150) :
 def early (home : Table) : Bool :=
   home.entries.toList.all fun e => decide (e.bound < 148)
 
-/-- No material heuristic or restriction on the chosen replies is
-    required. A successful table must also pass the tactical filter. -/
-theorem necessary {bs : List Batch} (pass : test home known tactical bs = true)
-    (small : early home = true) (ok : check home known more allow = true)
-    (r : Respects hi) (valid : ∀ q, UpperOK noKeys .white hi q)
-    (done : answers hi more = true) : price bs ≤ (addresses more).length := by
+/-- A full-game solution can be tested against any independently
+    checked restriction on the new replies. -/
+private theorem restrict {bs : List Batch} {limit : Nat} {filter : Position → Bool}
+    (pass : test home known filter bs = true)
+    (small : home.entries.toList.all (fun e => decide (e.bound + 2 < limit)) = true)
+    (ok : check home known more allow = true)
+    (r : Respects hi) (done : answers hi more = true)
+    (must : ∀ q, hi q < limit → filter q = true) :
+    price bs ≤ (addresses more).length := by
   apply minimum pass
   apply List.all_eq_true.mpr
   intro e mem
@@ -186,11 +189,55 @@ theorem necessary {bs : List Batch} (pass : test home known tactical bs = true)
     (Bool.or_eq_true _ _).mpr ?_⟩
   rcases path with old | ⟨hit, _⟩
   · exact .inl old
-  refine .inr ((Bool.and_eq_true _ _).mpr ⟨hit, safe (valid _) ?_⟩)
+  refine .inr ((Bool.and_eq_true _ _).mpr ⟨hit, must _ ?_⟩)
   apply Nat.lt_of_le_of_lt (payable done r hit)
   unfold tick
   split
-  · decide
+  · omega
   split <;> omega
+
+/-- No material heuristic or restriction on the chosen replies is
+    required. A successful table must also pass the tactical filter. -/
+theorem necessary {bs : List Batch} (pass : test home known tactical bs = true)
+    (small : early home = true) (ok : check home known more allow = true)
+    (r : Respects hi) (valid : ∀ q, UpperOK noKeys .white hi q)
+    (done : answers hi more = true) : price bs ≤ (addresses more).length := by
+  apply restrict (limit := 150) pass _ ok r done (fun q => safe (valid q))
+  apply List.all_eq_true.mpr
+  intro e mem
+  have := of_decide_eq_true (List.all_eq_true.mp small e mem)
+  exact decide_eq_true (by omega)
+
+/-- Also reject forced mates witnessed by the supplied attacking moves.
+    The search checks every legal defense, including quiet moves. -/
+def avoids (moves : List Move) (n : Nat) (p : Position) : Bool :=
+  tactical p && (p.sideToMove != .white || !Counter.test .white moves n p)
+
+def timeLeft (home : Table) (n : Nat) : Bool :=
+  home.entries.toList.all fun e => decide (e.bound + 2 < 100 - n)
+
+/-- A short tactical refutation rules out a reply for every full-game
+    upper bound. The clock margin includes the two moves into the exit. -/
+theorem required {bs : List Batch} {moves : List Move} {n : Nat}
+    (pass : test home known (avoids moves n) bs = true)
+    (small : timeLeft home n = true) (ok : check home known more allow = true)
+    (r : Respects hi) (valid : ∀ q, UpperOK noKeys .white hi q)
+    (done : answers hi more = true) : price bs ≤ (addresses more).length := by
+  apply restrict (limit := 100 - n) pass small ok r done
+  intro q low
+  refine (Bool.and_eq_true _ _).mpr ⟨safe (valid q) (by omega), ?_⟩
+  by_cases side : q.sideToMove = .white
+  · have nm : ¬ Mate .white q := by
+      intro win
+      have := win.2
+      simp [side, Color.opponent] at this
+    have no := upper_sound noKeys .white valid (Nat.le_refl (hi q)) nm
+    apply (Bool.or_eq_true _ _).mpr
+    right
+    simp only [Bool.not_eq_true', ← Bool.not_eq_true]
+    intro win
+    have := Counter.wins (k := hi q) win (by omega)
+    exact Bool.false_ne_true (no.symm.trans this)
+  · simp [side]
 
 end SolveChess.Reflect.Split.Develop.Cover

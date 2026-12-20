@@ -1,4 +1,4 @@
-// Shared representation for the two opening searches. Lean checks the
+// Shared representation for the opening searches. Lean checks the
 // exported books independently, including the clocks and both histories.
 #pragma once
 
@@ -79,7 +79,7 @@ bool balanced(const Board &b) {
         return false;
     return !rush(b, 1);
 }
-bool mate(const Board &q) {
+inline bool mate(const Board &q) {
     return q.check() && !q.any([](Move, const Board &) { return true; });
 }
 Table attacks(const Table &t, int n) {
@@ -93,7 +93,7 @@ Table attacks(const Table &t, int n) {
         }
     return a;
 }
-int eval(Move m, const Board &q) {
+inline int eval(Move m, const Board &q) {
     std::string name = m.text();
     return (name == "f8b4" ? 0 : name == "g8f6" ? 1 : name == "d7d6" ? 2 : 3) + (!q.check() ? 5 : 0);
 }

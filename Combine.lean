@@ -1,6 +1,6 @@
 import SolveChess.Reflect.Alternatives
 import SolveChess.Reflect.OpeningIO
-import SolveChess.Reflect.Quiet
+import SolveChess.Reflect.Joint
 
 /-! Report the remaining obligations for one fixed book. Input and
     output rows keep the clock and original line from the opening. -/
@@ -32,20 +32,22 @@ private def continuation (c : Color) (play : Strategy c) (moves : List Move)
     s := stepState s m
   IO.println (String.intercalate " " log.toList)
 
-private def playCase (tokens : List String) : IO Unit := do
+private def playCase (full : Bool) (tokens : List String) : IO Unit := do
   let path := tokens.takeWhile (· != "--")
   let "--" :: rest := tokens.drop path.length |
     throw (IO.userError "Use -- to mark the start of the continuation")
-  for x in library do
+  for x in (if full then allPlans else library) do
     if path == x.direct.map uci then
-      return ← continuation .black asBlack x.direct rest
+      return ← continuation .black (if full then jointBlack else asBlack) x.direct rest
     if path == x.split.map uci then
-      return ← continuation .white asWhite x.split rest
+      return ← continuation .white (if full then jointWhite else asWhite) x.split rest
   throw (IO.userError "No verified counterattack starts at this history")
 
 def main (args : List String) : IO Unit := do
+  let full := args.head? == some "--joint"
+  let args := if full then args.drop 1 else args
   if args == ["--library"] then
-    for x in library do
+    for x in (if full then allPlans else library) do
       IO.println s!"{x.depth}\t{String.intercalate " " (x.direct.map uci)}"
     return
   if args == ["--batch"] then
@@ -54,7 +56,7 @@ def main (args : List String) : IO Unit := do
     repeat
       let line ← input.getLine
       if line.isEmpty then break
-      playCase (line.trimAscii.toString.splitOn " ")
+      playCase full (line.trimAscii.toString.splitOn " ")
       output.flush
     return
   if let ["--options", count, file] := args then
@@ -63,10 +65,10 @@ def main (args : List String) : IO Unit := do
     unless Alternatives.check book n do throw (IO.userError "Insufficient distinct replies")
     IO.println s!"Every attack can return to the table or has at least {n} distinct reply keys"
     return
-  if let "--play" :: tokens := args then return ← playCase tokens
+  if let "--play" :: tokens := args then return ← playCase full tokens
   let extra := args.head? == some "--quiet"
   let [file, wins, rest] := (if extra then args.drop 1 else args) |
-    throw (IO.userError "Usage: lake exe combine [--quiet] BOOK.tsv SOLVED.tsv REMAINING.tsv or --play OPENING -- MOVES")
+    throw (IO.userError "Usage: lake exe combine [--joint|--quiet] BOOK.tsv SOLVED.tsv REMAINING.tsv or --play OPENING -- MOVES")
   unless file != wins && file != rest && wins != rest do
     throw (IO.userError "Use three different paths")
   let (book, rows) ← readDevelop file
@@ -74,7 +76,8 @@ def main (args : List String) : IO Unit := do
   let merged := scan shared book
   let partialResult := scan (withAnswer shared) book
   let previous := scan (combined shared) book
-  let result := if extra then scan augmented book else previous
+  let withQuiet := if extra || full then scan augmented book else previous
+  let result := if full then scan joint book else withQuiet
   let keys := Std.HashSet.ofList (result.map fun e => Replay.code e.position)
   let mut seen : Std.HashSet Nat := {}
   let mut solved := #[]
@@ -93,6 +96,7 @@ def main (args : List String) : IO Unit := do
   IO.println s!"After merging the alternate counterattacks, {merged.length} pairs remain"
   IO.println s!"After adding the answer, {partialResult.length} pairs remain"
   IO.println s!"After checking the exit, {previous.length} pairs remain"
-  if extra then IO.println s!"After allowing a non-check, {result.length} pairs remain"
+  if extra || full then IO.println s!"After allowing a non-check, {withQuiet.length} pairs remain"
+  if full then IO.println s!"After merging the joint search, {result.length} pairs remain"
   save wins solved
   save rest pending

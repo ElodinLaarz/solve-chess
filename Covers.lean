@@ -1,4 +1,4 @@
-import SolveChess.Reflect.Cover
+import SolveChess.Reflect.Overlap
 import SolveChess.Reflect.OpeningIO
 import SolveChess.Reflect.Quiet
 
@@ -68,15 +68,18 @@ private def internal (path : String) : IO (Array String) := do
 
 def main (args : List String) : IO Unit := do
   let [mode, fixed, solved, file, cert] := args |
-    throw (IO.userError "Usage: covers material|tactical|legal FIXED.tsv SOLVED.tsv BOOK.tsv PROOF.txt")
+    throw (IO.userError "Usage: covers material|tactical|legal|queen|queen-material FIXED.tsv SOLVED.tsv|- BOOK.tsv PROOF.txt")
+  let queen := Cover.avoids Cover.Overlap.attack 3
   let allow ← match mode with
     | "material" => pure material
     | "tactical" => pure Cover.tactical
+    | "queen" => pure queen
+    | "queen-material" => pure fun q => material q && queen q
     | "legal" => pure fun _ => true
     | _ => throw (IO.userError "Unknown reply filter")
   unless (← internal fixed) == (← internal file) do throw (IO.userError "Changed internal rows")
   let (book, lines) ← readDevelop file
-  let prior ← IO.FS.lines solved
+  let prior ← if solved == "-" then pure #[] else IO.FS.lines solved
   let knownRows := Std.HashSet.ofList prior.toList
   let original := Std.HashSet.ofList (← IO.FS.lines fixed).toList
   unless knownRows.size == prior.size && prior.all original.contains do
@@ -94,6 +97,8 @@ def main (args : List String) : IO Unit := do
   let more := Table.hashed newRows
   unless known.entries.size == prior.size && answers augmented.bound known do
     throw (IO.userError "Missing or unproved prior win")
+  if mode.startsWith "queen" && !Cover.timeLeft book.home 3 then
+    throw (IO.userError "Insufficient clock margin for the queen attack")
   unless roots book.file book.home && Cover.early book.home &&
       Cover.check book.home known more allow do
     throw (IO.userError "Failed upper bound")

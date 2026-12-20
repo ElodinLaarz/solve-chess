@@ -24,8 +24,15 @@ the pawn move over two turns, then reverses ranks and colors. Lean
 proves the equivalence on all eight files. Whether any file works
 for the whole game remains open.
 
+**[When should two attacks stay separate?](ROADMAP.md#when-should-two-attacks-stay-separate)**
+Changing the third and fourth replies together leaves **19,794
+open pairs**, down from 20,704. Lean proves why merging two attacks
+to save one more key would allow forced mate. The combined players
+now cover 479 counterattack plans. No full-game defense has been
+proved for the remaining pairs.
+
 **[How few continuations can the fourth replies leave?](ROADMAP.md#how-few-continuations-can-the-fourth-replies-leave)**
-For the current internal rows and 26 proved exits, a successful
+For the earlier compact book and its 26 proved exits, a successful
 continuation table must cover at least **20,704 new keys**. Changing
 the fourth replies brought the count down to that minimum while
 avoiding immediate mate. Keeping the material filter requires 21,145

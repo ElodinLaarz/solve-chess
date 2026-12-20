@@ -96,7 +96,7 @@ set_option maxRecDepth 36000
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
-def register(path, lean_path):
+def register(path, lean_path, namespace="Guard", generator="close.py", known=frozenset()):
     """Independently find an answer for every legal escape at every new node."""
     certificates = []
     seen, closed, depths = set(), {}, Counter()
@@ -116,12 +116,16 @@ def register(path, lean_path):
             raise ValueError(f"No checking continuation after {text}")
         line = tuple(board.move_stack)
         add_nodes(closed, board, line, tree)
-        certificates.append((line + (tree[0],), n - 1, tree[1]))
+        board.push(tree[0])
+        if key(board) not in known:
+            certificates.append((line + (tree[0],), n - 1, tree[1]))
+        board.pop()
         depths[n] += 1
     print(f"{len(seen)} distinct attacks, {len(closed)} protected positions, "
           f"mate depths {sorted(depths.items())}", file=sys.stderr)
     if lean_path:
-        export(certificates, lean_path)
+        export(certificates, lean_path, namespace, generator)
+        print(f"Exported {len(certificates)} plans", file=sys.stderr)
     return closed
 
 

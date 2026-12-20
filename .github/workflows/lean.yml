@@ -160,7 +160,7 @@ jobs:
 
   finish:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -290,6 +290,41 @@ jobs:
           .lake/rush 4 .lake/tactical-only.tsv
           .lake/rush 7 .lake/tactical-only.tsv --sustain 1
           "$py" checks/covers.py .lake/compact.tsv .lake/material-book.tsv .lake/tactical-book.tsv .lake/legal-book.tsv
+      - name: Combine the third and fourth replies and replay the counterattacks
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          exe=.lake/build/bin/combine
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Joint.lean
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/joint.cpp -o .lake/joint
+          .lake/joint .lake/material-book.tsv .lake/joint-attacks.txt > .lake/joint-home.tsv
+          "$py" checks/joint.py .lake/joint-home.tsv .lake/joint-attacks.txt .lake/played-library.tsv \
+            .lake/tactical-book.tsv .lake/all-wins.tsv .lake/JointData.lean > .lake/joint.tsv
+          diff -u SolveChess/Reflect/JointData.lean .lake/JointData.lean
+          "$py" checks/lines.py "$exe" --library --joint > .lake/joint-games.tsv
+          test "$(wc -l < .lake/joint-games.tsv)" -eq 1606
+          "$exe" --joint .lake/tactical-book.tsv .lake/prior-wins.tsv .lake/prior-left.tsv > .lake/prior.log
+          diff -u .lake/all-wins.tsv .lake/prior-wins.tsv
+          grep -Fx 'After merging the joint search, 20704 pairs remain' .lake/prior.log
+      - name: Reject both losing transpositions and recheck the minima
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          for mode in tactical material queen queen-material; do
+            .lake/cover "$mode" .lake/joint.tsv - ".lake/$mode-joint-proof.txt" > ".lake/$mode-joint-book.tsv"
+            .lake/build/bin/covers "$mode" .lake/joint.tsv - ".lake/$mode-joint-book.tsv" \
+              ".lake/$mode-joint-proof.txt" > ".lake/$mode-joint.log"
+          done
+          grep -Fx 'tactical minimum 19793 new keys from 19754 disjoint groups' .lake/tactical-joint.log
+          grep -Fx 'material minimum 20160 new keys from 20142 disjoint groups' .lake/material-joint.log
+          grep -Fx 'queen minimum 19794 new keys from 19755 disjoint groups' .lake/queen-joint.log
+          grep -Fx 'queen-material minimum 20161 new keys from 20143 disjoint groups' .lake/queen-material-joint.log
+          "$py" checks/overlap.py .lake
+          for mode in queen queen-material; do
+            .lake/build/bin/combine --joint ".lake/$mode-joint-book.tsv" ".lake/$mode-wins.tsv" ".lake/$mode-left.tsv"
+            test ! -s ".lake/$mode-wins.tsv"
+          done
+          sort -u .lake/queen-left.tsv .lake/queen-material-left.tsv > .lake/joint-left.tsv
+          .lake/rush 4 .lake/joint-left.tsv
+          .lake/rush 7 .lake/joint-left.tsv --sustain 1
 
   tempo:
     runs-on: ubuntu-latest

@@ -54,7 +54,12 @@ void collect(const std::string &mode) {
         r.b.any([&](Move m, const Board &q) {
             if (mate(q)) throw std::runtime_error("New mate missing from the guard");
             bool good = balanced(q);
-            if (mode == "material" ? !good : mode == "tactical" && rush(q, 1)) {
+            // The queen modes discard all mates in two here. Lean
+            // independently checks the lower bound with a smaller set
+            // of refutations. Any extra exclusions can only hurt us.
+            bool filter = mode == "material" || mode == "queen-material";
+            int depth = mode.starts_with("queen") ? 2 : 1;
+            if ((filter && !good) || (mode != "legal" && rush(q, depth))) {
                 request.rejected.emplace_back(key(q), m);
                 return false;
             }
@@ -62,7 +67,7 @@ void collect(const std::string &mode) {
             Row next = r.next(m, q);
             if (fresh) {
                 int prefer = (old.contains(key(q)) ? 100 : 0) - eval(m, q);
-                if (mode == "tactical" && good) prefer += 250;
+                if ((mode == "tactical" || mode == "queen") && good) prefer += 250;
                 targets.push_back({next, {}, prefer});
             }
             auto &t = targets[it->second];
@@ -182,12 +187,13 @@ void write(const std::string &path, int expected) {
 
 int main(int argc, char **argv) try {
     if (argc != 5 || (std::string(argv[1]) != "material" && std::string(argv[1]) != "tactical" &&
+                      std::string(argv[1]) != "queen" && std::string(argv[1]) != "queen-material" &&
                       std::string(argv[1]) != "legal"))
-        throw std::runtime_error("Usage: cover material|tactical|legal BOOK.tsv SOLVED.tsv PROOF.txt");
+        throw std::runtime_error("Usage: cover material|tactical|legal|queen|queen-material BOOK.tsv SOLVED.tsv|- PROOF.txt");
     init();
     load(argv[2]);
     home.insert(orig.begin(), orig.end());
-    solved(argv[3]);
+    if (std::string(argv[3]) != "-") solved(argv[3]);
     int known = int(exits.size());
     collect(argv[1]);
     components();

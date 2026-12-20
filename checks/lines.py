@@ -54,8 +54,8 @@ def play(player, board, start, budget):
         board.pop()
 
 
-def cases(exe, source):
-    data = subprocess.check_output([exe, "--library"], text=True)
+def cases(command, source):
+    data = subprocess.check_output([*command, "--library"], text=True)
     depths = {}
     for row in data.splitlines():
         budget, history = row.split("\t")
@@ -73,12 +73,15 @@ def cases(exe, source):
 
 
 def main():
-    exe, source = sys.argv[1:]
+    exe, source, *options = sys.argv[1:]
+    if options not in ([], ["--joint"]):
+        raise ValueError("Usage: lines.py EXE EXITS.tsv|--library [--joint]")
+    command = [exe, *options]
     output = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
     count = lines = 0
-    with subprocess.Popen([exe, "--batch"], stdin=subprocess.PIPE,
+    with subprocess.Popen([*command, "--batch"], stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, text=True) as player:
-        for count, (board, budget) in enumerate(cases(exe, source), start=1):
+        for count, (board, budget) in enumerate(cases(command, source), start=1):
             for color, start in [("Black", board), ("White", split(board))]:
                 n = len(start.move_stack)
                 for path in play(player, start, n, budget):

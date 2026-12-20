@@ -26,7 +26,7 @@ can stop at positions the smaller defenses already cover.
 | Small games | Extract and independently certify the proof for one start | Verified the [one-pawn](SolveChess/PawnDefense.lean) and [two-pawn](SolveChess/Duel/Proof.lean) draws. The extracted win still needs kernel replay |
 | Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fifth move](#how-soon-could-a-forced-win-end). A [computational check reaches turn eight](#how-far-does-the-e-file-defense-hold) |
 | Symmetry | Reuse one defense to play both colors | [One fixed pawn file would suffice](#can-one-defense-cover-both-colors). It remains open whether any file works |
-| Counterattack | Close branches by forcing mate | [289 pairs on the d-file](#can-the-defender-finish-the-game-instead) and [343 e-file counterattacks](#which-exits-can-we-close-for-the-whole-game) proved in both colors. [Changing the fourth replies](#how-few-continuations-can-the-fourth-replies-leave) leaves 20,704 open pairs |
+| Counterattack | Close branches by forcing mate | [289 pairs on the d-file](#can-the-defender-finish-the-game-instead) and [343 e-file counterattacks](#which-exits-can-we-close-for-the-whole-game) proved in both colors. [Changing the third and fourth replies](#when-should-two-attacks-stay-separate) leaves 19,794 open pairs |
 | Capture | Survive until the number of pieces falls | [Proved from move one for both colors](#can-the-defense-last-until-a-capture). The continuation can use a fresh history |
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
@@ -1253,6 +1253,116 @@ lake exe combine --quiet .lake/compact.tsv .lake/all-wins.tsv .lake/unresolved.t
 lake exe combine --quiet .lake/wide.tsv .lake/wide-all.tsv .lake/wide-left.tsv
 uv run checks/lines.py .lake/build/bin/combine .lake/all-wins.tsv > .lake/played-all.tsv
 uv run checks/lines.py .lake/build/bin/combine --library > .lake/played-library.tsv
+```
+
+#### When should two attacks stay separate?
+
+**19,794 paired positions remain open.** Fix the first two replies
+of the compact book and change the third and fourth together.
+The [search](checks/joint.cpp) tried 72,297 replies at 2,942
+decisions. For each change it regrouped the affected fourth attacks,
+estimating how many different destinations they would need.
+It used a greedy estimate and short fingerprints only for choosing
+third replies. The [final search](checks/cover.cpp) uses full keys.
+The [Lean checker](Covers.lean) replays the moves and verifies both
+bounds independently.
+
+This book allows 29,707 distinct fourth attacks, up from 25,776.
+The extra attacks pay off because more of them can share a response.
+The new internal table has 2,698 opening rows and 1,388 positions
+with checked defenses at every clock. Of the attacks, 28,996 still
+need a continuation outside those tables.
+
+| Restriction on new replies | Minimum keys with the new internal rows fixed |
+| --- | ---: |
+| Exclude immediate mate | 19,793 |
+| Also exclude the three-ply queen attack below | **19,794** |
+| Keep the material filter and exclude immediate mate | 20,160 |
+| Keep the material filter and exclude both threats | **20,161** |
+
+**Why the extra key is necessary.** These two move orders begin
+`1.e3 e5 2.Bd3 Bb4`. Both leave Black to move with all castling
+rights, clock five, no en passant target and no previous occurrence.
+
+| A after `3.Qf3 Nc6 4.Bg6` | B after `3.Bg6 Qh4 4.Qf3` |
+| --- | --- |
+| ![A with the separate reply hxg6.](docs/boards/overlap-a.svg) | ![B with the separate reply Nf6.](docs/boards/overlap-b.svg) |
+
+A has 33 legal replies, B has 44. Only two destinations are common.
+Both give White the move at clock six. All castling rights remain.
+Neither has an en passant target or a previous occurrence.
+
+| A plays `Nb8` and B plays `Qd8` | A plays `Qh4` and B plays `Nc6` |
+| --- | --- |
+| ![White mates on f7 immediately.](docs/boards/overlap-short.svg) | ![White captures f7 and forces the king to d8.](docs/boards/overlap-long.svg) |
+| `5.Qxf7#` | `5.Qxf7+ Kd8 6.Qe8#` |
+
+The second destination passes the immediate mate and material checks.
+The one extra escape on d8 buys Black just one move.
+In both corrected books A plays `4...hxg6`, resetting the clock,
+and B plays `4...Nf6`, leaving it at six.
+
+| The second destination with colors reversed |
+| --- |
+| ![Black to move after the split opening, clock six.](docs/boards/overlap-mirror.svg) |
+
+Here `1.e3 e6 2.e4 Bd6 3.Bb5 Qf6 4.Nc3 Bg3 5.Qh5` leaves Black to
+move with all castling rights, no en passant target and no earlier
+occurrence. Black wins by `5...Qxf2+ 6.Kd1 Qe1#`.
+[Lean checks the wins](SolveChess/Reflect/Overlap.lean) for both
+destinations, both ways of reaching them and both colors. The kernel
+also verifies that the two attacks cannot use a single defensible key.
+
+**Why this changes the lower bound.** For any list of attacking
+moves and any deadline in plies, [Cover.required](SolveChess/Reflect/Cover.lean)
+lets us reject replies that lead to a verified forced mate. It checks
+the clock margin including the two plies entering the destination.
+A full-game upper bound would contradict that win. For this example
+we give White just `Qxf7` and `Qe8` and three plies. Black may
+play every legal defense. The search excluded all mates in two.
+The compiled Lean checker needs only immediate mates and those two
+queen moves to prove the matching lower bound. This rules out **every**
+19,793-key full-game continuation table with these fixed internal
+rows. Whether the 19,794-key table is defensible remains open.
+
+**What was proved and what was avoided.** Of 121 checking
+counterattacks, 20 reached positions already covered by our library.
+The [101 new plans](SolveChess/Reflect/JointData.lean) add
+141 protected keys, including 43 live positions. The
+[combined players](SolveChess/Reflect/Joint.lean) can start with
+the move entering any of 479 plans. Those histories give 477 distinct
+keys before that move and 478 after it. The independent replay plays
+out 1,606 lines to mate across both colors. At an arbitrary history
+the closed region guarantees a draw or better. The forced wins use
+the checked histories and deadlines.
+
+Holding the previous book fixed, the expanded library leaves all
+20,704 outstanding pairs open. Changing replies avoids 7,962 and
+introduces 7,052. Of 12,742 shared keys, seven now need a lower
+clock, 110 allow a higher clock and 12,625 keep the old clock.
+The [independent comparison](checks/overlap.py) checks the same
+accounting for the material book. The smaller candidate fails the
+material filter at 361 keys. Both corrected books survived the
+search for mate in four and the seven-turn test with at most one
+non-check. Those finite tests do not establish full-game safety.
+
+To reproduce, start with the books above and `.lake/played-library.tsv`.
+
+```sh
+lake build combine covers --wfail
+lake env lean -j1 -M2048 -DwarningAsError=true checks/Joint.lean
+g++ -std=c++20 -O3 checks/joint.cpp -o .lake/joint
+.lake/joint .lake/material-book.tsv .lake/joint-attacks.txt > .lake/joint-home.tsv
+uv run checks/joint.py .lake/joint-home.tsv .lake/joint-attacks.txt .lake/played-library.tsv \
+  .lake/tactical-book.tsv .lake/all-wins.tsv .lake/JointData.lean > .lake/joint.tsv
+diff -u SolveChess/Reflect/JointData.lean .lake/JointData.lean
+uv run checks/lines.py .lake/build/bin/combine --library --joint > .lake/joint-games.tsv
+for mode in tactical material queen queen-material; do
+  .lake/cover "$mode" .lake/joint.tsv - ".lake/$mode-joint-proof.txt" > ".lake/$mode-joint-book.tsv"
+  lake exe covers "$mode" .lake/joint.tsv - ".lake/$mode-joint-book.tsv" ".lake/$mode-joint-proof.txt"
+done
+uv run checks/overlap.py .lake
+lake exe combine --joint .lake/queen-joint-book.tsv .lake/joint-wins.tsv .lake/joint-left.tsv
 ```
 
 #### How few continuations can the fourth replies leave?
