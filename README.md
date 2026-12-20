@@ -24,12 +24,17 @@ the pawn move over two turns, then reverses ranks and colors. Lean
 proves the equivalence on all eight files. Whether any file works
 for the whole game remains open.
 
+**[Can repeated checks close an opening exit?](ROADMAP.md#can-repeated-checks-close-an-opening-exit)**
+With both books unchanged, Lean proves defenses for two more
+pairs, leaving **19,792 open pairs** in the smaller book. The
+54 new plans give a draw or better for the defender. They cover
+both move orders and include the first checking move.
+
 **[When should two attacks stay separate?](ROADMAP.md#when-should-two-attacks-stay-separate)**
-Changing the third and fourth replies together leaves **19,794
-open pairs**, down from 20,704. Lean proves why merging two attacks
+Changing the third and fourth replies together gives **19,794
+paired exits**, down from 20,704. Lean proves why merging two attacks
 to save one more key would allow forced mate. The combined players
-now cover 479 counterattack plans. No full-game defense has been
-proved for the remaining pairs.
+cover 479 winning plans before adding the checking defenses.
 
 **[How few continuations can the fourth replies leave?](ROADMAP.md#how-few-continuations-can-the-fourth-replies-leave)**
 For the earlier compact book and its 26 proved exits, a successful

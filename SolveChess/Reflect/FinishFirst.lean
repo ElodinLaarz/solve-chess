@@ -33,7 +33,7 @@ theorem first (turn : s.position.sideToMove = c) (legal : IsLegalAction s (.move
   exact Nat.succ_lt_succ (won.2 rest line.2
     (prefix_agrees (fun t h _ => later t h) follows.2) live)
 
-private theorem lastLegal (h : LegalLine s (ms ++ [m])) :
+theorem lastLegal (h : LegalLine s (ms ++ [m])) :
     LegalLine s ms ∧ IsLegalAction (ms.foldl stepState s) (.move m) := by
   induction ms generalizing s with
   | nil => exact ⟨trivial, h.1⟩

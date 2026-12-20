@@ -26,7 +26,7 @@ can stop at positions the smaller defenses already cover.
 | Small games | Extract and independently certify the proof for one start | Verified the [one-pawn](SolveChess/PawnDefense.lean) and [two-pawn](SolveChess/Duel/Proof.lean) draws. The extracted win still needs kernel replay |
 | Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fifth move](#how-soon-could-a-forced-win-end). A [computational check reaches turn eight](#how-far-does-the-e-file-defense-hold) |
 | Symmetry | Reuse one defense to play both colors | [One fixed pawn file would suffice](#can-one-defense-cover-both-colors). It remains open whether any file works |
-| Counterattack | Close branches by forcing mate | [289 pairs on the d-file](#can-the-defender-finish-the-game-instead) and [343 e-file counterattacks](#which-exits-can-we-close-for-the-whole-game) proved in both colors. [Changing the third and fourth replies](#when-should-two-attacks-stay-separate) leaves 19,794 open pairs |
+| Counterattack | Close branches with threats or repeated checks | [289 pairs on the d-file](#can-the-defender-finish-the-game-instead) and [343 e-file counterattacks](#which-exits-can-we-close-for-the-whole-game) proved in both colors. [Checking defenses](#can-repeated-checks-close-an-opening-exit) leave 19,792 open pairs |
 | Capture | Survive until the number of pieces falls | [Proved from move one for both colors](#can-the-defense-last-until-a-capture). The continuation can use a fresh history |
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
@@ -1255,9 +1255,113 @@ uv run checks/lines.py .lake/build/bin/combine .lake/all-wins.tsv > .lake/played
 uv run checks/lines.py .lake/build/bin/combine --library > .lake/played-library.tsv
 ```
 
+#### Can repeated checks close an opening exit?
+
+**Two pairs now have a defense for the rest of the game.** The
+[books below](#when-should-two-attacks-stay-separate) keep every
+move and clock. Each pair asks for a Black defense in the direct
+opening and a White defense after splitting the pawn move.
+Both books contain the same two newly protected pairs.
+
+| Fixed book | After the earlier wins | After adding checking defenses | After one pass over the rest |
+| --- | ---: | ---: | ---: |
+| Exclude the queen attack | 19,794 | 19,792 | **19,792** |
+| Also keep the material filter | 20,161 | 20,159 | **20,159** |
+
+No exits were avoided or introduced. The last column tries each
+remaining position at the clock in its row, with access to the
+merged library and any rows accepted earlier in the pass. No
+additional row passed. A larger batch could still contain positions
+that support one another.
+
+**The first pair.** In the direct opening White has three legal
+answers to the queen check. Black mates after either `5.Bf4 Qxf4#`
+or `5.Ke3 Qf4#`. What happens after the third answer, `5.Kg3`?
+
+| Black defends after `1.d3 e5 2.Kd2 Bb4+ 3.Ke3 Qg5+ 4.Kf3 Qf5+` | White defends after `1.e3 d6 2.e4 Kd7 3.Bb5+ Ke6 4.Qg4+ Kf6 5.Qf4+` |
+| --- | --- |
+| ![White to move, first occurrence at clock 6.](docs/boards/circuit-f5.svg) | ![Black to move, first occurrence at clock 6.](docs/boards/circuit-f4.svg) |
+
+| Direct line after `5.Kg3 Qg6+ 6.Kf3 Qf5+` |
+| --- |
+| ![White to move, second occurrence at clock 10.](docs/boards/circuit-repeat.svg) |
+
+The board, turn, castling rights and en passant status match the
+first diagram. The halfmove clock has risen from 6 to 10. The key
+has occurred **twice**, so repetition alone gives no claim yet.
+Black can answer all three moves again. The proof also covers every
+way White could have left this loop after `5...Qg6+`.
+
+**The second pair.** A pawn blocks the bishop and the bishop
+retreats. The clock is now 3. Each diagram shows a first occurrence.
+Here the direct answers are `5.Kf3`, `5.Ke4` and `5.f4`. The
+defense covers all three and every subsequent escape.
+
+| Black defends after `1.d3 e5 2.Kd2 Bb4+ 3.c3 Bf8 4.Ke3 Qg5+` | White defends after `1.e3 d6 2.e4 Kd7 3.Bb5+ c6 4.Bf1 Ke6 5.Qg4+` |
+| --- | --- |
+| ![White to move at clock 3.](docs/boards/circuit-g5.svg) | ![Black to move at clock 3.](docs/boards/circuit-g4.svg) |
+
+**Why this works for the whole game.** At each fork the
+[checker](SolveChess/Reflect/Circuit.lean) requires a legal checking
+reply to every legal escape. Each branch ends at checkmate or at a
+key already encountered earlier on that branch. The
+[proof](SolveChess/Reflect/CircuitSound.lean) establishes the replies
+at a fork before reusing them further down the path. Matching keys
+allow the same moves and yield the same position after each move.
+The resulting set is closed under attack followed by a chosen reply.
+The [player](SolveChess/Reflect/CircuitResult.lean) can defend at
+any clock and with any prior history. A separate legal path to mate
+proves the opening was live. That path may require cooperation.
+
+The [search](checks/circuit.cpp) considered 269 second attacks,
+3,008 third attacks, 29,707 fourth attacks and 305,238 fifth attacks.
+It skipped attacks already admitting a checking mate within six
+plies and looked for a check followed by at most five more rounds
+before each branch closes. The [54 checked plans](SolveChess/Reflect/CircuitData.lean)
+give 52 distinct keys before the first check and 54 after it.
+They add 401 keys to the defense, including 269 with legal moves.
+Only two of those keys are exits in either book. The 50 plans
+starting after a fifth reply each handle one possible attack.
+To close an earlier exit, the defense must handle *all* attacks
+there.
+
+Among the 19,792 remaining pairs, 36 allow at least one fifth
+attack with a certified first check from the new plans. Those 36
+positions offer 737 legal attacks. The entry keys of the new plans
+answer 53 of them, representing 47 distinct keys after transpositions.
+The material book has 35 such positions, with 52 attacks covered
+out of 713. This narrower count only tests entry into the 54 plans.
+
+The new proofs establish a draw or better for the defender.
+Whether either side can force a win from the opening remains unknown.
+
+To reproduce, first generate the two books in the next section.
+The [independent replay](checks/challenge.py) plays both colors
+against every escape until mate or the first return. The compiled
+player can switch between plans at a shared key. It reaches 518 mates
+and 255 returns across the two colors. For each of the 108 histories
+the replay also follows one loop until an automatic fivefold draw.
+The players can decline earlier optional claims. The test compares the
+closed and remaining rows with the original exits, including clocks.
+
+```sh
+lake build combine --wfail
+g++ -std=c++20 -O3 -Wall -Wextra -Werror checks/circuit.cpp -o .lake/circuit
+.lake/circuit .lake/queen-joint-book.tsv > .lake/circuits.txt
+uv run checks/circuit.py .lake/circuits.txt .lake/CircuitData.lean
+diff -u SolveChess/Reflect/CircuitData.lean .lake/CircuitData.lean
+lake env lean -j1 -M2048 -DwarningAsError=true checks/Circuit.lean
+for mode in queen queen-material; do
+  lake exe combine --circuits ".lake/$mode-joint-book.tsv" \
+    ".lake/$mode-circuits.tsv" ".lake/$mode-remaining.tsv"
+done
+uv run checks/challenge.py .lake/build/bin/combine .lake > .lake/circuit-games.tsv
+lake exe combine --circuits --play d2d3 e7e5 e1d2 f8b4 d2e3 d8g5 e3f3 g5f5 -- f3g3 '?'
+```
+
 #### When should two attacks stay separate?
 
-**19,794 paired positions remain open.** Fix the first two replies
+**The smaller book has 19,794 paired exits.** Fix the first two replies
 of the compact book and change the third and fourth together.
 The [search](checks/joint.cpp) tried 72,297 replies at 2,942
 decisions. For each change it regrouped the affected fourth attacks,

@@ -35,7 +35,7 @@ void save(Table &t, const Row &r) {
     auto [p, n] = t.emplace(key(r.b), r);
     if (!n && p->second.tick > r.tick) p->second = r;
 }
-void output(const Table &t, std::string type) {
+inline void output(const Table &t, std::string type) {
     for (auto &[k, r] : t)
         std::cout << "White\t" << type << "\t" << r.tick << "\t" << r.path << "\n";
 }
@@ -63,7 +63,7 @@ void load(const std::string &file) {
 // This heuristic includes possible immediate recaptures. The independent
 // Python replay checks the material filter on every exported exit.
 constexpr int price[] = {0, 1, 3, 3, 5, 9, 0};
-bool balanced(const Board &b) {
+inline bool balanced(const Board &b) {
     int net = 0;
     for (int i = 1; i <= 5; i++)
         net += price[i] *
@@ -97,7 +97,7 @@ inline int eval(Move m, const Board &q) {
     std::string name = m.text();
     return (name == "f8b4" ? 0 : name == "g8f6" ? 1 : name == "d7d6" ? 2 : 3) + (!q.check() ? 5 : 0);
 }
-bool hit(const Table &t, const Row &q) {
+inline bool hit(const Table &t, const Row &q) {
     auto it = t.find(key(q.b));
     return it != t.end() && it->second.tick <= q.tick;
 }

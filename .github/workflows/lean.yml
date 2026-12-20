@@ -325,6 +325,27 @@ jobs:
           sort -u .lake/queen-left.tsv .lake/queen-material-left.tsv > .lake/joint-left.tsv
           .lake/rush 4 .lake/joint-left.tsv
           .lake/rush 7 .lake/joint-left.tsv --sustain 1
+      - name: Check recurring defenses in both unchanged books
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          exe=.lake/build/bin/combine
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/circuit.cpp -o .lake/circuit
+          .lake/circuit .lake/queen-joint-book.tsv > .lake/circuits.txt
+          "$py" checks/circuit.py .lake/circuits.txt .lake/CircuitData.lean
+          diff -u SolveChess/Reflect/CircuitData.lean .lake/CircuitData.lean
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Circuit.lean
+          for mode in queen queen-material; do
+            "$exe" --circuits ".lake/$mode-joint-book.tsv" ".lake/$mode-circuits.tsv" ".lake/$mode-remaining.tsv" > ".lake/$mode-circuits.log"
+          done
+          grep -Fx 'After adding the checking circuits, 19792 pairs remain' .lake/queen-circuits.log
+          grep -Fx 'After adding the checking circuits, 20159 pairs remain' .lake/queen-material-circuits.log
+          "$py" checks/challenge.py "$exe" .lake > .lake/circuit-games.tsv
+          start=(d2d3 e7e5 e1d2 f8b4 d2e3 d8g5 e3f3 g5f5 --)
+          loop=(f3g3 '?' g3f3 '?')
+          play=("$exe" --circuits --play "${start[@]}" "${loop[@]}" "${loop[@]}" "${loop[@]}" "${loop[@]}")
+          "${play[@]}"
+          if "${play[@]}" f3g3; then exit 1; fi
+          if "$exe" --circuits --play "${start[@]}" f3f1 '?'; then exit 1; fi
 
   tempo:
     runs-on: ubuntu-latest
