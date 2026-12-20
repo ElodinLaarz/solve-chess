@@ -81,6 +81,9 @@ private def sample : Book :=
 /-- info: 'SolveChess.Reflect.Split.Develop.eighth' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Reflect.Split.Develop.eighth
 
+/-- info: 'SolveChess.Reflect.Split.Develop.ninth' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Reflect.Split.Develop.ninth
+
 /-- info: 'SolveChess.Reflect.Split.Develop.play' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Reflect.Split.Develop.play
 

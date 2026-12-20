@@ -40,12 +40,12 @@ def recovers(board, square):
     return False
 
 
-def compare(rows, audit):
+def compare(rows, audit, require_material=True):
     count = moves = replies = 0
     for board, record in zip_longest(exits(rows), audit):
         if board is None or record is None:
             raise ValueError("Unequal numbers of positions")
-        if material(board) < -1:
+        if require_material and material(board) < -1:
             raise ValueError(f"Material deficit at {board.fen()}")
         expected = []
         for move in board.generate_legal_moves():
@@ -55,7 +55,7 @@ def compare(rows, audit):
             n = board.legal_moves.count()
             if check and not n:
                 raise ValueError(f"Immediate mate at {board.fen()}")
-            if capture and not recovers(board, move.to_square):
+            if require_material and capture and not recovers(board, move.to_square):
                 raise ValueError(f"Unanswered capture at {board.fen()}")
             expected.append(f"{move}{check}={n}")
             moves += 1
@@ -109,6 +109,9 @@ if __name__ == "__main__":
         with Path(sys.argv[2]).open(encoding="utf-8-sig") as rows:
             pursuit(rows)
     else:
-        with Path(sys.argv[1]).open(encoding="utf-8-sig") as rows, \
-                Path(sys.argv[2]).open(encoding="utf-8-sig") as audit:
-            compare(rows, audit)
+        book, records, *options = sys.argv[1:]
+        if options not in ([], ["--allow-material-loss"]):
+            raise ValueError("Expected BOOK AUDIT [--allow-material-loss]")
+        with Path(book).open(encoding="utf-8-sig") as rows, \
+                Path(records).open(encoding="utf-8-sig") as audit:
+            compare(rows, audit, require_material=not options)

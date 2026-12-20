@@ -24,9 +24,9 @@ can stop at positions the smaller defenses already cover.
 | Composition | Prove the opening result by joining bounded parts of games | [Proved](SolveChess/Phase.lean) for existence of strategies |
 | Local verification | Check proposed moves and replies one step at a time | [Soundness and playable strategies](#from-a-local-bound-to-a-playable-strategy) proved in PRs 9 and 10 |
 | Small games | Extract and independently certify the proof for one start | Verified the [one-pawn](SolveChess/PawnDefense.lean) and [two-pawn](SolveChess/Duel/Proof.lean) draws. The extracted win still needs kernel replay |
-| Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fifth move](#how-soon-could-a-forced-win-end). A [computational check reaches turn eight](#how-far-does-the-e-file-defense-hold) |
+| Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fifth move](#how-soon-could-a-forced-win-end). A [computational check reaches turn nine](#how-far-does-the-e-file-defense-hold) |
 | Symmetry | Reuse one defense to play both colors | [One fixed pawn file would suffice](#can-one-defense-cover-both-colors). It remains open whether any file works |
-| Counterattack | Close branches with threats or repeated checks | [289 pairs on the d-file](#can-the-defender-finish-the-game-instead) and [343 e-file counterattacks](#which-exits-can-we-close-for-the-whole-game) proved in both colors. [Checking defenses](#can-repeated-checks-close-an-opening-exit) leave 19,792 open pairs |
+| Counterattack | Close branches with threats or repeated checks | [289 pairs on the d-file](#can-the-defender-finish-the-game-instead) and [343 e-file counterattacks](#which-exits-can-we-close-for-the-whole-game) proved in both colors. [Checking defenses](#can-repeated-checks-close-an-opening-exit) leave 19,792 open pairs. [Sharing replies](#can-two-exits-share-a-defense-after-the-attack) reduces this to 19,089 independent requests |
 | Capture | Survive until the number of pieces falls | [Proved from move one for both colors](#can-the-defense-last-until-a-capture). The continuation can use a fresh history |
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
@@ -879,8 +879,48 @@ and [both winning players](SolveChess/Reflect/LineResult.lean).
 
 #### How far does the e-file defense hold?
 
-**The computational check reaches the eighth attack by either color.**
-The [deadline theorem](SolveChess/Reflect/Deadline.lean) shows that
+**The computational check reaches the ninth attack by either color.**
+Use the two [original timed books](#when-should-two-attacks-stay-separate)
+before sharing replies. Together their 19,794 and 20,161 exits give
+20,523 distinct rows. The [search](checks/rush.cpp) found **no forced
+mate in five attacks** at any of them. The [independent audit](checks/rush.py)
+agreed on the 500,637 legal first attacks, which ones check and the
+counts for 17,239,458 replies. It does not check the deeper plies.
+
+[Lean proves](SolveChess/Reflect/Play.lean) that a book passing
+`Develop.check` with three rounds after the first reply and a negative
+five-attack test on all exits would defend through ply 18 as Black
+and ply 19 as White. White spends an extra ply splitting the opening
+pawn move. The result rules out a forced win by either side's ninth
+move under those hypotheses. The table check ran in compiled Lean
+and the exit search in C++. **Kernel replay of those computations
+remains open.** The [shared replies](#can-two-exits-share-a-defense-after-the-attack)
+can change the earliest arrival time, so the deadline uses neither
+reduced plan.
+
+To reproduce, generate the two original books and run the following
+commands. The last two commands play through the deadline in each
+color. A question mark asks the defender to choose. The player checks
+the book when it starts. Run the exit search separately to test the
+deadline. A finite defense can give up a queen as long as the opponent
+cannot force mate by the deadline.
+
+```sh
+lake build requests --wfail
+g++ -std=c++20 -O3 checks/rush.cpp -o .lake/rush
+book=.lake/queen-material-joint-book.tsv
+awk '$2 == "exit"' .lake/queen-joint-book.tsv "$book" | sort -u > .lake/ninth.tsv
+.lake/rush --audit .lake/ninth.tsv > .lake/ninth-audit.txt
+uv run checks/rush.py .lake/ninth.tsv .lake/ninth-audit.txt --allow-material-loss
+.lake/rush 5 .lake/ninth.tsv
+.lake/build/bin/requests --develop "$book" --play-nine black \
+  a2a3 '?' b2b4 '?' f2f4 '?' c1b2 '?' g2g3 '?' g3h4 '?' d2d3 '?' e2e3 '?' g1f3 '?'
+.lake/build/bin/requests --develop "$book" --play-nine white \
+  '?' a7a6 '?' b7b5 '?' f7f5 '?' c8b7 '?' g7g6 '?' g6h5 '?' a6a5 '?' e7e6 '?' g8f6 '?'
+```
+
+**Earlier eight-turn check.** On the original 27,824 exits, the
+[deadline theorem](SolveChess/Reflect/Deadline.lean) shows that
 an earlier forced win, including a win on turn eight, would require
 a forced mate for White in at most four more attacks at a direct exit.
 The theorem uses two checks.
@@ -1253,6 +1293,133 @@ lake exe combine --quiet .lake/compact.tsv .lake/all-wins.tsv .lake/unresolved.t
 lake exe combine --quiet .lake/wide.tsv .lake/wide-all.tsv .lake/wide-left.tsv
 uv run checks/lines.py .lake/build/bin/combine .lake/all-wins.tsv > .lake/played-all.tsv
 uv run checks/lines.py .lake/build/bin/combine --library > .lake/played-library.tsv
+```
+
+#### Can two exits share a defense after the attack?
+
+**A defense for 19,089 more pairs would suffice to solve the opening.**
+This is a sufficient set of proof obligations. We do not know whether
+every one of them has a defense. The [checking circuits](#can-repeated-checks-close-an-opening-exit)
+already cover two pairs in each book. Start from the remaining pairs
+and try two separate reductions.
+
+As a control, we merged the [two-pawn defenses](#can-two-opening-defenses-share-their-proofs)
+from Duel and PR 14 with the original guards. Across the union of
+the two timed books, all 20,523 exits remained open at their actual
+clocks. The checking circuits then cover two shared exits. The
+reductions below use the remaining positions as potential sources
+of replies.
+
+| Book | Starting pairs | Plan | Derived from other rows | Bypassed | Still needed |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Smaller | 19,792 | Fixed | 49 | 0 | **19,743** |
+| Smaller | 19,792 | Revised | 35 | 668 | **19,089** |
+| Material filter | 20,159 | Fixed | 42 | 0 | **20,117** |
+| Material filter | 20,159 | Revised | 28 | 594 | **19,537** |
+
+The fixed plan keeps the clock requirement on **every** original
+position. The revised plan can change the earlier replies. In the
+smaller book it drops 228 earlier rows and checks 50 new ones. The
+corresponding numbers with the material filter are 202 and 33. A
+bypassed position has no new proof of safety. A derived position
+still depends on the remaining defenses. The two plans start from
+the same book, so their savings cannot be added.
+
+**Why a reply can serve twice.** Consider the two checks below.
+White has just one legal move in each case. The clock is two.
+
+| After 1.a3 e5 2.b4 Nc6 3.f3 Bxb4 4.Bb2 Qh4+ | After 1.a3 e5 2.b4 Nc6 3.f4 Bxb4 4.Bb2 Qh4+ |
+| --- | --- |
+| ![Only 5.g3 blocks the check with the pawn on f3](docs/boards/share-f3.svg) | ![Only 5.g3 blocks the check with the pawn on f4](docs/boards/share-f4.svg) |
+
+Now take a different route. White can play either pawn move below
+from the same independent exit, which has clock zero.
+
+| After 1.a3 e5 2.b4 Nc6 3.Bb2 Qh4 4.g3 Bxb4 |
+| --- |
+| ![White can play f3 or the indicated f4, or take the queen](docs/boards/share-source.svg) |
+
+The defender needs an answer to **all 22** legal moves here, including
+5.gxh4, which takes the queen. This makes the exit a risky assumption.
+The material filter rejects it. But if the defense exists, its replies
+to 5.f3 and 5.f4 also answer the forced blocks above.
+
+| After the forced 5.g3 with the pawn on f4 | After 5.f4 from the independent exit |
+| --- | --- |
+| ![Black to move, clock zero, no en passant target](docs/boards/share-block.svg) | ![Black to move, clock zero, raw en passant target f3](docs/boards/share-push.svg) |
+
+Both are first occurrences with all castling rights. No black pawn
+can capture on f3, so the different raw en passant fields give the
+same repetition key. In the single-step case neither line has a target.
+
+| Reversing colors, only 5...g6 answers the check | From the other exit, Black can play 5...f5 |
+| --- | --- |
+| ![After 1.e3 a6 2.e4 b5 3.Nc3 f5 4.Bxb5 Bb7 5.Qh5+, clock two](docs/boards/share-f5.svg) | ![After 1.e3 a6 2.e4 b5 3.Nc3 Bb7 4.Qh5 g6 5.Bxb5, clock zero](docs/boards/share-mirror.svg) |
+
+Here the double push leaves f6 as an unusable target. The
+[example theorem](SolveChess/Reflect/ShareExample.lean) proves
+reachability and equality of the game values in **both move orders**
+for each pawn advance. It compares the checked position **before**
+the forced block with the other position **after** the pawn advance.
+It does not determine the common value.
+
+**What the checker requires.** For each attack the defender can
+mate, play into a listed row at an adequate clock, or use a reply
+required by an independent exit. The last option checks a legal
+attack at that exit, equality of repetition keys after the attacks,
+and a source clock at most the local clock after the moves. The
+[proof](SolveChess/Reflect/Share.lean) stays below clock 99 on
+both turns of the source line. This rules out relying on a claim
+by intended move in place of a reply. A derived row cannot supply
+this kind of evidence, which prevents a circular justification.
+
+The [search](checks/share.cpp) removes requests one at a time.
+If a move loses its last reply, the parent row can no longer be
+used. Follow these losses back through the table and undo the
+change if it costs a required row. The revised search tries 16
+orders. We have no proof of optimality. The previous minimum
+counts keys after explicit fourth replies with fixed earlier rows.
+Here an independent proof can supply a reply before we name its
+destination, so that minimum does not count independent proofs.
+
+In the smaller revised plan, 48,603 attacks have direct replies
+and 881 share replies at 644 distinct keys. Of those 881, the raw
+en passant field differs in 435 and the source clock is earlier
+in 376. The groups overlap. **361 independent exits** still fail
+the material screen. The material-filtered plan has no such flags
+and shares replies for 778 attacks. The revised plans have 18,725
+independent keys in common, all with matching clocks.
+
+The [compiled Lean checker](Share.lean) replays both original books
+with `Develop.check`, including the timing test, and checks the paired
+histories of the exits. None of the four reduced tables passes that
+test with shared attacks switched off. Keep the original books for
+finite deadlines. For the full game, the checker instead runs
+`roots` and `Share.check`, plus `Share.preserves` for the fixed plans.
+The [independent replay](checks/share.py) checks the replies and
+both histories of each shared attack. Lean's kernel checks the
+general theorems and the example above. The large table runs use
+compiled code.
+
+Given a valid full-game continuation bound for the remaining pairs,
+`Share.finish` constructs both players. In the other direction,
+`Share.decisive` says that a decisive opening would require at least
+one retained pair where White wins on the direct line and Black wins
+on the reversed line. Finite mate tests cannot supply that bound.
+
+To reproduce, generate the two books and the circuit results below.
+
+```sh
+lake build share SolveChess.Reflect.ShareExample --wfail
+lake env lean -j1 -M2048 -DwarningAsError=true checks/Share.lean
+g++ -std=c++20 -O3 -Wall -Wextra -Werror checks/share.cpp -o .lake/share
+for mode in queen queen-material; do
+  base=".lake/$mode"
+  .lake/share "$base-joint-book.tsv" "$base-circuits.tsv" "$base-fixed.plan" "$base-revised.plan"
+  lake exe share "$base-joint-book.tsv" "$base-fixed.plan" "$base-fixed.tsv" \
+    "$base-revised.plan" "$base-revised.tsv"
+done
+uv run checks/share.py .lake > .lake/shared-moves.tsv
 ```
 
 #### Can repeated checks close an opening exit?

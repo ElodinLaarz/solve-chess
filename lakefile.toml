@@ -36,3 +36,7 @@ root = "Covers"
 [[lean_exe]]
 name = "counterChecks"
 root = "checks.Counter"
+
+[[lean_exe]]
+name = "share"
+root = "Share"

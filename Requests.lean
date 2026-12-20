@@ -92,19 +92,19 @@ private def checkReplies (file : String) (split : Option (Fin 8) := none)
     IO.println s!"Against {side}, checked {rows.size} internal positions with {leaves.size} exits"
 
 open SolveChess.Reflect.Split.Develop in
-private def playLine (book : Book) (attacker : Color) (line : List String) : IO Unit := do
+private def playLine (book : Book) (extra : Nat) (attacker : Color) (line : List String) : IO Unit := do
   let mut s := initialState
   let mut played := #[]
   for token in line do
-    if s.history.length ≥ endLength book 4 attacker then
-      throw (IO.userError "The eight-turn defense has ended")
+    if s.history.length ≥ endLength book extra attacker then
+      throw (IO.userError s!"The {1 + book.rounds + extra}-turn defense has ended")
     let moves := fastLegalMoves s.position
     let m ← if s.position.sideToMove == attacker then do
         let some m := moves.find? (fun m => uci m == token) |
           throw (IO.userError s!"Illegal attack {token} after {String.intercalate " " played.toList}")
         pure m
       else do
-        let .move m := play book 4 attacker s |
+        let .move m := play book extra attacker s |
           throw (IO.userError "No defensive move in this position")
         unless moves.contains m do throw (IO.userError "Illegal defensive move")
         unless token == "?" || token == uci m do
@@ -125,9 +125,16 @@ private def checkDevelop (file : String) (args : List String) : IO Unit := do
     let ps := Finish.collect Finish.cases
     let rest := Finish.remaining ps book.exits
     IO.println s!"Counterattacks cover {book.exits.entries.size - rest.length} pairs, {rest.length} remaining"
-  | "--play" :: "black" :: line => playLine book .white line
-  | "--play" :: "white" :: line => playLine book .black line
-  | _ => throw (IO.userError "Expected --remaining or --play white|black followed by UCI moves and ? for replies")
+  | option :: color :: line =>
+    let extra ← match option with
+      | "--play" => pure 4
+      | "--play-nine" => pure 5
+      | _ => throw (IO.userError "Expected --play or --play-nine")
+    match color with
+    | "black" => playLine book extra .white line
+    | "white" => playLine book extra .black line
+    | _ => throw (IO.userError "Expected white or black for the defender")
+  | _ => throw (IO.userError "Expected --remaining or --play[-nine] white|black followed by UCI moves and ? for replies")
 
 open SolveChess.Reflect.Split.Develop in
 private def protect (file : String) (attacker : Color) (tokens : List String) : IO Unit := do

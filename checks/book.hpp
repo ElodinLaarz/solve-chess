@@ -82,7 +82,7 @@ inline bool balanced(const Board &b) {
 inline bool mate(const Board &q) {
     return q.check() && !q.any([](Move, const Board &) { return true; });
 }
-Table attacks(const Table &t, int n) {
+inline Table attacks(const Table &t, int n) {
     Table a;
     for (auto &[k, r] : t)
         if (r.plies() == 2 * n) {

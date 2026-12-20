@@ -169,7 +169,7 @@ jobs:
         with:
           auto-config: false
           build: true
-          build-args: SolveChess.Reflect.FinishFirst SolveChess.Reflect.BlockData SolveChess.Reflect.CoverExample requests combine covers --wfail
+          build-args: SolveChess.Reflect.FinishFirst SolveChess.Reflect.BlockData SolveChess.Reflect.CoverExample requests combine covers share SolveChess.Reflect.ShareExample --wfail
       - name: Rediscover the exits and the earlier counterattacks
         run: |
           python3 -m venv "$RUNNER_TEMP/finish-tests"
@@ -346,6 +346,40 @@ jobs:
           "${play[@]}"
           if "${play[@]}" f3g3; then exit 1; fi
           if "$exe" --circuits --play "${start[@]}" f3f1 '?'; then exit 1; fi
+      - name: Check shared replies in the fixed and revised books
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/share.cpp -o .lake/share
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Share.lean
+          for mode in queen queen-material; do
+            base=".lake/$mode"
+            .lake/share "$base-joint-book.tsv" "$base-circuits.tsv" "$base-fixed.plan" "$base-revised.plan"
+            .lake/build/bin/share "$base-joint-book.tsv" "$base-fixed.plan" "$base-fixed.tsv" \
+              "$base-revised.plan" "$base-revised.tsv" > "$base-share.log"
+          done
+          grep -Fx 'Fixed keeps 2 checked defenses and 19743 outstanding pairs' .lake/queen-share.log
+          grep -Fx 'Revised keeps 2 checked defenses and 19089 outstanding pairs' .lake/queen-share.log
+          grep -Fx 'Fixed keeps 2 checked defenses and 20117 outstanding pairs' .lake/queen-material-share.log
+          grep -Fx 'Revised keeps 2 checked defenses and 19537 outstanding pairs' .lake/queen-material-share.log
+          "$py" checks/share.py .lake > .lake/shared-moves.tsv
+          test "$(wc -l < .lake/shared-moves.tsv)" = 2838
+      - name: Compare the first two plies and play both nine-turn defenses
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          book=.lake/queen-material-joint-book.tsv
+          awk '$2 == "exit"' .lake/queen-joint-book.tsv "$book" | sort -u > .lake/ninth.tsv
+          test "$(wc -l < .lake/ninth.tsv)" = 20523
+          .lake/rush --audit .lake/ninth.tsv > .lake/ninth-audit.txt
+          "$py" checks/rush.py .lake/ninth.tsv .lake/ninth-audit.txt --allow-material-loss
+          .lake/build/bin/requests --develop "$book" --play-nine black \
+            a2a3 '?' b2b4 '?' f2f4 '?' c1b2 '?' g2g3 '?' g3h4 '?' d2d3 '?' e2e3 '?' g1f3 '?'
+          .lake/build/bin/requests --develop "$book" --play-nine white \
+            '?' a7a6 '?' b7b5 '?' f7f5 '?' c8b7 '?' g7g6 '?' g6h5 '?' a6a5 '?' e7e6 '?' g8f6 '?'
+      - name: Search all five further attacks from every original exit
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          split -l 500 .lake/ninth.tsv .lake/ninth-part-
+          printf '%s\n' .lake/ninth-part-* | xargs -n 1 -P 3 .lake/rush 5
 
   tempo:
     runs-on: ubuntu-latest

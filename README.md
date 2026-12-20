@@ -24,6 +24,13 @@ the pawn move over two turns, then reverses ranks and colors. Lean
 proves the equivalence on all eight files. Whether any file works
 for the whole game remains open.
 
+**[Can two exits share a defense after the attack?](ROADMAP.md#can-two-exits-share-a-defense-after-the-attack)**
+A defense for **19,089 independent pairs** would suffice. Keeping all
+earlier positions gives 19,743. Changing replies avoids 668 exits
+and lets us derive 35 from other positions. The smaller plan still
+has 361 material warnings. Keeping the material filter instead leaves
+**19,537** pairs. These are conditional reductions of the proof.
+
 **[Can repeated checks close an opening exit?](ROADMAP.md#can-repeated-checks-close-an-opening-exit)**
 With both books unchanged, Lean proves defenses for two more
 pairs, leaving **19,792 open pairs** in the smaller book. The
@@ -59,12 +66,12 @@ Replaying the positions before and after each defending move in
 both colors gives **2,360 live positions with a forced win** and
 920 checkmates. The starting position remains open.
 
-**[The finite search reaches the eighth attack.](ROADMAP.md#how-far-does-the-e-file-defense-hold)**
-The compiled opening checker covers every attack through four
-replies. A separate search found no forced mate in four at any
-remaining exit. Lean proves that these two checks suffice for the
-eight-turn guarantee and supplies the player for each color.
-Kernel replay of the whole calculation remains open.
+**[The finite search reaches the ninth attack.](ROADMAP.md#how-far-does-the-e-file-defense-hold)**
+The original timed books cover four replies. The search found no
+forced mate within five further attacks at any of their 20,523
+distinct exits. Lean proves that the checks suffice and supplies
+the players for both colors. The large computations still need
+kernel replay.
 
 **[A forced win must allow three moves without check in the first four turns.](ROADMAP.md#how-often-must-a-winning-player-stop-giving-check)**
 Lean proves this from move one for either color. On some legal line

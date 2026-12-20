@@ -216,4 +216,18 @@ theorem guards (ok : check b = true) (extra : HoldsExits b r) (c : Color) :
     · exact readyRoot ok r choice.1 choice.2.2.2
     · rfl
 
+/-- Both ninth-turn conclusions use the same timed table and exit test.
+    A full-game sharing plan need not preserve these turn numbers. -/
+theorem ninth (ok : check b = true) (size : b.rounds = 3) (extra : HoldsExits b 5)
+    (c : Color) :
+    Guards c (play b 5 c) (if c = .white then 18 else 19) initialState ∧
+    ∀ g : Strategy c, ¬ ForcesBy c g initialState (if c = .white then 18 else 19) := by
+  constructor
+  · have h := guards ok extra c
+    rw [size] at h
+    cases c <;> exact h
+  intro g win
+  obtain ⟨e, mem, yes⟩ := opening (r := 5) ok win (by rw [size]; split <;> decide)
+  exact Bool.false_ne_true ((extra e mem).symm.trans yes)
+
 end SolveChess.Reflect.Split.Develop
