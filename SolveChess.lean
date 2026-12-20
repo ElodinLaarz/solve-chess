@@ -60,6 +60,8 @@ import SolveChess.SparseBands
 import SolveChess.Duel
 import SolveChess.Duel.Route
 import SolveChess.Replay
+import SolveChess.ReplayParts
+import SolveChess.Reflect.ReplayParts
 import SolveChess.ReplayExamples
 
 /-!
@@ -182,6 +184,8 @@ tournament procedures):
 - `SolveChess.Duel.Proof` checks both defenses in a separate build.
 - `SolveChess.Replay` stores a certificate as a search tree of position codes that the
   kernel can check entry by entry.
+- `SolveChess.ReplayParts` links separately checked defenses, including circular dependencies.
+- `SolveChess.Reflect.ReplayParts` applies the linked strategies at both opening histories.
 - `SolveChess.ReplayExamples` replays the queen ending from trees and rejects damaged copies.
 - `SolveChess.Examples`: Executable strategies with proofs for a mate in one and a draw,
   plus checks for special moves, automatic endings, and draw claims.

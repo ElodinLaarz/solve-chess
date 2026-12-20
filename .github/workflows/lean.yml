@@ -443,12 +443,27 @@ jobs:
       - name: Combine opening replies and replay the remaining histories
         if: github.event_name == 'workflow_dispatch'
         run: bash checks/family.sh "$RUNNER_TEMP/finish-tests/bin/python"
+      - name: Link the separately checked defenses at both opening histories
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            bash checks/loops.sh "$py" .lake/fold-final.tsv
+          else
+            bash checks/loops.sh "$py"
+          fi
       - name: Publish the outstanding paired requests and their clocks
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: paired-requests
           path: .lake/fold-final.tsv
+          if-no-files-found: error
+      - name: Publish the requests left after the four independent defenses
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: remaining-requests
+          path: .lake/loops/remaining.tsv
           if-no-files-found: error
       - name: Replay all fifth-move proofs in the kernel
         if: github.event_name == 'workflow_dispatch'

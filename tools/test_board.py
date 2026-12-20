@@ -74,8 +74,14 @@ class Boards(unittest.TestCase):
         queen_exit = "Na3 e5 g4 Bb4 Bg2 Qh4".split()
         threat = "Nf3 e5 Nxe5 Bb4 Ng4 Qh4 Nf6+ Nxf6 g4".split()
         threat_split = "e3 Nf6 e4 Nxe4 Bb5 Ng5 Qh5 Nf3+ Nxf3 g5".split()
+        loop = "c3 e5 Qa4 Nc6 d3 Bc5 Bg5 Qxg5 c4".split()
+        first = loop + "Qc1+ Qd1 Bb4+ Nc3 Bxc3+ bxc3 Qxc3+ Qd2 Qxa1+".split()
         checked = set()
         for name, fen, moves, arrow in [
+            ("loop-direct", None, loop, "Qc1+"),
+            ("loop-split", None, "e3 c6 e4 Qa5 Nc3 d6 Bc4 Bg4 Qxg4 c5".split(), "Qc8+"),
+            ("loop-first", None, first, "Qd1"),
+            ("loop-again", None, first + "Qd1 Qc3+ Qd2 Qa1+".split(), "Qd1"),
             ("family-push", None, "e3 e5 b4 Bxb4 Ke2 Nc6 Kf3 e4+ Kf4".split(), "d5"),
             ("family-split", None, "e3 e6 e4 b5 Bxb5 Ke7 Nc3 Kf6 e5+ Kf5".split(), "d4"),
             ("return-earlier", None, queen_exit + ["Kf1", "Qxg4"], None),

@@ -28,9 +28,10 @@ for the whole game remains open.
 
 **[Can fifth replies share a continuation?](ROADMAP.md#can-fifth-replies-share-a-continuation)**
 The combined book leaves 212,664 requests for a defense. Sharing
-replies and reusing answers leaves **156,810**. Some now require
-covering every opposing move. Finding a full-game defense for all
-of them would settle the opening as a draw.
+replies and reusing answers leaves 156,810. [Four new defenses](checks/loops.md)
+bring that to **156,806** without changing the book. Some requests require
+covering every opposing move. Finding a full-game defense for all of
+them would settle the opening as a draw.
 
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the
