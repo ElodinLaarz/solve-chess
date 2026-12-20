@@ -14,8 +14,10 @@ remains unknown. Lean proves we can split the search at every pawn move
 or capture. A win needs one set of positions that the attacker can keep
 reaching until mate. A draw needs two defenses that keep reaching safe
 positions or end the game without losing. We can already play from
-checked tables. The open problem is finding a compact proof that covers
-the opening and every required reply.
+checked tables. Lean's kernel now [replays the certificates](#certificates-the-kernel-replays)
+for six small starts, up to a draw with two pawns on each side. The
+open problem is finding a compact proof that covers the opening and
+every required reply.
 
 **[One defense could settle both colors.](ROADMAP.md#can-one-defense-cover-both-colors)**
 If Black can draw or win after answering every first move with the
@@ -323,6 +325,11 @@ returns a complete draw.
 
 `lake exe endings P` solves the pawn ending with every promotion and
 checks all 1,953,019 positions with [`Table.exactEntryOk`](SolveChess/Exact.lean).
+`lake exe endings --from "4k3/3p4/8/8/8/8/3P4/4K3 w"` solves the
+2,996,852 positions play can reach from a start with a pawn on each side.
+Add `--win-for white` or `--hold-for black` to [search for one side's
+proof alone](BOUNDS.md#searching-for-one-side-alone), which reaches
+starts the full walk cannot list.
 [Every three-piece ending](BOUNDS.md#every-three-piece-ending) passes,
 with castling rights included. `Table.exact_ok` proves that an accepted
 table gives the exact last winning clock. `Table.solveLone` turns a
@@ -339,6 +346,43 @@ Either player could have chosen other moves along the way.
 Run `lake build SolveChess.Duel.Proof --wfail` to check both defenses
 and play the first two moves. This separate build takes several minutes.
 The faster `lake exe endings check-duel` tests the data in compiled code.
+
+### Certificates the kernel replays
+
+`lake exe endings --export` writes the certificate for one start as Lean
+modules. [`Replay`](SolveChess/Replay.lean) stores each position as one
+number in a search tree of bounds and proves that a tree whose entries
+all pass gives valid bounds everywhere. The kernel checks every entry.
+No compiled check is trusted.
+
+| Start | Result | Entries |
+| --- | --- | ---: |
+| Ke1 and Pa4 against Ka8, Black to move | [Draw](Certs/Corner.lean) at every clock and after every history | 183 |
+| Ke1 and Pd2 against Ke8, White to move | [White wins](Certs/DPawn.lean) at clock zero | 5,658 |
+| Ke1 and Pd2 against Ke8 and Pd7, White to move | [Draw](Certs/TwoPawn.lean) at every clock and after every history | 5,967 |
+| Ke1 and Pd2 against Ke8 and Pe7, White to move | [Draw](Certs/Adjacent.lean) at every clock and after every history | 4,391 |
+| Ke1, Pd2 and Pe2 against Ke8 and Pd7, White to move | [White wins](Certs/ThreePawn.lean) at clock zero | 90,403 |
+| Ke1, Pd2 and Pe2 against Ke8, Pd7 and Pe7, White to move | [Draw](Certs/FourPawn.lean) at every clock and after every history | 149,034 |
+
+```lean
+import Certs.TwoPawn
+open SolveChess Certs.TwoPawn
+
+example (clock : Nat) (history : List PositionKey) :
+    (solution clock history).outcome = .draw := rfl
+```
+
+From the third start on both sides can promote, so [neither guarantee](BOUNDS.md#a-pawn-on-each-side)
+comes from the lone-king rule alone. In the last three the pawns can
+capture and pass each other. Their certificates come from [searches for
+one side's proof alone](BOUNDS.md#searching-for-one-side-alone). These
+are specified starts. Nothing here says the ordinary opening can reach
+them.
+
+Run `lake build Certs` to replay the first four. It takes under 10
+minutes on 24 threads and about 1 GB for each thread.
+`lake build Certs.ThreePawn` took 68 minutes and
+`lake build Certs.FourPawn` took 42.
 
 ### Defensive certificates
 
@@ -440,6 +484,8 @@ complete draw for every position in the family.
 | [Duel](SolveChess/Duel.lean) and [Duel.Proof](SolveChess/Duel/Proof.lean) | A two-pawn draw and playable defenses, including after [legal exchanges from the opening](SolveChess/Duel/Route.lean) |
 | [TableIndex](SolveChess/TableIndex.lean) | A hash index for tables that needs no proof |
 | [FastMoves](SolveChess/FastMoves.lean) | A faster legal move generator proved to list the reference moves once each, in another order |
+| [Replay](SolveChess/Replay.lean) | Certificates as search trees of position codes, with entry checks the kernel can run and their soundness |
+| [ReplayExamples](SolveChess/ReplayExamples.lean) | The queen ending replayed from trees, and four damaged trees that are rejected |
 | [Examples](SolveChess/Examples.lean) | Verified mate and draw strategies, move counts, castling, en passant, promotions, stalemate, dead positions, and draw rules |
 
 Run the proofs and examples with the pinned Lean toolchain. The project

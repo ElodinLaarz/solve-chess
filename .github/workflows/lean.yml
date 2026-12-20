@@ -534,6 +534,11 @@ jobs:
           lake env lean -j1 -M2048 -DwarningAsError=true .lake/opening-proof.lean
       # The two starts exercise certificate extraction for a win and for a defense.
       - run: lake exe endings Q --start "8/8/8/5k2/8/8/1Q6/K7 w" --start "7K/8/8/8/8/8/1Qk5/8 b"
+      # The same win, with the family listed by walking from the start.
+      - run: lake exe endings --from "8/8/8/5k2/8/8/1Q6/K7 w"
+      # An export leaves other files alone, fails when its search finds no
+      # certificate, and writes modules that build.
+      - run: python3 checks/test_export.py -v
       - if: github.event_name == 'workflow_dispatch'
         run: |
           lake exe endings P --start "k7/8/8/8/P7/8/8/4K3 b" --rows > .lake/pawn-rows.tsv
@@ -546,3 +551,18 @@ jobs:
           grep '^row+rules' .lake/grouped.tsv | sort > .lake/grouped.sorted
           diff -q .lake/small.sorted .lake/grouped.sorted
           lake exe planChecks --deep
+
+  certificates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: false
+          build: true
+          build-args: --wfail
+      # The kernel replays every entry of the four small certificates.
+      - run: lake build Certs --wfail

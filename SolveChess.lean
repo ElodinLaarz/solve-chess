@@ -59,6 +59,8 @@ import SolveChess.Bands
 import SolveChess.SparseBands
 import SolveChess.Duel
 import SolveChess.Duel.Route
+import SolveChess.Replay
+import SolveChess.ReplayExamples
 
 /-!
 # SolveChess: A Lean 4 Formalization of Weakly Solving Chess
@@ -178,6 +180,9 @@ tournament procedures):
 - `SolveChess.Duel` stores both defenses for the two-pawn start.
 - `SolveChess.Duel.Route` replays legal exchanges from the opening to the two-pawn game.
 - `SolveChess.Duel.Proof` checks both defenses in a separate build.
+- `SolveChess.Replay` stores a certificate as a search tree of position codes that the
+  kernel can check entry by entry.
+- `SolveChess.ReplayExamples` replays the queen ending from trees and rejects damaged copies.
 - `SolveChess.Examples`: Executable strategies with proofs for a mate in one and a draw,
   plus checks for special moves, automatic endings, and draw claims.
 -/

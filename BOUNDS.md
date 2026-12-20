@@ -9,6 +9,11 @@ table. The strategies read the table and never search.
 The opening outcome remains unknown. This changes what a proof of it
 would look like. It would be a table and a pass over that table.
 
+Six small starts now have results that pass that check [inside Lean's
+kernel](#replaying-a-certificate-in-the-kernel). They include a win with
+two pawns against one and a draw with two pawns on each side, both found
+by [searching for one side alone](#searching-for-one-side-alone).
+
 ## What the search could not do
 
 [`Frozen.wins`](SolveChess/Frozen.lean) settles a position by exploring
@@ -314,6 +319,254 @@ a promotion to a bishop or knight, because the checker has no rule yet
 for those dead positions. The [corner table](PLAN.md#calibrate-the-checker-on-the-corner-defense)
 covers the whole family with 1,910 rows. One start needs 251.
 
+### Smaller certificates
+
+**The first accepted move is rarely the cheapest.** Each run also extracts
+a second certificate from the same solved table and checks it as a table
+of its own.
+
+- **A defense stops at the lone-king rule.** Where the attacker has only
+  a king, the [rule](#rules-beside-tables) gives the bound and the
+  certificate needs no entry. The check reads the table beside the rule.
+- **The holder prefers what is already covered.** Among its accepted
+  moves it takes a position the rule covers, then one the certificate
+  already lists, then the one with the lowest score.
+- **The score counts entries a few plies ahead.** The holder's own turn
+  takes the cheapest move and the other turn adds every reply. The run
+  tries the score 0, 1, 2, 3, 4, 6 and 8 plies deep and keeps the
+  smallest certificate.
+
+| Start | First accepted move | Second certificate |
+| --- | ---: | ---: |
+| Ke1 and Pd2 against Ke8, White to move, a win | 5,658 | 5,794 |
+| Ke1 and Pa4 against Ka8, Black to move, a draw | 251 | 183 |
+| [A pawn each](#a-pawn-on-each-side), White attacking | 283,540 | 3,919 |
+| A pawn each, Black attacking | 305,747 | 2,048 |
+
+The walk did not improve on the win. For the defenses it cut the entries
+by 27% with one pawn and about 99% with two. **No size here is known to
+be minimal.** The best depth differs from start to start, and the sizes
+at the seven depths range from 2,048 to 16,821 for one table.
+
+**The choice of move saved far more than the rule.** Each run also
+reports the two ideas apart, as walks that were not checked as tables.
+
+| Two-pawn start | White attacking | Black attacking |
+| --- | ---: | ---: |
+| First accepted move | 283,540 | 305,747 |
+| The same moves, stopping at the rule | 279,816 | 296,379 |
+| Preferring covered positions, without the rule | 10,203 | 9,169 |
+| Both, as checked | 3,919 | 2,048 |
+
+With the moves of the first certificate the rule removes 1% to 3% of
+the entries. A better choice of move removes about 97% with no rule.
+The rule then cuts what is left by a factor of 2.6 to 4.5.
+
+### A pawn on each side
+
+`lake exe endings --from` takes a start in place of a list of pieces. It
+lists every position play can reach from that start and solves the list
+for each attacker. The walk follows every legal move and stops only where
+no legal move exists or nonadjacent kings stand alone, so the family is
+closed by construction.
+
+![White to move with king e1 and pawn d2 against king e8 and pawn d7, at clock 0.](docs/boards/pawn-duel.svg)
+
+Kings stand on e1 and e8 and pawns on d2 and d7. White is to move at
+clock zero and no position has occurred before. **The start is a draw.**
+Neither side wins at any clock.
+
+- **The pawns block each other.** Neither pawn can pass the other on the
+  d-file, and no capture can move one off it. A pawn promotes only after
+  a king has taken the other pawn. Play therefore never reaches four
+  pieces with a promoted piece. The walk lists 2,996,852 positions, made
+  up of the pawn ending, both one-pawn families and bare kings.
+- **Both exact tables pass.** For each attacker the check accepts all
+  2,996,852 entries, with 350,744 wins to move, 420,614 wins with the
+  defender to move and 580 mates. The two colors agree on every count.
+  The start has bound zero for both.
+- **Both defenses are checked.** Black's defense against White needs
+  3,919 entries beside the lone-king rule and White's defense against
+  Black needs 2,048. The first accepted move would need 283,540 and
+  305,747.
+- **N is 1,735,234.** That is the count of keys reachable before the game
+  ends on the board, by the same convention as above. The two smaller
+  certificates together hold 5,967 entries, so `log C / log N` is 0.60.
+
+This start can no longer lean on the lone-king rule for a whole side.
+Each side must stop the other from winning a pawn and promoting, so each
+defense needs a table of its own.
+
+| Measurement | One pawn, a draw | A pawn each, a draw |
+| --- | ---: | ---: |
+| Pieces | 3 | 4 |
+| Keys reachable before the game ends, N | 805,449 | 1,735,234 |
+| Entries in both defenses, C | 183 | 5,967 |
+| log C / log N | 0.38 | 0.60 |
+
+From one draw to the other `N` doubles and `C` grows 33 times, so
+`log(C₂/C₁) / log(N₂/N₁) = 4.5`. **This compares two draws and is not a
+step of the plan.** The corner draw is a separate benchmark, with Black
+to move and the pawn on a4, and the two starts differ in more than size.
+
+The [plan's first step](PLAN.md#which-experiments-could-change-the-plan)
+adds Black's d-pawn to the [one-pawn win](#from-a-start-to-a-certificate).
+From that win to this draw `N` grows 2.12 times and `C` grows from 5,658
+to 5,967. That gives 0.07, below the 0.20 at which the plan would stop
+scaling explicit tables after two such steps. Every `N` here counts keys
+in the position graph. It is an upper bound on what legal games reach
+and not an exact count, so both figures are proxies for the plan's test.
+
+### Searching for one side alone
+
+Add White's e-pawn and the pawns can capture and pass each other. Both
+sides can then promote with pawns still on the board.
+
+![White to move with king e1 and pawns d2 and e2 against king e8 and pawn d7, at clock 0.](docs/boards/pawn-two-one.svg)
+
+White is to move at clock zero and no position has occurred before.
+**The walk that solved the two-pawn start does not finish here.** It had
+listed 6,016,498 positions 18 plies from the start when it reached its
+limit, and the last full ply had added 2,401,794.
+
+**A proof for one side needs less than the whole game.** The side that
+holds the proof may give up moves and positions. The other side keeps
+every legal move. `--win-for white` searches for White's win alone.
+
+- **White gives up moves.** It never underpromotes and never makes a
+  second queen.
+- **White gives up positions.** Where White has only a king, or Black
+  has a piece other than its king and pawns, the position counts as bound
+  zero and the search does not go on from it.
+
+Giving up can only lower the bounds the search finds, so every positive
+bound is still a lower bound. Had the start come out at zero, the search
+would have said nothing about the result. The [check of the certificate](#two-kinds-of-bound)
+is the one used everywhere else. It tests each entry against every legal
+reply by Black, promotions included.
+
+**White wins.** The start has bound 150, so White wins at every clock
+below 150 when the game begins there.
+
+- The search covers 18,650,419 positions and 210,077,890 moves, up to 45
+  plies from the start. 14,708,928 positions have a positive bound.
+- The certificate has 90,403 entries and passes the reference conditions
+  as a table of its own. The seven score depths gave 130,988, 165,189,
+  165,189, 96,839, 95,455, 98,560 and 90,403 entries.
+- The search took about 12 minutes on 24 threads and committed 13 GB.
+  Each position is kept as the one number of its key, about 80 bytes in
+  place of about 650 for a board stored as data.
+
+The same search was run on starts with known results.
+
+| Start, White to move | Two-sided result | Search for White's win | Positions searched | Entries |
+| --- | --- | --- | ---: | ---: |
+| Ke1 and Pd2 against Ke8 | White wins below clock 92 | Win below clock 92 | 413,301 | 5,794 |
+| Ke1 and Pd2 against Ke8 and Pd7 | Draw | No win found | 511,528 | |
+| Ke1, Pd2 and Pe2 against Ke8 | Not run | Win below clock 150 | 4,860,256 | 13,794 |
+| Ke1, Pd2 and Pe2 against Ke8 and Pd7 | Did not finish | Win below clock 150 | 18,650,419 | 90,403 |
+
+It reproduces the bound of the one-pawn win and finds nothing in the
+draw.
+
+**A defense can give up too.** `--hold-for black` searches for Black's
+defense against White. Here the defender is the one that gives up.
+
+- **Black never promotes.**
+- **Black gives up positions.** Where White has a piece other than its
+  king and pawns, the position counts as won for White at every clock.
+- **White keeps every legal move.** Where White has only a king the
+  [lone-king rule](#rules-beside-tables) gives zero and the search stops.
+
+Giving up can only raise the bounds the search finds, so each is still an
+upper bound. A start that comes out at zero has a defense that never
+promotes and never lets the attacker promote. A start that comes out
+above zero says nothing about the result.
+
+| Pawns on neighboring files | Two pawns each |
+| --- | --- |
+| ![White to move with king e1 and pawn d2 against king e8 and pawn e7, at clock 0.](docs/boards/pawn-adjacent.svg) | ![White to move with king e1 and pawns d2 and e2 against king e8 and pawns d7 and e7, at clock 0.](docs/boards/pawn-four.svg) |
+
+Both boards show White to move at clock zero with one occurrence. On the
+left each pawn can capture the other or run past it. On the right all
+four pawns can.
+
+| Start, White to move | Positions searched | Entries against White | Entries against Black |
+| --- | ---: | ---: | ---: |
+| Ke1 and Pd2 against Ke8 and Pd7 | 152,874 | 3,919 | 2,048 |
+| Ke1 and Pd2 against Ke8 and Pe7 | 436,232 | 3,436 | 955 |
+| Ke1, Pd2 and Pe2 against Ke8, Pd7 and Pe7 | 9,577,550 | 98,766 | 50,268 |
+
+**All three are draws.** Both searches of each start come out at zero,
+and each certificate passes the reference conditions beside the
+lone-king rule.
+
+- **The first row repeats the two-pawn draw.** The [walk above](#a-pawn-on-each-side)
+  listed 2,996,852 positions in about six minutes. Each of these searches
+  lists 152,874 in about 4 seconds. The two certificates it writes match
+  the earlier ones entry for entry.
+- **The second row took about 8 seconds a side.** Its searches follow
+  2,255,676 moves each.
+- **The third row took about 4 minutes a side** on 24 threads. Its
+  searches follow 54,519,498 moves each. The seven score depths gave
+  235,188, 300,432, 229,144, 183,978, 143,567, 115,887 and 98,766 entries
+  against White. Against Black they gave 375,187, 507,911, 451,670,
+  121,684, 79,345, 54,773 and 50,268.
+
+**A search can list less than the walk.** `--hold-for black --lazy` keeps
+one move for the defender at each position and follows every move of the
+attacker. A position is lost once the attacker has mated or can promote
+there, once the attacker can move to a lost position, or once every move
+of the defender leads to one. The defender then takes its next move. The
+search ends when every position play can reach under the chosen moves
+has been looked at and none is lost. Those positions, each with bound
+zero, are the certificate, and its check is the one above. A poor order
+of moves costs time and never soundness.
+
+The defender gives up in two more cases here, each with the attacker to
+move. It gives up when it has fewer pawns. It gives up when a pawn of the
+attacker has a clear file, no pawn guards its way and the king is too far
+to stop it.
+
+| Start, White to move | Listed by the walk | Listed by this search | Entries it finds | Entries from the walk |
+| --- | ---: | ---: | ---: | ---: |
+| Ke1 and Pd2 against Ke8 and Pd7 | 152,874 | 40,564 and 43,951 | 9,459 and 10,616 | 3,919 and 2,048 |
+| Ke1 and Pd2 against Ke8 and Pe7 | 436,232 | 15,225 and 9,175 | 3,807 and 2,230 | 3,436 and 955 |
+| Ke1, Pd2 and Pe2 against Ke8, Pd7 and Pe7 | 9,577,550 | 1,020,576 and 1,468,578 | 190,444 and 278,780 | 98,766 and 50,268 |
+
+Each pair gives the search against White and then the one against Black.
+Every certificate in the table passes the reference conditions. The
+kernel has replayed only those from the walk. On the six-piece start
+this search lists six to nine times fewer positions than the walk. Its
+certificates are larger, because it keeps the first defense it finds. It
+runs on one thread and took 3 to 4 minutes for each side there.
+
+![White to move with king e1 and pawns c2, d2 and e2 against king e8 and pawns c7, d7 and e7, at clock 0.](docs/boards/pawn-six.svg)
+
+The board shows White to move at clock zero with one occurrence, no
+castling rights and no en passant target.
+
+**Three pawns each is not done.** With the c-pawns added the start has
+eight pieces, and this search has not finished it. Its longest run
+stopped with an out of memory error after 49 minutes. By its last
+report it had listed 16,187,816 positions and looked at 12,000,000, of
+which 6,694,421 were lost. The process had committed far more memory
+than it used. Setting
+every table to its full size at the start cut that excess on the
+six-piece start from 5.3 GB to 0.2 GB. It did not on this one, where a
+later run had committed 22 GB with 1.6 GB in use after 4 million
+positions. Nothing is known about this start.
+
+**The positions searched are not `N`.** `N` counts the keys play can
+reach from the start. Nobody has counted it for the starts whose full
+walk was never run or did not finish, so the growth test of
+[the plan](PLAN.md#which-experiments-could-change-the-plan) cannot be
+applied to these steps. Within the searches themselves, from the
+one-pawn win to the three-pawn win the positions grow 45 times and the
+entries 16 times, an exponent of 0.72. From the two-pawn draw to the
+four-pawn draw the positions grow 63 times and the entries 25 times, an
+exponent of 0.78.
+
 ### How one pass suffices
 
 The reference conditions ask whether the attacker has mated after each
@@ -463,19 +716,136 @@ replies. The final check asks whether both combined bounds apply at
 the target clock and rules out checkmate there. An empty new table
 can pass its local checks while leaving the target uncovered.
 
+## Replaying a certificate in the kernel
+
+**The results for six starts are now theorems with no compiled check
+behind them.** Add `--export DIR` to a run with one start and it writes
+the smallest certificate that run checked as Lean modules. [`Replay`](SolveChess/Replay.lean)
+gives the format and proves it sound.
+
+**An export changes only its own modules.** The folder's path below the
+package root gives the module name, so `./Certs/TwoPawn` and
+`Certs/TwoPawn` are one export. Before it writes anything, the export
+stops if the side's module or its folder holds a file that an earlier
+export did not write. It then replaces its modules and removes the ones
+the new certificate no longer needs. A search that finds no certificate
+fails and leaves the folder as it was.
+
+- **One number per position.** `keyCode` writes the board in base 16 and
+  puts the turn, the castling rights and the en passant square in the
+  low bits. `keyCode_inj` proves that two keys with one number are equal.
+- **A search tree of bounds.** `Tree.find` compares numbers, which the
+  kernel does natively, so a lookup takes a few steps per level. Nothing
+  about the tree is trusted. A tree out of order can only hide entries.
+- **One test per entry.** The test decodes the stored number, encodes
+  the position again and compares. It then tests the local condition
+  with `fastLegalMoves` and reads each successor's bound from the tree.
+  `lowerB_sound` and `upperB_sound` connect the tests to `LowerOK` and
+  `UpperOK`.
+- **Bounds everywhere.** `Tree.lower_ok` and `Tree.upper_ok` conclude
+  that the bounds the tree returns are valid at every position, beside a
+  rule for upper bounds. `Bounds.attack` and `Bounds.defend` then play
+  from the tree.
+
+| Start | What the kernel proved | Entries | Theorems |
+| --- | --- | ---: | ---: |
+| Ke1 and Pa4 against Ka8, Black to move | [`Certs.Corner.solution`](Certs/Corner.lean). A draw at every clock and after every history | 183 | 63 |
+| Ke1 and Pd2 against Ke8, White to move | [`Certs.DPawn.solution`](Certs/DPawn.lean). White wins at clock zero. `white_wins` covers every clock through 91 when the game starts there | 5,658 | 2,047 |
+| Ke1 and Pd2 against Ke8 and Pd7, White to move | [`Certs.TwoPawn.solution`](Certs/TwoPawn.lean). A draw at every clock and after every history | 5,967 | 1,534 |
+| Ke1 and Pd2 against Ke8 and Pe7, White to move | [`Certs.Adjacent.solution`](Certs/Adjacent.lean). A draw at every clock and after every history | 4,391 | 1,278 |
+| Ke1, Pd2 and Pe2 against Ke8 and Pd7, White to move | [`Certs.ThreePawn.solution`](Certs/ThreePawn.lean). White wins at clock zero. `white_wins` covers every clock below 150 when the game starts there | 90,403 | 32,767 |
+| Ke1, Pd2 and Pe2 against Ke8, Pd7 and Pe7, White to move | [`Certs.FourPawn.solution`](Certs/FourPawn.lean). A draw at every clock and after every history | 149,034 | 49,150 |
+
+The last column counts the theorems that test entries. The boards of the
+last three starts are [above](#searching-for-one-side-alone).
+
+Each `solution` is a `SolutionFrom` with executable strategies. Its
+axioms are `propext`, `Classical.choice` and `Quot.sound`, and the bounds
+the strategies read use `propext` and `Quot.sound` alone.
+
+| The corner draw | The one-pawn win | The two-pawn draw |
+| --- | --- | --- |
+| ![Black to move with king a8 against king e1 and pawn a4, at clock 0.](docs/boards/corner-draw.svg) | ![White to move with king e1 and pawn d2 against king e8, at clock 0.](docs/boards/start-d-pawn.svg) | ![White to move with king e1 and pawn d2 against king e8 and pawn d7, at clock 0.](docs/boards/pawn-duel.svg) |
+
+Each start has occurred once. The draws hold after any other history
+as well, because a bound of zero needs no claim by repetition. Each win
+is stated for a game that starts at the position. The arrow on the left
+marks `Kb8`, the move of the earlier [corner rule](PLAN.md#calibrate-the-checker-on-the-corner-defense).
+The replayed certificate plays `Ka7` there. In the other two starts shown
+the replayed strategies both begin with `Ke2`. Played against each other,
+the two defenses of the two-pawn start reach bare kings after 20 plies.
+
+**Keep each theorem small.** The kernel's time per entry grows with the
+number of entries one theorem covers. On the corner draw it took 0.19 s
+per entry with 10 entries in a theorem, 0.37 s with 40 and 1.56 s with
+103. The exporter splits the tree into subtrees of about eight entries,
+gives each its own theorem and joins them with `Tree.all_node`.
+
+**Name every level of the tree.** Written as one term, the tree of the
+three-pawn win took 1.5 MB. Lean stopped on it with a deep recursion in
+its equality test, and with a larger stack it ran out of its step limit
+after seven and a half minutes. The exporter now defines each join as a
+small tree over two named subtrees and proves it with one application of
+`Tree.all_node`.
+
+**Keep each module small as well.** With its 32,767 definitions in one
+module, the tree of the three-pawn win stopped Lean with the same deep
+recursion. A module of that size for the four-pawn draw built, in 584
+seconds. The exporter now writes the tree in blocks of at most 2,047
+definitions, one module each. The data modules also set
+`compiler.extract_closed false`. Lean's compiler spent 19 of 33 seconds
+extracting closed terms from a part with 4,000 of those definitions, and
+half a second of 11 with the option off.
+
+**Check the theorems of a module one at a time.** Checked together, one
+module of the win took as long and needed 4.7 GB in place of 0.8 GB.
+
+One run on 24 threads replayed the first three in 5 minutes. The modules
+took 5,744 seconds between them, about 2 entries per second on each
+thread. The rate was 2.1 for the corner draw, 1.8 for the win and 2.4 for
+the two-pawn draw. Each thread needs about 1 GB.
+
+`lake build Certs` replays the four smallest, 16,199 entries. It took 9
+minutes on 24 threads beside other searches. It leaves out the two
+largest. `lake build Certs.ThreePawn` took 68 minutes, part of it beside
+other searches. `lake build Certs.FourPawn` took 42 minutes with nothing
+beside it, 59 entries per second over all 24 threads.
+
 ## Limits
 
-- The solver stores each position in full. That fits three pieces.
-  A four-piece ending has up to 30 million placements and needs an
-  index computed from the squares.
-- A table with a missing successor can contain correct labels and still
-  lack the evidence to justify them. The converse above requires closure.
+- The solver stores each position in full. That fits three pieces and
+  the 3.0 million positions of the two-pawn start, which took about
+  7 GB. A full four-piece ending has up to 30 million placements and
+  needs an index computed from the squares. Add a third pawn and play
+  reaches five pieces with promoted pieces on both sides. The [searches
+  for one side](#searching-for-one-side-alone) handle that start and the
+  six-piece one, and each proves one side's claim only.
+- The walk for one side lists every position it can reach, 9.6 million
+  for the six-piece start. The search that keeps one move for the
+  defender lists 1.0 to 1.5 million there. With the c-pawns added it
+  [ran out of memory](#searching-for-one-side-alone) at 16 million.
+- Memory is committed far beyond what is used in two cases. Sharing a
+  large table with the worker threads committed 27 GB at once for 4.9
+  million rows and more than 100 GB for 18.7 million, while under 4 GB
+  was in use. Growing the tables of the search that keeps one move a
+  step at a time committed 5.5 GB for a million positions, with 0.3 GB
+  in use. The walk for one side keeps its table on one thread, and that
+  search now sets its tables to the size of its limit at the start. The
+  two-sided solver still shares its index.
+- Lean proves that an accepted table is correct. The converse is tested
+  on these runs and not yet proved. The exact table should pass,
+  because the move that wins at the last winning clock also wins earlier.
 - Kernel checking is slow. One local run took 4.8 s for the 4 entries and
-  8.9 s for the 28. The compiled check handles about 1,200 to 1,700
-  entries per second on each of 24 threads with the reference move
-  generator and about 4,900 to 5,700 with `fastLegalMoves`.
-- An attack using the empty blocked set needs a separate check for past
-  repetitions. A defense against that attack applies with any history.
+  8.9 s for the 28 with the reference conditions. The [replay](#replaying-a-certificate-in-the-kernel)
+  checks 1 to 2.5 entries per second on each thread. The compiled check
+  handles about 1,200 to 1,700 entries per second on each of 24 threads
+  with the reference move generator and about 4,900 to 5,700 with
+  `fastLegalMoves`.
+- The replay covers a certificate for one start. A whole family of
+  millions of positions is still checked by compiled code alone. The
+  149,034 entries of the six-piece draw took 42 minutes on 24 threads.
+- The tables assume the empty blocked set. They apply to games in which
+  no stored position has yet occurred twice.
 
 ## Reproduce the results
 
@@ -505,3 +875,36 @@ lake env lean -DwarningAsError=true checks/Export.lean
 Upper case is a white piece and lower case a black one. The queen
 and rook runs together take about 20 s on 24 threads and the pawn run
 about a minute.
+
+```sh
+lake exe endings --from "4k3/3p4/8/8/8/8/3P4/4K3 w"
+lake build Certs
+```
+
+The first command solves the two-pawn start in about six minutes and
+needs about 7 GB. The second has the kernel replay the four smallest
+certificates. Allow about 1 GB of memory for each core. To write the
+certificates again, run the exports. A draw takes one run for each
+defender.
+
+```sh
+lake exe endings P --start "k7/8/8/8/P7/8/8/4K3 b" --export Certs/Corner
+lake exe endings P --start "4k3/8/8/8/8/8/3P4/4K3 w" --export Certs/DPawn
+lake exe endings --from "4k3/3p4/8/8/8/8/3P4/4K3 w" --hold-for black --export Certs/TwoPawn
+lake exe endings --from "4k3/3p4/8/8/8/8/3P4/4K3 w" --hold-for white --export Certs/TwoPawn
+lake exe endings --from "4k3/4p3/8/8/8/8/3P4/4K3 w" --hold-for black --export Certs/Adjacent
+lake exe endings --from "4k3/4p3/8/8/8/8/3P4/4K3 w" --hold-for white --export Certs/Adjacent
+```
+
+The two largest take longer to find and far longer to replay.
+
+```sh
+lake exe endings --from "4k3/3p4/8/8/8/8/3PP3/4K3 w" --win-for white --limit 60000000 --export Certs/ThreePawn
+lake exe endings --from "4k3/3pp3/8/8/8/8/3PP3/4K3 w" --hold-for black --export Certs/FourPawn
+lake exe endings --from "4k3/3pp3/8/8/8/8/3PP3/4K3 w" --hold-for white --export Certs/FourPawn
+lake build Certs.ThreePawn
+lake build Certs.FourPawn
+```
+
+The three-pawn search commits 13 GB. The two replays took 68 and 42
+minutes on 24 threads.

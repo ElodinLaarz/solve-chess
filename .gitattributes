@@ -1,3 +1,7 @@
 # Auto detect text files and perform LF normalization
 * text=auto
 docs/boards/*.svg linguist-generated=true
+Certs/*/White.lean linguist-generated=true
+Certs/*/Black.lean linguist-generated=true
+Certs/*/White/** linguist-generated=true
+Certs/*/Black/** linguist-generated=true
