@@ -29,12 +29,14 @@ def lastExit : Finish.Case :=
 set_option maxRecDepth 36000
 set_option maxHeartbeats 100000000
 
+theorem lastOK : lastExit.check = true := by decide +kernel
+
 theorem lastWins :
     (ReachableState (endOf lastExit.direct) ∧
       ForcesBy .black lastExit.black (endOf lastExit.direct) 2) ∧
     (ReachableState (endOf lastExit.split) ∧
       ForcesBy .white lastExit.white (endOf lastExit.split) 2) :=
-  Finish.both (x := lastExit) (by decide +kernel)
+  Finish.both lastOK
 
 def empty : Defense := ⟨noRule, noRule_respects, noRule_ok .white⟩
 

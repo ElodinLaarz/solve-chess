@@ -144,16 +144,25 @@ private theorem pick {s : GameState}
     obtain ⟨ok, better⟩ := (Bool.and_eq_true _ _).mp seen
     exact ⟨m, by simp [play, h], Contact.legal_ok ok, of_decide_eq_true better⟩
 
-private theorem by_score {s : GameState} {k : Nat}
-    (early : s.halfMoveClock < score c moves n s.position)
-    (time : 100 ≤ k + score c moves n s.position)
+/-- A score increases on each ply until mate. The same clock and
+    repetition argument applies to search and precomputed scores. -/
+theorem byScore {s : GameState} {k : Nat} {r : Lower} {f : Strategy c}
+    (respects : Respects r)
+    (alive : ∀ p, 0 < r p → ¬ IsDeadPosition p)
+    (advance : ∀ t : GameState, 0 < r t.position → ¬ Mate c t.position →
+      r t.position < 100 ∧ HasLegalMove t.position ∧
+      (if t.position.sideToMove = c then
+        ∃ m, f t = .move m ∧ IsLegalMove t.position m ∧ r t.position < r (stepState t m).position
+       else ∀ m, IsLegalMove t.position m → r t.position < r (applyMove t.position m)))
+    (early : s.halfMoveClock < r s.position)
+    (time : 100 ≤ k + r s.position)
     (few : repetitionCount s < 3)
-    (fresh : ∀ q, score c moves n s.position < score c moves n q →
-      s.history.count (positionKey q) < 2) : ForcesBy c (play c moves n) s k := by
+    (fresh : ∀ q, r s.position < r q →
+      s.history.count (positionKey q) < 2) : ForcesBy c f s k := by
   induction k generalizing s with
   | zero =>
     have mat : Mate c s.position := Classical.byContradiction fun no =>
-      by have := (progress (Nat.zero_lt_of_lt early) no).1; omega
+      by have := (advance s (Nat.zero_lt_of_lt early) no).1; omega
     refine ⟨mate_end mat _, ?_⟩
     rintro (_ | ⟨a, rest⟩) line _ live
     · exact (live.not_checkmate mat.1).elim
@@ -164,9 +173,9 @@ private theorem by_score {s : GameState} {k : Nat}
       rintro (_ | ⟨a, rest⟩) line _ live
       · exact Nat.zero_lt_succ _
       exact (line.1.1.not_checkmate mat.1).elim
-    obtain ⟨small, has, branch⟩ := progress (Nat.zero_lt_of_lt early) mat
+    obtain ⟨small, has, branch⟩ := advance s (Nat.zero_lt_of_lt early) mat
     have safe : ¬ CanClaimDrawNow s := by unfold CanClaimDrawNow; omega
-    have active := not_dead (lower_sound noKeys c (score_ok _ _ _) early)
+    have active := alive s.position (Nat.zero_lt_of_lt early)
     have live : Ongoing s := by
       rintro ⟨_, done⟩
       cases done with
@@ -174,10 +183,10 @@ private theorem by_score {s : GameState} {k : Nat}
       | deadPosition h => exact active h
       | fivefoldRepetition _ h | seventyFiveMoveRule _ h => omega
     have pursue (a : Move)
-        (up : score c moves n s.position < score c moves n (stepState s a).position) :
-        ¬ CanClaimDrawAfter s a ∧ ForcesBy c (play c moves n) (stepState s a) k := by
+        (up : r s.position < r (stepState s a).position) :
+        ¬ CanClaimDrawAfter s a ∧ ForcesBy c f (stepState s a) k := by
       let t := stepState s a
-      change score c moves n s.position < score c moves n t.position at up
+      change r s.position < r t.position at up
       have clock : t.halfMoveClock < 100 := by
         simp only [t, stepState]
         split <;> omega
@@ -189,22 +198,22 @@ private theorem by_score {s : GameState} {k : Nat}
       have no : ¬ CanClaimDrawAfter s a := by
         change ¬ (repetitionCount t ≥ 3 ∨ t.halfMoveClock ≥ 100)
         omega
-      have bigger : t.halfMoveClock < score c moves n t.position := by
+      have bigger : t.halfMoveClock < r t.position := by
         have tick : t.halfMoveClock ≤ s.halfMoveClock + 1 := by
           simp only [t, stepState]; split <;> omega
         omega
-      refine ⟨no, ih bigger (by change 100 ≤ k + score c moves n t.position; omega) count ?_⟩
+      refine ⟨no, ih bigger (by change 100 ≤ k + r t.position; omega) count ?_⟩
       intro q high
       have diff : positionKey t.position ≠ positionKey q :=
-        fun eq => Nat.ne_of_lt high (score_key _ _ _ _ _ eq)
+        fun eq => Nat.ne_of_lt high (respects _ _ eq)
       change (positionKey t.position :: s.history).count (positionKey q) < 2
       rw [List.count_cons_of_ne diff]
       exact fresh q (Nat.lt_trans up high)
-    have path : ForcesWin c (play c moves n) s ∧
-        ∀ a, IsLegalMove s.position a → (s.position.sideToMove = c → play c moves n s = .move a) →
-          ForcesBy c (play c moves n) (stepState s a) k := by
+    have path : ForcesWin c f s ∧
+        ∀ a, IsLegalMove s.position a → (s.position.sideToMove = c → f s = .move a) →
+          ForcesBy c f (stepState s a) k := by
       split at branch <;> rename_i turn
-      · obtain ⟨m, act, leg, up⟩ := pick (s := s) branch
+      · obtain ⟨m, act, leg, up⟩ := branch
         have nextWin := (pursue m up).2
         refine ⟨.ownMove live turn act leg nextWin.1, ?_⟩
         intro a _ chosen
@@ -224,6 +233,15 @@ theorem forces {s : GameState} (ok : test c moves n s.position = true)
     (fresh : ∀ x, s.history.count x < 2) : ForcesBy c (play c moves n) s n := by
   have reps : repetitionCount s < 2 := fresh _
   have le := enough ok
-  exact by_score (by omega) (by omega) (by omega) (fun _ _ => fresh _)
+  refine byScore (score_key c moves n) ?_ ?_ (by omega) (by omega) (by omega) (fun _ _ => fresh _)
+  · exact fun _ pos => not_dead (lower_sound noKeys c (score_ok _ _ _) pos)
+  intro t pos no
+  obtain ⟨small, has, branch⟩ := progress pos no
+  refine ⟨small, has, ?_⟩
+  split at branch <;> rename_i turn
+  · rw [if_pos turn]
+    exact pick branch
+  rw [if_neg turn]
+  exact branch
 
 end SolveChess.Horizon.Counter

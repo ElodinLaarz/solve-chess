@@ -1,6 +1,6 @@
 import SolveChess.Reflect.Alternatives
 import SolveChess.Reflect.OpeningIO
-import SolveChess.Reflect.Combine
+import SolveChess.Reflect.Quiet
 
 /-! Report the remaining obligations for one fixed book. Input and
     output rows keep the clock and original line from the opening. -/
@@ -36,12 +36,27 @@ private def playCase (tokens : List String) : IO Unit := do
   let path := tokens.takeWhile (· != "--")
   let "--" :: rest := tokens.drop path.length |
     throw (IO.userError "Use -- to mark the start of the continuation")
-  for x in lastExit :: Finish.Alternate.plans do
-    if path == x.direct.map uci then return ← continuation .black x.black x.direct rest
-    if path == x.split.map uci then return ← continuation .white x.white x.split rest
+  for x in library do
+    if path == x.direct.map uci then
+      return ← continuation .black asBlack x.direct rest
+    if path == x.split.map uci then
+      return ← continuation .white asWhite x.split rest
   throw (IO.userError "No verified counterattack starts at this history")
 
 def main (args : List String) : IO Unit := do
+  if args == ["--library"] then
+    for x in library do
+      IO.println s!"{x.depth}\t{String.intercalate " " (x.direct.map uci)}"
+    return
+  if args == ["--batch"] then
+    let input ← IO.getStdin
+    let output ← IO.getStdout
+    repeat
+      let line ← input.getLine
+      if line.isEmpty then break
+      playCase (line.trimAscii.toString.splitOn " ")
+      output.flush
+    return
   if let ["--options", count, file] := args then
     let some n := count.toNat? | throw (IO.userError "Expected a natural number")
     let (book, _) ← readDevelop file
@@ -49,15 +64,17 @@ def main (args : List String) : IO Unit := do
     IO.println s!"Every attack can return to the table or has at least {n} distinct reply keys"
     return
   if let "--play" :: tokens := args then return ← playCase tokens
-  let [file, wins, rest] := args |
-    throw (IO.userError "Usage: lake exe combine BOOK.tsv SOLVED.tsv REMAINING.tsv or --play OPENING -- MOVES")
+  let extra := args.head? == some "--quiet"
+  let [file, wins, rest] := (if extra then args.drop 1 else args) |
+    throw (IO.userError "Usage: lake exe combine [--quiet] BOOK.tsv SOLVED.tsv REMAINING.tsv or --play OPENING -- MOVES")
   unless file != wins && file != rest && wins != rest do
     throw (IO.userError "Use three different paths")
   let (book, rows) ← readDevelop file
   let start := scan fastGuards book
   let merged := scan shared book
   let partialResult := scan (withAnswer shared) book
-  let result := scan (combined shared) book
+  let previous := scan (combined shared) book
+  let result := if extra then scan augmented book else previous
   let keys := Std.HashSet.ofList (result.map fun e => Replay.code e.position)
   let mut seen : Std.HashSet Nat := {}
   let mut solved := #[]
@@ -75,6 +92,7 @@ def main (args : List String) : IO Unit := do
   IO.println s!"With the original guards, {start.length} pairs remain"
   IO.println s!"After merging the alternate counterattacks, {merged.length} pairs remain"
   IO.println s!"After adding the answer, {partialResult.length} pairs remain"
-  IO.println s!"After checking the exit, {result.length} pairs remain"
+  IO.println s!"After checking the exit, {previous.length} pairs remain"
+  if extra then IO.println s!"After allowing a non-check, {result.length} pairs remain"
   save wins solved
   save rest pending

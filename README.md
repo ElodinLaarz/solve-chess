@@ -24,11 +24,12 @@ the pawn move over two turns, then reverses ranks and colors. Lean
 proves the equivalence on all eight files. Whether any file works
 for the whole game remains open.
 
-**[Combining opening defenses leaves 23,395 pairs open.](ROADMAP.md#can-two-opening-defenses-share-their-proofs)**
-Changing the second and third replies reduced the table from
-25,624 to 23,419 pairs. With the new table fixed, another opening
-supplied 23 winning continuations. A separate proof closed one
-more. Playing both colors against every escape gave 58 lines to mate.
+**[A non-check closes two more pairs.](ROADMAP.md#can-a-quiet-move-beat-every-sequence-of-checks)**
+Changing earlier replies reduced the opening from 25,624 to 23,419
+pairs. Keeping those replies fixed, we proved 26 pairs won for the
+defending side. **23,393 pairs remain open.** In two of the wins,
+Lean proves that checks alone cannot force mate by the same deadline.
+One player per color now handles all 378 verified counterattacks.
 
 **[The earlier e-file defense closes branches by force.](ROADMAP.md#which-exits-can-we-close-for-the-whole-game)**
 Lean verified 343 counterattacks in both colors, covering every

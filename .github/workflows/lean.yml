@@ -169,7 +169,7 @@ jobs:
         with:
           auto-config: false
           build: true
-          build-args: SolveChess.Reflect.FinishFirst requests combine --wfail
+          build-args: SolveChess.Reflect.FinishFirst SolveChess.Reflect.BlockData requests combine --wfail
       - name: Rediscover the exits and the earlier counterattacks
         run: |
           python3 -m venv "$RUNNER_TEMP/finish-tests"
@@ -238,6 +238,35 @@ jobs:
           "$exe" --play e2e3 b8c6 e3e4 f7f5 f1b5 e8f7 d1h5 f7e6 h5f5 -- e6d6 '?' > .lake/split.txt
           grep -Fx 'e2e3 b8c6 e3e4 f7f5 f1b5 e8f7 d1h5 f7e6 h5f5 e6d6 f5d5' .lake/split.txt
           if "$exe" --play b1c3 e7e5 f2f4 f8b4 e1f2 d8h4 f2e3 h4f4 -- e3f4 '?'; then exit 1; fi
+      - name: Check both mate deadlines and the defenses against continuous checks
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          exe=.lake/build/bin/combine
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Quiet.lean
+          for name in quiet block; do
+            g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS "checks/$name.cpp" -o ".lake/$name"
+          done
+          .lake/quiet 7 .lake/outstanding.tsv > .lake/quiet.txt
+          "$py" checks/quiet.py .lake/quiet.txt .lake/QuietData.lean .lake/block .lake/BlockData.lean
+          diff -u SolveChess/Reflect/QuietData.lean .lake/QuietData.lean
+          diff -u SolveChess/Reflect/BlockData.lean .lake/BlockData.lean
+          "$exe" --quiet .lake/compact.tsv .lake/all-wins.tsv .lake/unresolved.tsv > .lake/quiet.log
+          grep -Fx 'After allowing a non-check, 23393 pairs remain' .lake/quiet.log
+          test "$(wc -l < .lake/all-wins.tsv)" -eq 26
+          test "$(wc -l < .lake/unresolved.tsv)" -eq 23393
+          sort .lake/closed.tsv .lake/outstanding.tsv > .lake/before.tsv
+          sort .lake/all-wins.tsv .lake/unresolved.tsv > .lake/after.tsv
+          diff -u .lake/before.tsv .lake/after.tsv
+          "$exe" --quiet .lake/wide.tsv .lake/wide-all.tsv .lake/wide-left.tsv > .lake/wide.log
+          grep -Fx 'After allowing a non-check, 29549 pairs remain' .lake/wide.log
+          sort .lake/all-wins.tsv .lake/closed.tsv | uniq -u > .lake/new-compact.tsv
+          sort .lake/wide-all.tsv .lake/wide-wins.tsv | uniq -u > .lake/new-wide.tsv
+          test "$(wc -l < .lake/new-compact.tsv)" -eq 2
+          diff -u .lake/new-compact.tsv .lake/new-wide.tsv
+          "$py" checks/lines.py "$exe" .lake/all-wins.tsv > .lake/played-all.tsv
+          test "$(wc -l < .lake/played-all.tsv)" -eq 366
+          "$py" checks/lines.py "$exe" --library > .lake/played-library.tsv
+          test "$(wc -l < .lake/played-library.tsv)" -eq 1380
 
   tempo:
     runs-on: ubuntu-latest

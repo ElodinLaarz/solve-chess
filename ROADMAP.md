@@ -26,7 +26,7 @@ can stop at positions the smaller defenses already cover.
 | Small games | Extract and independently certify the proof for one start | Verified the [one-pawn](SolveChess/PawnDefense.lean) and [two-pawn](SolveChess/Duel/Proof.lean) draws. The extracted win still needs kernel replay |
 | Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fifth move](#how-soon-could-a-forced-win-end). A [computational check reaches turn eight](#how-far-does-the-e-file-defense-hold) |
 | Symmetry | Reuse one defense to play both colors | [One fixed pawn file would suffice](#can-one-defense-cover-both-colors). It remains open whether any file works |
-| Counterattack | Close branches by forcing mate | [289 pairs on the d-file](#can-the-defender-finish-the-game-instead) and [343 e-file counterattacks](#which-exits-can-we-close-for-the-whole-game) proved in both colors. [Combining defenses](#can-two-opening-defenses-share-their-proofs) leaves 23,395 open pairs |
+| Counterattack | Close branches by forcing mate | [289 pairs on the d-file](#can-the-defender-finish-the-game-instead) and [343 e-file counterattacks](#which-exits-can-we-close-for-the-whole-game) proved in both colors. [The combined library](#can-a-quiet-move-beat-every-sequence-of-checks) leaves 23,393 open pairs |
 | Capture | Survive until the number of pieces falls | [Proved from move one for both colors](#can-the-defense-last-until-a-capture). The continuation can use a fresh history |
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
@@ -1051,7 +1051,7 @@ then use `--` to start the defense and `?` for its replies.
 
 **Yes. A second book closes 23 pairs in the first.** One more pair
 closes when we check a new continuation against the combined bounds.
-That leaves **23,395 pairs** with no full-game defense yet.
+That leaves **23,395 pairs** before the [search with non-checks](#can-a-quiet-move-beat-every-sequence-of-checks).
 
 There are two separate ways to reduce the work.
 
@@ -1157,6 +1157,102 @@ git diff --no-index .lake/compact-wins.tsv .lake/closed.tsv
 uv run checks/lines.py .lake/build/bin/combine .lake/closed.tsv > .lake/played.tsv
 .lake/build/bin/combine --play b1c3 e7e5 f2f4 f8b4 e1f2 d8h4 f2e3 h4f4 -- e3d3 '?'
 .lake/build/bin/combine --play e2e3 b8c6 e3e4 f7f5 f1b5 e8f7 d1h5 f7e6 h5f5 -- e6d6 '?'
+```
+
+#### Can a quiet move beat every sequence of checks?
+
+**Yes, at two opening exits.** Keeping the compact book fixed, we
+found two more forced wins. Black in the direct game and White in
+the split game can mate within 14 plies in one pair and 10 in
+the other. In both pairs, **every strategy
+that meets the deadline must make a non-checking move on some line**.
+That leaves **23,393 unresolved pairs**. The same two proofs also
+work in the wider book, leaving 29,549 of its 29,583 pairs open.
+We count the two pairs only once.
+
+| Direct opening, Black wins | Split opening, White wins |
+| --- | --- |
+| ![White can play Kh3 at clock zero.](docs/boards/quiet-f-direct.svg) | ![Black can play Kh6 at clock zero.](docs/boards/quiet-f-split.svg) |
+
+**14 plies.** After `1.f4 e5 2.Nf3 Bb4 3.Kf2 Bc5+ 4.Kg3 exf4+`,
+White can try `5.Kh3`. In the split game the corresponding escape
+is `5...Kh6`. After either escape the player facing mate can answer
+every check for seven turns, or force the attacker to stop checking
+sooner. Allowing one non-check per line suffices to force mate.
+
+| Direct opening, Black wins | Split opening, White wins |
+| --- | --- |
+| ![White can play Kg3 at clock six.](docs/boards/quiet-d-direct.svg) | ![Black can play Kg6 at clock six.](docs/boards/quiet-d-split.svg) |
+
+**10 plies.** After `1.d4 e5 2.Kd2 Bb4+ 3.Ke3 Qg5+ 4.Kf3 Qf5+`,
+White can play `5.Kg3`. Black can play `5...Kg6` in the split game.
+These escapes suffice against five consecutive checks. Here is
+one way the winning player handles the escape.
+
+| After `5.Kg3 Qg6+ 6.Kf3` | After `5...Kg6 6.Qg3+ Kf6` |
+| --- | --- |
+| ![Black to move at clock nine. Nf6 gives no check.](docs/boards/quiet-direct.svg) | ![White to move at clock nine. Nf3 gives no check.](docs/boards/quiet-split.svg) |
+
+The knight move leaves **26 legal replies**. The proof covers every
+one. Although the king has returned to the same square, the enemy
+queen has moved, so this position is new. All six diagrams show
+first occurrences with no en passant target. Only Black retains
+castling rights on the left and only White on the right.
+
+**How the two proofs fit together.** The [mate search](checks/quiet.cpp)
+allows one non-check per path. Its [checked trees](SolveChess/Reflect/QuietData.lean)
+cover every legal escape from the two exits. To test whether checks
+alone suffice, a [second search](checks/block.cpp) reverses the roles.
+For every legal check it supplies one legal escape. The
+[defensive trees](SolveChess/Reflect/BlockData.lean) cover 347 and
+191 checking branches respectively. [Lean](SolveChess/Reflect/Block.lean)
+follows an arbitrary winning strategy against those replies in both
+move orders. If the strategy keeps checking, the defender can
+answer even the last check before the deadline. This proves the
+need for a non-check somewhere. It leaves open the shortest mate
+and the possibility of longer wins by checks alone.
+
+**One player per color.** The [combined library](SolveChess/Reflect/Quiet.lean)
+contains 343 earlier plans, 32 from the wider book, one separate
+counterattack and the two new plans. The [player](SolveChess/Reflect/Ranked.lean)
+labels each position with 100 minus the remaining ply budget and
+assigns 100 to mate. Four keys have different labels on different
+paths. Keeping the largest label lets the player switch proofs
+without extending the deadline. Every chosen move and every legal
+opposing move strictly increases the label.
+
+The 2,052 entries give 1,934 distinct keys in the direct orientation,
+including 646 mates. The same table works after reflection. A win
+can start inside the table if the clock is strictly below the label,
+the current key has appeared at most twice, and every higher-scoring
+key has appeared at most once. The [avoidance theorem](SolveChess/Reflect/Quiet.lean)
+therefore rules out these states on **any** line allowed by a
+non-losing opponent. For the two new trees, the weaker guarantee
+of avoiding defeat holds at any clock and history.
+
+An [independent replay](checks/lines.py) of the two players produced
+1,380 lines to mate across all 378 plans, including 366 lines for the
+26 solved pairs in the compact book. These counts come from running
+the programs. The kernel checks the individual wins and the
+conditional reduction to an empty scan. It still needs coverage of
+the rest of the opening to prove a draw by this route.
+
+To repeat the checks, use the compact book and outstanding rows
+from the previous section.
+
+```sh
+lake build combine SolveChess.Reflect.BlockData --wfail
+lake env lean -j1 -M2048 -DwarningAsError=true checks/Quiet.lean
+g++ -std=c++20 -O3 checks/quiet.cpp -o .lake/quiet
+g++ -std=c++20 -O3 checks/block.cpp -o .lake/block
+.lake/quiet 7 .lake/outstanding.tsv > .lake/quiet.txt
+uv run checks/quiet.py .lake/quiet.txt .lake/QuietData.lean .lake/block .lake/BlockData.lean
+git diff --no-index SolveChess/Reflect/QuietData.lean .lake/QuietData.lean
+git diff --no-index SolveChess/Reflect/BlockData.lean .lake/BlockData.lean
+lake exe combine --quiet .lake/compact.tsv .lake/all-wins.tsv .lake/unresolved.tsv
+lake exe combine --quiet .lake/wide.tsv .lake/wide-all.tsv .lake/wide-left.tsv
+uv run checks/lines.py .lake/build/bin/combine .lake/all-wins.tsv > .lake/played-all.tsv
+uv run checks/lines.py .lake/build/bin/combine --library > .lake/played-library.tsv
 ```
 
 #### How often must a winning player stop giving check?

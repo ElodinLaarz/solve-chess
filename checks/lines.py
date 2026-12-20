@@ -34,7 +34,7 @@ def split(direct):
     return board
 
 
-def play(exe, board, start, budget):
+def play(player, board, start, budget):
     """Use the proved player for its choices and python-chess for all attacks."""
     if board.is_checkmate():
         yield tuple(board.move_stack)
@@ -44,27 +44,49 @@ def play(exe, board, start, budget):
     for escape in board.generate_legal_moves():
         board.push(escape)
         line = [m.uci() for m in board.move_stack]
-        command = [exe, "--play", *line[:start], "--", *line[start:], "?"]
-        result = subprocess.check_output(command, text=True).split()
+        print(*line[:start], "--", *line[start:], "?", file=player.stdin, flush=True)
+        result = player.stdout.readline().split()
         if result[:-1] != line or board.is_game_over():
             raise ValueError(f"Invalid continuation after {line}")
         board.push_uci(result[-1])
-        yield from play(exe, board, start, budget - 1)
+        yield from play(player, board, start, budget - 1)
         board.pop()
         board.pop()
+
+
+def cases(exe, source):
+    data = subprocess.check_output([exe, "--library"], text=True)
+    depths = {}
+    for row in data.splitlines():
+        budget, history = row.split("\t")
+        b = chess.Board()
+        for m in history.split():
+            b.push_uci(m)
+        line = tuple(b.move_stack)
+        depths[line] = min(int(budget), depths.get(line, int(budget)))
+        if source == "--library":
+            yield b, int(budget)
+    if source != "--library":
+        with Path(source).open(encoding="utf-8-sig") as f:
+            for b in exits(f):
+                yield b, depths[tuple(b.move_stack)]
 
 
 def main():
     exe, source = sys.argv[1:]
     output = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
     count = lines = 0
-    with Path(source).open(encoding="utf-8-sig") as f:
-        for count, board in enumerate(exits(f), start=1):
+    with subprocess.Popen([exe, "--batch"], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, text=True) as player:
+        for count, (board, budget) in enumerate(cases(exe, source), start=1):
             for color, start in [("Black", board), ("White", split(board))]:
                 n = len(start.move_stack)
-                for path in play(exe, start, n, 5):
+                for path in play(player, start, n, budget):
                     output.writerow([count, color, n, " ".join(m.uci() for m in path)])
                     lines += 1
+        player.stdin.close()
+        if player.wait() or player.stdout.read():
+            raise ValueError("Unexpected player output or exit status")
     if not lines:
         raise ValueError("No solved pairs")
     print(f"Played both colors in {count} pairs, {lines} lines to mate", file=sys.stderr)
