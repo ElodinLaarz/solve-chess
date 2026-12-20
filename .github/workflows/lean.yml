@@ -78,6 +78,29 @@ jobs:
           .lake/build/bin/requests --replies .lake/replies.tsv
           "$RUNNER_TEMP/fifth-tests/bin/python" checks/perpetual.py .lake/replies.tsv
 
+  fifth-kernel:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: false
+          build: true
+          build-args: SolveChess.Fifth.Replay --wfail
+      - name: Replay all fifth-turn branches and check the combined theorem
+        run: |
+          # Limit concurrent kernel reductions on the hosted runner.
+          mapfile -t parts < <(awk '/^import SolveChess\.Fifth\.(White|Black)\./ {print $2}' SolveChess/Fifth/Result.lean)
+          test "${#parts[@]}" -eq 28
+          for ((i=0; i<${#parts[@]}; i+=3)); do
+            lake build "${parts[@]:i:3}" --wfail
+          done
+          lake build SolveChess.Fifth.Result --wfail
+
   counterattack:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -406,6 +429,13 @@ jobs:
       - name: Combine opening replies and replay the remaining histories
         if: github.event_name == 'workflow_dispatch'
         run: bash checks/family.sh "$RUNNER_TEMP/finish-tests/bin/python"
+      - name: Publish the outstanding paired requests and their clocks
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: paired-requests
+          path: .lake/fold-final.tsv
+          if-no-files-found: error
       - name: Replay all fifth-move proofs in the kernel
         if: github.event_name == 'workflow_dispatch'
         run: |
@@ -469,7 +499,7 @@ jobs:
 
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:

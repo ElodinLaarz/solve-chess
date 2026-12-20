@@ -949,6 +949,48 @@ uv run checks/pack.py .lake/counter.tsv --witness .lake/disjoint.txt > .lake/pac
 lake exe requests --split d .lake/packed.tsv --minimum .lake/disjoint.txt
 ```
 
+#### Which fixed first replies are worth testing?
+
+Test **c and d** next. A single-file plan must answer all 20 first
+moves. Choosing by the smallest table alone misses how difficult the
+hardest reply may be. For example, the e-file plan can leave Black
+a pawn down on move two. The 2,106 fewer exits below give no
+evidence that Black can defend those positions.
+
+We [searched all 160 direct positions](checks/screen.py) with
+Stockfish 18, one thread, 32 MiB of hash and a fresh game at each
+root. The scores are centipawns from White's perspective. Each
+maximum is the worst case for Black among the 20 moves. The median
+and the last column use the [million-node run](checks/opening_screen.tsv).
+
+| File | Maximum at 100,000 nodes | Maximum at 1,000,000 nodes | Median | Above +100 |
+| --- | ---: | ---: | ---: | ---: |
+| a | +91 | +96 | +45 | 0 |
+| b | +160 | +163 | +58 | 5 |
+| c | +79 | +68 | +8.5 | 0 |
+| d | +80 | +75 | -4.5 | 0 |
+| e | +141 | +134 | +5 | 2 |
+| f | +169 | +165 | +51.5 | 1 |
+| g | +213 | +211 | +126.5 | 15 |
+| h | +123 | +118 | +55.5 | 4 |
+
+Files a, c and d stayed below +100 in both runs. This threshold
+is a way to rank searches. No file has been proved safe or refuted
+by this test. The two largest e-file evaluations also switched
+order. The estimates may change with more search. Keep the e-file
+book as a benchmark for comparing certificates. Before extending
+it, compare the cost of proving the hardest continuations on c and d.
+
+To rerun with the [Stockfish 18 release](https://github.com/official-stockfish/Stockfish/releases/tag/sf_18),
+use the Windows x86-64 AVX2 binary or a compatible build. The script
+checks both move orders and analyzes only the direct positions.
+No engine scores enter the Lean proofs.
+
+```sh
+uv run checks/screen.py /path/to/stockfish > .lake/screen.tsv
+uv run checks/screen.py /path/to/stockfish --nodes 1000000 > .lake/screen-deep.tsv
+```
+
 #### What can an earlier change buy?
 
 Changing the first reply and developing a knight before the bishop
@@ -1411,6 +1453,41 @@ lake exe combine --quiet .lake/wide.tsv .lake/wide-all.tsv .lake/wide-left.tsv
 uv run checks/lines.py .lake/build/bin/combine .lake/all-wins.tsv > .lake/played-all.tsv
 uv run checks/lines.py .lake/build/bin/combine --library > .lake/played-library.tsv
 ```
+
+#### How fast does the combined book grow?
+
+Count distinct position keys in the direct move order, separating
+the two kinds of turn. The White column counts every legal attack
+from the preceding local rows. The Black column counts the retained
+local rows after a reply. Each factor compares that column with
+its previous value. Clocks are combined at the earliest requirement.
+Independent guards and intermediate return rows are outside this count.
+
+| Move | After White | Growth | After Black | Growth |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 20 | | 20 | |
+| 2 | 269 | 13.45x | 263 | 13.15x |
+| 3 | 3,000 | 11.15x | 1,982 | 7.54x |
+| 4 | 28,088 | 9.36x | 20,485 | 10.34x |
+| 5 | 217,091 | 7.73x | partial | |
+
+Of the fifth attacks, 212,808 still needed answers before adding
+the 32 independent defenses and 112 returns. These steps leave 99.93%
+of those requests open. Sharing replies below changes whose turn it
+is. Even after sharing, expanding another full move at the observed
+rates would be expensive. This experiment gives no evidence that
+repeating the expansion will converge.
+
+[Recount the keys](checks/request_counts.py) with
+`uv run checks/request_counts.py .lake` after running
+[the family check](checks/family.sh). The manual Lean workflow publishes
+`fold-final.tsv` as `paired-requests`. Each row records a minimum
+halfmove clock, a tab and the direct move history in UCI notation.
+Sort the rows bytewise with LF endings, including the last newline.
+The expected SHA-256 is
+`71f0247557857bd8c1769eba2843ff3311fa14357e56782fadae1a1a0f219aef`.
+This checks the exact requests and their clocks. It supplies no
+answers to those requests.
 
 #### Can fifth replies share a continuation?
 

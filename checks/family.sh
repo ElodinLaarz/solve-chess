@@ -74,3 +74,4 @@ cmp .lake/fold-left.tsv .lake/fold-check.tsv
 grep -Fx 'Checked 101552 replies to 46343 keys, 157455 requests remain' .lake/fold.log
 grep -Fx 'Checked 1121 local rows and 1225 borrowed keys, 156810 remaining' .lake/fold.log
 test "$(wc -l < .lake/fold-final.tsv)" = 156810
+"$py" checks/request_counts.py .lake
