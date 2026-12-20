@@ -26,7 +26,7 @@ can stop at positions the smaller defenses already cover.
 | Small games | Extract and independently certify the proof for one start | Verified the [one-pawn](SolveChess/PawnDefense.lean) and [two-pawn](SolveChess/Duel/Proof.lean) draws. The extracted win still needs kernel replay |
 | Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fifth move](#how-soon-could-a-forced-win-end). A [computational check reaches turn nine](#how-far-does-the-e-file-defense-hold) |
 | Symmetry | Reuse one defense to play both colors | [One fixed pawn file would suffice](#can-one-defense-cover-both-colors). It remains open whether any file works |
-| Counterattack | Close branches with threats or repeated checks | [289 pairs on the d-file](#can-the-defender-finish-the-game-instead) and [343 e-file counterattacks](#which-exits-can-we-close-for-the-whole-game) proved in both colors. [Checking defenses](#can-repeated-checks-close-an-opening-exit) leave 19,792 open pairs. [Sharing replies](#can-two-exits-share-a-defense-after-the-attack) reduces this to 19,089 independent requests. [Fifth-move refutations](#can-we-rule-out-attacks-before-solving-an-exit) preserve the exact value with one choice in 18 pairs. [Returns](#can-a-fifth-reply-return-to-the-book) reduce the smaller book to 290,170 fifth-move requests |
+| Counterattack | Close branches with threats or repeated checks | [289 pairs on the d-file](#can-the-defender-finish-the-game-instead) and [343 e-file counterattacks](#which-exits-can-we-close-for-the-whole-game) proved in both colors. [Checking defenses](#can-repeated-checks-close-an-opening-exit) leave 19,792 open pairs. [Sharing replies](#can-two-exits-share-a-defense-after-the-attack) reduces this to 19,089 independent requests. [Fifth-move refutations](#can-we-rule-out-attacks-before-solving-an-exit) preserve the exact value with one choice in 18 pairs. [Returns](#can-a-fifth-reply-return-to-the-book) reduce the earlier book to 290,170 fifth-move requests. [Switching books](#can-we-switch-between-opening-books) and verifying additional replies leave 212,664 |
 | Capture | Survive until the number of pieces falls | [Proved from move one for both colors](#can-the-defense-last-until-a-capture). The continuation can use a fresh history |
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
@@ -1295,9 +1295,110 @@ uv run checks/lines.py .lake/build/bin/combine .lake/all-wins.tsv > .lake/played
 uv run checks/lines.py .lake/build/bin/combine --library > .lake/played-library.tsv
 ```
 
+#### Can we switch between opening books?
+
+**Yes. The combined defense needs 212,664 more continuations.**
+Each request asks for a way to avoid losing against every legal
+continuation at a specified clock. A complete answer to this list
+would give both players a drawing strategy. We do not know whether
+all the requests admit such an answer.
+
+| Search stage | Outstanding fifth attacks |
+| --- | ---: |
+| [Earlier smaller book](#can-a-fifth-reply-return-to-the-book) | 290,170 |
+| New book favoring checks, with returns to its own rows | 216,395 |
+| Allow replies from all three books with the same independent guards | 212,808 |
+| Add ten forced mates, 22 other defenses and 112 returns | **212,664** |
+
+The first three rows use different replies. The last step keeps
+the opening fixed. Of the earlier 290,170
+requests, 81,900 survive at the same position key. Of those,
+69,421 have unchanged clocks, 8,523 need an earlier clock and
+3,956 allow a later one. The new list also contains 130,764
+keys absent from the old one. We count the other 208,270 old
+requests as avoided. None had an immediate answer in the
+independent guards tested by the [comparison](checks/family.py).
+
+**What closed on the fixed graph?** The [mate search](checks/quiet.cpp)
+found ten wins with deadlines of three to eight defensive moves.
+It allows one non-check on each line. The [cycle search](checks/circuit.cpp)
+found 22 more defenses using 80 positions after defensive moves.
+The [loop proof](checks/FamilyExport.lean) checks 187 keys across
+both turns, including 26 attacks whose answers return to previous
+positions. These 32 defenses stand on their own. The other 112
+requests return to the book through [intermediate positions](checks/returns.cpp)
+and still depend on the remaining requests.
+
+**Choose replies by what comes next.** A fourth reply that answers
+several attacks may still leave White many fifth moves. We started
+with the earlier material-filtered book and built two alternatives.
+[One search](checks/cover.cpp) changes fourth replies to reduce the
+number of distinct fifth attacks. [The other](checks/joint.cpp)
+also changes third replies, favoring lines where a check limits
+the next choice. The number of exits after four replies actually
+*increases* from 20,161 to 20,749 and 23,795. All three counts
+include the two known checking defenses. Lean reruns
+`Develop.check` on the alternatives. The search scores and the
+material filter have no role in the proof.
+
+**Switch only when the new line is covered.** The
+[combined search](checks/family.cpp) tries removing one fifth-move
+request at a time. When a defender runs out of replies, every
+position that admits that attack loses support. We follow those
+dependencies backwards and undo the deletion if any of the 20
+opening roots loses support. The order matters. We have no proof
+that the final list is the smallest possible.
+
+The [Lean replay](Family.lean) starts over from legal moves. It
+checks 7,656 independently closed positions at clock zero and
+22,750 local positions after defensive moves, including 20,485
+fourth replies. At every local attacker turn all moves must be
+covered. A local defender turn needs one legal reply. The 103
+extra intermediate positions are checked under the same rules.
+In total the final graph has 34,053 local defender turns.
+No branch may concede an attacker mate.
+
+**Clocks and histories.** One request can cover several visits
+to the same key. It must cover the earliest clock that still
+depends on it. Removing lines allows 9,520 later clocks. At 52
+keys an earlier stage of the book can reach the same position,
+so we kept an original fourth-reply history as a witness. A
+witness can be outside the selected graph. We replay both move
+orders of every request and require matching clocks, matching
+keys after reflection, and a first occurrence in each history.
+
+**One independent win.** In the first diagram Black can force mate
+with `5...d5`. In the second, White can do the
+same with `6.d4`. Both moves reset the clock to zero. The push by
+Black protects the pawn on e4 and clears the queen's path to d6.
+
+| Direct history, Black to move | Split history, White to move |
+| --- | --- |
+| ![Black can play d5 at clock one.](docs/boards/family-push.svg) | ![White can play d4 at clock one.](docs/boards/family-split.svg) |
+
+The [kernel proof](SolveChess/Reflect/FamilyExample.lean) gives
+a winning strategy within five plies from either diagram. For
+example, after the push, most White replies allow the bishop to
+mate on d6. The tree includes every escape.
+
+**What would finish the proof?** [`Responses.close`](SolveChess/Reflect/Responses.lean)
+accepts a full-game bound covering the remaining requests.
+`Responses.closePairs` also permits a different choice of history
+for each request that the bound misses. A strategy avoiding defeat
+for Black in the direct game or White in the reflected game suffices.
+This second construction uses the exact reference cutoff and may be
+expensive to play. A finite search with unresolved leaves gives no
+such bound.
+
+[Reproduce the comparison](checks/family.sh) in the manual
+`finish` job after [the earlier return search](checks/returns.sh).
+The large graph is checked by the compiled Lean evaluator and an
+[independent replay](checks/family.py). The general theorems and
+the generated mating trees are checked in Lean's kernel.
+
 #### Can a fifth reply return to the book?
 
-**Yes. The smaller plan now needs 290,170 continuations.**
+**Yes. The earlier smaller plan needed 290,170 continuations.**
 It is enough to answer either book in full. The two lists overlap
 at 284,250 keys and contain 299,858 distinct keys between them.
 We kept all the fourth-move exits and their clocks.

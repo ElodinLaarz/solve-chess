@@ -23,6 +23,7 @@ struct Decision {
 };
 struct Attack {
     std::vector<int> ids;
+    int cost;
     int active = 0;
     int label = -1;
 };
@@ -33,6 +34,9 @@ std::vector<std::pair<Mask, int>> edges;
 std::unordered_map<Mask, int> seen;
 std::unordered_set<Mask> fixed;
 std::ofstream wins;
+// Weight a checking move by the number of escapes. Other moves have
+// a fixed estimated cost, paid once if several attacks share the reply.
+int unit = 1;
 
 constexpr int impossible = -1, covered = -2;
 // Intern a fourth attack once. For scoring only, assume we can return to
@@ -43,17 +47,23 @@ int collect(const Board &b) {
     if (rush(b, 3, true)) return pos->second = covered;
     size_t start = edges.size();
     int id = int(requests.size());
+    int least = unit;
     if (b.any([&](Move, const Board &q) {
             Mask f = fingerprint(q);
             if (fixed.contains(f)) return true;
-            if (balanced(q)) edges.emplace_back(f, id);
+            if (!balanced(q)) return false;
+            if (unit > 1 && q.check()) {
+                int count = 0;
+                q.any([&](Move, const Board &) { return ++count >= least; });
+                least = std::min(least, count);
+            } else edges.emplace_back(f, id);
             return false;
         })) {
         edges.resize(start);
         return pos->second = covered;
     }
-    if (edges.size() == start) return impossible;
-    requests.push_back({});
+    if (edges.size() == start && least == unit) return impossible;
+    requests.push_back({{}, least});
     return pos->second = id;
 }
 
@@ -118,31 +128,41 @@ bool visit(int i) {
     return true;
 }
 
-// Greedily take the reply covering the most remaining attacks. A large
+// Greedily take the reply with the largest estimated savings. A large
 // component falls back to one key per attack during this heuristic pass.
 int estimate(size_t first) {
     int n = int(work.size() - first);
-    if (n == 1 || n > 63) return n;
+    if (n == 1 || n > 63) {
+        int sum = 0;
+        for (size_t i = first; i < work.size(); ++i) sum += requests[work[i]].cost;
+        return sum;
+    }
+    auto charge = [&](Mask mask) {
+        if (unit == 1) return std::popcount(mask);
+        int sum = 0;
+        while (mask) sum += requests[work[first + pop(mask)]].cost;
+        return sum;
+    };
     Mask todo = bit(n) - 1;
     int result = 0;
     while (todo) {
-        int best = 1;
+        int best = unit;
         Mask take = 0;
         for (Mask remaining = todo; remaining;) {
             int v = work[first + pop(remaining)];
             for (int d : requests[v].ids) {
-                if (int(live[d].size()) <= best) continue;
+                if (int(live[d].size()) * unit <= best) continue;
                 Mask cover = 0;
                 for (int x : live[d]) cover |= bit(requests[x].label - int(first));
-                if (int s = std::popcount(cover & todo); s > best) {
+                if (int s = charge(cover & todo); s > best) {
                     take = cover;
                     best = s;
                 }
             }
         }
-        if (best == 1) return result + std::popcount(todo);
+        if (best == unit) return result + charge(todo);
         todo &= ~take;
-        ++result;
+        result += unit;
     }
     return result;
 }
@@ -219,7 +239,8 @@ void refine() {
 } // namespace
 
 int main(int argc, char **argv) try {
-    if (argc != 3) throw std::runtime_error("Usage: joint BOOK.tsv ATTACKS.txt");
+    if (argc == 4 && std::string(argv[3]) == "--pressure") unit = 15;
+    else if (argc != 3) throw std::runtime_error("Usage: joint BOOK.tsv ATTACKS.txt [--pressure]");
     init();
     load(argv[1]);
     wins.open(argv[2]);

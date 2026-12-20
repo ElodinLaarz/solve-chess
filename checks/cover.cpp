@@ -1,13 +1,17 @@
 // Choose the fewest new fourth-reply keys for a fixed opening table.
 // Export a separate lower bound certificate. Lean regenerates the replies
 // to each listed attack and checks the lower bound without using this DP.
+// In weighted mode, instead estimate the number of distinct fifth
+// attacks. This mode makes no claim of optimality.
 #include "book.hpp"
+#include <limits>
 
 namespace {
 struct Target {
     Row row;
     std::vector<int> attacks;
     int preference;
+    int weight = 1;
 };
 struct Demand {
     Row attack;
@@ -43,7 +47,7 @@ void solved(const std::string &file) {
 
 // A key already supplied by the internal table or by a checked
 // counterattack needs no additional continuation.
-void collect(const std::string &mode) {
+void collect(const std::string &mode, bool weighted) {
     std::map<Key, int> ids;
     auto fourth = attacks(home, 3);
     for (auto &[k, r] : fourth) {
@@ -52,6 +56,9 @@ void collect(const std::string &mode) {
             })) continue;
         Demand request{r, {}, {}};
         r.b.any([&](Move m, const Board &q) {
+            // A position already listed at a later clock cannot be
+            // imported twice with different bounds.
+            if (weighted && (home.contains(key(q)) || exits.contains(key(q)))) return false;
             if (mate(q)) throw std::runtime_error("New mate missing from the guard");
             bool good = balanced(q);
             // The queen modes discard all mates in two here. Lean
@@ -60,7 +67,7 @@ void collect(const std::string &mode) {
             bool filter = mode == "material" || mode == "queen-material";
             int depth = mode.starts_with("queen") ? 2 : 1;
             if ((filter && !good) || (mode != "legal" && rush(q, depth))) {
-                request.rejected.emplace_back(key(q), m);
+                if (!weighted) request.rejected.emplace_back(key(q), m);
                 return false;
             }
             auto [it, fresh] = ids.emplace(key(q), int(targets.size()));
@@ -91,7 +98,7 @@ struct Cost {
 // Within a component, branch on the target chosen for the first
 // uncovered attack. The remaining attacks form a strictly smaller mask.
 // The preference is used only among covers of the same cardinality.
-void solve(const std::vector<int> &group, std::vector<int> &local) {
+std::vector<int> solve(const std::vector<int> &group, std::vector<int> &local, bool weighted) {
     int n = int(group.size());
     if (n > 20) throw std::runtime_error("Component too large for subset DP");
     for (int i = 0; i < n; ++i) local[group[i]] = i;
@@ -99,8 +106,8 @@ void solve(const std::vector<int> &group, std::vector<int> &local) {
     std::vector<unsigned> conflict(n);
     for (int i = 0; i < n; ++i) {
         for (int j : demands[group[i]].choices) {
-            unsigned covers = 0;
-            for (int v : targets[j].attacks) covers |= 1u << local[v];
+            unsigned covers = 1u << i;
+            if (n > 1) for (int v : targets[j].attacks) covers |= 1u << local[v];
             conflict[i] |= covers;
             options[i].emplace_back(j, covers);
         }
@@ -114,10 +121,10 @@ void solve(const std::vector<int> &group, std::vector<int> &local) {
         unsigned take = packing[mask & ~conflict[i]] | (1u << i);
         unsigned skip = packing[mask & (mask - 1)];
         packing[mask] = std::popcount(take) >= std::popcount(skip) ? take : skip;
-        best[mask] = {n + 1, 0};
+        best[mask] = {std::numeric_limits<int>::max(), 0};
         for (auto [j, covers] : options[i]) {
             Cost tail = best[mask & ~covers];
-            Cost cost{tail.count + 1, tail.tie - targets[j].preference};
+            Cost cost{tail.count + targets[j].weight, tail.tie - targets[j].preference};
             if (cost < best[mask]) {
                 best[mask] = cost;
                 pick[mask] = j;
@@ -126,8 +133,9 @@ void solve(const std::vector<int> &group, std::vector<int> &local) {
         }
     }
     unsigned full = size - 1;
-    for (unsigned mask = full; mask; mask &= ~remove[mask])
-        save(exits, targets[pick[mask]].row);
+    std::vector<int> picks;
+    for (unsigned mask = full; mask; mask &= ~remove[mask]) picks.push_back(pick[mask]);
+    if (weighted) return picks;
 
     // Usually disjoint reply sets already witness the minimum. When
     // they do not, send the entire small component to the checker.
@@ -137,9 +145,75 @@ void solve(const std::vector<int> &group, std::vector<int> &local) {
     } else {
         proof.push_back({best[full].count, group});
     }
+    return picks;
 }
 
-void components() {
+// Score a candidate by attacks not already covered outside its block.
+// This additive score can overcount shared attacks inside the block,
+// so accept changes only after comparing the two actual unions. Hashes
+// affect search order only. Lean reconstructs full position keys.
+void refine(const std::map<int, std::vector<int>> &groups, std::vector<int> &local) {
+    std::vector<std::vector<size_t>> needs(targets.size());
+    for (size_t i = 0; i < targets.size(); ++i)
+        targets[i].row.b.any([&](Move, const Board &q) {
+            needs[i].push_back(Hash{}(key(q)));
+            return false;
+        });
+
+    struct Block { std::vector<int> members, picks; };
+    std::vector<Block> blocks;
+    for (auto &[id, g] : groups) {
+        // Bound the subset search. Large components can still benefit
+        // from moves selected for another member in a previous pass.
+        if (g.size() > 15) {
+            for (int v : g) blocks.push_back({{v}, {}});
+        } else blocks.push_back({g, {}});
+    }
+
+    std::unordered_map<size_t, int> used;
+    int count = 0;
+    auto update = [&](const std::vector<int> &picks, int change) {
+        int tie = 0;
+        for (int j : picks) {
+            tie -= targets[j].preference;
+            for (auto k : needs[j]) {
+                int &n = used[k];
+                n += change;
+                if (n == 0) --count;
+                else if (change > 0 && n == 1) ++count;
+            }
+        }
+        return tie;
+    };
+    for (int pass = 0; pass < 16; ++pass) {
+        int last = count;
+        for (auto &b : blocks) {
+            Cost before{count, update(b.picks, -1)};
+            for (int v : b.members)
+                for (int j : demands[v].choices) {
+                    targets[j].weight = 0;
+                    for (auto k : needs[j]) {
+                        auto it = used.find(k);
+                        if (it == used.end() || it->second == 0) ++targets[j].weight;
+                    }
+                }
+            auto picks = solve(b.members, local, true);
+            int tie = update(picks, 1);
+            if (b.picks.empty() || Cost{count, tie} < before) b.picks.swap(picks);
+            else {
+                update(picks, -1);
+                update(b.picks, 1);
+            }
+        }
+        std::cerr << "Pass " << pass << " estimates " << count << " fifth attacks\n";
+        if (last == count) break;
+        std::reverse(blocks.begin(), blocks.end());
+    }
+    for (auto &b : blocks)
+        for (int j : b.picks) save(exits, targets[j].row);
+}
+
+void components(bool weighted) {
     std::vector<int> parent(demands.size()), local(demands.size());
     std::iota(parent.begin(), parent.end(), 0);
     auto root = [&](int i) {
@@ -150,10 +224,11 @@ void components() {
         for (int i : t.attacks) parent[root(i)] = root(t.attacks.front());
     std::map<int, std::vector<int>> groups;
     for (int i = 0; i < int(parent.size()); ++i) groups[root(i)].push_back(i);
+    if (weighted) return refine(groups, local);
     size_t largest = 0;
     for (auto &[id, g] : groups) {
         largest = std::max(largest, g.size());
-        solve(g, local);
+        for (int j : solve(g, local, false)) save(exits, targets[j].row);
     }
     std::cerr << groups.size() << " components, largest " << largest << "\n";
 }
@@ -186,18 +261,20 @@ void write(const std::string &path, int expected) {
 } // namespace
 
 int main(int argc, char **argv) try {
-    if (argc != 5 || (std::string(argv[1]) != "material" && std::string(argv[1]) != "tactical" &&
+    bool weighted = argc == 4 && std::string(argv[1]) == "weighted";
+    if (!weighted && (argc != 5 || (std::string(argv[1]) != "material" && std::string(argv[1]) != "tactical" &&
                       std::string(argv[1]) != "queen" && std::string(argv[1]) != "queen-material" &&
-                      std::string(argv[1]) != "legal"))
-        throw std::runtime_error("Usage: cover material|tactical|legal|queen|queen-material BOOK.tsv SOLVED.tsv|- PROOF.txt");
+                      std::string(argv[1]) != "legal")))
+        throw std::runtime_error("Usage: cover material|tactical|legal|queen|queen-material BOOK.tsv SOLVED.tsv|- PROOF.txt\n"
+                                 "       cover weighted BOOK.tsv SOLVED.tsv|-");
     init();
     load(argv[2]);
     home.insert(orig.begin(), orig.end());
     if (std::string(argv[3]) != "-") solved(argv[3]);
     int known = int(exits.size());
-    collect(argv[1]);
-    components();
-    write(argv[4], int(exits.size()) - known);
+    collect(weighted ? "queen-material" : argv[1], weighted);
+    components(weighted);
+    if (!weighted) write(argv[4], int(exits.size()) - known);
     output(home, "home");
     output(guard, "guard");
     output(exits, "exit");

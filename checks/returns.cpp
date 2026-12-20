@@ -56,8 +56,26 @@ void prepare(const std::string &stem) {
     include(earlier);
 }
 
-std::vector<Row> read(const std::string &stem) {
-    std::ifstream file(stem + "-after-threats.tsv");
+// For a combined book the retained local rows already include all
+// earlier stages. Keep existing requests available during the search.
+void family(const std::string &stem) {
+    std::ifstream graph(stem + "-graph.tsv"), guards(stem + "-guard.txt");
+    std::string line, stage;
+    int n;
+    while (std::getline(graph, line)) {
+        std::istringstream in(line);
+        if (!(in >> stage >> n) || !local.emplace(key(replay(in)), n).second)
+            throw std::runtime_error("Bad graph row");
+    }
+    while (std::getline(guards, line)) {
+        std::istringstream in(line);
+        if (!local.emplace(key(replay(in)), 0).second) throw std::runtime_error("Duplicate guard");
+    }
+    if (!graph.eof() || !guards.eof()) throw std::runtime_error("Missing family rows");
+}
+
+std::vector<Row> read(const std::string &fileName) {
+    std::ifstream file(fileName);
     std::string line;
     std::vector<Row> rows;
     while (std::getline(file, line)) {
@@ -92,10 +110,12 @@ bool bridge(const Row &r) {
 } // namespace
 
 int main(int argc, char **argv) try {
-    if (argc != 2) throw std::runtime_error("Usage: returns STEM");
+    bool combined = argc == 3 && std::string(argv[2]) == "--family";
+    if (argc != 2 && !combined) throw std::runtime_error("Usage: returns STEM [--family]");
     init();
-    prepare(argv[1]);
-    auto rows = read(argv[1]);
+    if (combined) family(argv[1]);
+    else prepare(argv[1]);
+    auto rows = read(std::string(argv[1]) + (combined ? "-open.tsv" : "-after-threats.tsv"));
     int direct = 0;
     for (auto &r : rows) {
         if (back(r.b, r.tick)) ++direct;

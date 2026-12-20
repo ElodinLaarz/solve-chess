@@ -59,8 +59,9 @@ bool answer(const Board& b, int depth, const std::string& path) {
 } // namespace
 
 int main(int argc, char** argv) {
-    bool fifth = argc == 4 && std::string(argv[3]) == "--escapes";
-    if (argc != 3 && !fifth) throw std::runtime_error("Usage: quiet DEPTH FILE [--escapes]");
+    bool requests = argc == 4 && std::string(argv[3]) == "--requests";
+    bool fifth = requests || (argc == 4 && std::string(argv[3]) == "--escapes");
+    if (argc != 3 && !fifth) throw std::runtime_error("Usage: quiet DEPTH FILE [--escapes|--requests]");
     int depth = std::stoi(argv[1]);
     std::ifstream file(argv[2]);
     if (depth < 1 || !file) throw std::runtime_error("Invalid depth or input file");
@@ -70,8 +71,8 @@ int main(int argc, char** argv) {
     while (std::getline(file, row)) {
         if (!row.empty() && row.back() == '\r') row.pop_back();
         if (fifth) {
-            if (std::count(row.begin(), row.end(), '\t') != 3)
-                throw std::runtime_error("Expected escape row");
+            if (std::count(row.begin(), row.end(), '\t') != (requests ? 1 : 3))
+                throw std::runtime_error("Bad request or escape row");
             auto first = row.find('\t') + 1;
             auto path = row.substr(first, row.find('\t', first) - first);
             std::istringstream line(path);

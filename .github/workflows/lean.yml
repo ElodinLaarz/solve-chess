@@ -160,7 +160,7 @@ jobs:
 
   finish:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 240 || 120 }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -169,7 +169,7 @@ jobs:
         with:
           auto-config: false
           build: true
-          build-args: SolveChess.Reflect.FinishFirst SolveChess.Reflect.BlockData SolveChess.Reflect.CoverExample requests combine covers share responses SolveChess.Reflect.ShareExample SolveChess.Reflect.EscapeData --wfail
+          build-args: SolveChess.Reflect.FinishFirst SolveChess.Reflect.BlockData SolveChess.Reflect.CoverExample requests combine covers share responses family SolveChess.Reflect.FamilyExample SolveChess.Reflect.ShareExample SolveChess.Reflect.EscapeData --wfail
       - name: Rediscover the exits and the earlier counterattacks
         run: |
           python3 -m venv "$RUNNER_TEMP/finish-tests"
@@ -394,6 +394,7 @@ jobs:
           grep -F 'Invalid checking plan' .lake/changed-promotion.log
           g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/check_run.cpp -o .lake/check_run
           g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/returns.cpp -o .lake/returns
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/family.cpp -o .lake/book-family
           .lake/circuit --hold checks/return_seeds.txt > .lake/holds.txt
           "$exe" .lake/holds.txt --hold | grep -Fx '10 unconditional defenses from 698 all-clock rows'
       - name: Partition all fifth attacks and check the threats
@@ -402,6 +403,9 @@ jobs:
       - name: Verify the return moves and both histories of every remaining request
         if: github.event_name == 'workflow_dispatch'
         run: bash checks/returns.sh "$RUNNER_TEMP/finish-tests/bin/python"
+      - name: Combine opening replies and replay the remaining histories
+        if: github.event_name == 'workflow_dispatch'
+        run: bash checks/family.sh "$RUNNER_TEMP/finish-tests/bin/python"
       - name: Replay all fifth-move proofs in the kernel
         if: github.event_name == 'workflow_dispatch'
         run: |

@@ -44,3 +44,7 @@ root = "Share"
 [[lean_exe]]
 name = "responses"
 root = "Responses"
+
+[[lean_exe]]
+name = "family"
+root = "Family"

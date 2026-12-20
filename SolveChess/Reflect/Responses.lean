@@ -177,6 +177,32 @@ theorem paired {f : Fin 8} {a m : Move} {ms : List Move} {e child : Entry}
   exact ⟨⟨⟨⟨⟨⟨⟨append pa early leg, one⟩, clock⟩, same⟩,
     append pb early' leg'⟩, one'⟩, clock'⟩, same'⟩
 
+/-- Allow an independent defense for some requests and a strategy on
+    either history for each remaining request. The chosen color can vary
+    from row to row. The fallback uses the exact reference cutoff. -/
+def closePairs {f : Fin 8} (start : roots f exits = true) (prior d : Defense)
+    (ok : check prior exits requests = true)
+    (safe : ∀ x ∈ requests.entries, x.bound < d.bound x.position →
+      ∃ a ms, pairOK f x a ms = true ∧
+        ((∃ g, ForcesAtLeastDraw .black g (endOf (directLine f a ms))) ∨
+         (∃ g, ForcesAtLeastDraw .white g (endOf (splitLine f a ms))))) : WeakSolution := by
+  let reference : Defense := ⟨cutoff .white, cutoff_congr _, valid_cutoff _⟩
+  refine close start prior (merge d reference) ok ?_
+  apply List.all_eq_true.mpr
+  intro x mem
+  apply decide_eq_true
+  by_cases hit : d.bound x.position ≤ x.bound
+  · exact Nat.le_trans (Nat.min_le_left _ _) hit
+  apply Nat.le_trans (Nat.min_le_right _ _)
+  apply Nat.le_of_not_gt
+  intro lt
+  obtain ⟨a, ms, paths, hold⟩ := safe x (Array.mem_toList_iff.mp mem) (Nat.lt_of_not_ge hit)
+  have early := Nat.lt_of_lt_of_le lt (cutoff_le .white x.position)
+  obtain ⟨_, directWin, _, splitWin⟩ := pair_wins paths ((cutoff_iff early).mpr lt)
+  rcases hold with ⟨_, defense⟩ | ⟨_, defense⟩
+  · exact cannot_win (c := .white) defense (Frozen.test_iff.mpr directWin)
+  · exact cannot_win (c := .black) defense (Frozen.test_iff.mpr splitWin)
+
 /-- Even if the graph contains cycles, a decisive opening would require
     an attacker win on both actual histories of one remaining request. -/
 theorem decisive {f : Fin 8} (start : roots f exits = true)

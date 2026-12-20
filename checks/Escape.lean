@@ -1,5 +1,6 @@
 import SolveChess.Reflect.EscapeData
 import SolveChess.Reflect.Responses
+import SolveChess.Reflect.FamilyExample
 
 open SolveChess SolveChess.Square SolveChess.Bounds SolveChess.Replay
 open SolveChess.Reflect.Split SolveChess.Reflect.Split.Develop
@@ -84,8 +85,14 @@ private def splitStart := endOf (splitLine 4 sample.first sample.tail)
 /-- info: 'SolveChess.Reflect.Split.Develop.Responses.close' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Responses.close
 
+/-- info: 'SolveChess.Reflect.Split.Develop.Responses.closePairs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Responses.closePairs
+
 /-- info: 'SolveChess.Reflect.Split.Develop.Responses.decisive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Responses.decisive
 
 /-- info: 'SolveChess.Reflect.Split.Develop.Responses.paired' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Responses.paired
+
+/-- info: 'SolveChess.Reflect.Split.Develop.Finish.FamilyExample.both' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Finish.FamilyExample.both

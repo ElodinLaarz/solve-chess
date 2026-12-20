@@ -24,8 +24,14 @@ the pawn move over two turns, then reverses ranks and colors. Lean
 proves the equivalence on all eight files. Whether any file works
 for the whole game remains open.
 
+**[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
+Combining three books left **212,808** fifth-move requests. With the
+opening fixed, we found ten forced mates, 22 more independent defenses and
+112 returns to the book. **212,664 requests remain.** A return depends on
+the rest of the defense.
+
 **[Can a fifth reply return to the book?](ROADMAP.md#can-a-fifth-reply-return-to-the-book)**
-The smaller book now needs **290,170** fifth-move defenses.
+The earlier smaller book needed **290,170** fifth-move defenses.
 We checked 4,229 returns and ten independent defenses, with one
 overlap. The returns work if the remaining requests can be answered.
 Every open fourth-move exit still has an unanswered attack.

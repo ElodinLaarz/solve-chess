@@ -49,15 +49,23 @@ void collect(const Board &p, int n, bool quiet, const std::string &path) {
     throw std::runtime_error("No defense after " + path);
 }
 
-void fifth(const std::string &file) {
+void fifth(const std::string &file, bool probe) {
     std::ifstream in(file);
     std::string path;
     while (std::getline(in, path)) {
         if (!path.empty() && path.back() == '\r') path.pop_back();
+        if (probe) {
+            if (std::count(path.begin(), path.end(), '\t') != 1)
+                throw std::runtime_error("Expected a timed request");
+            path.erase(0, path.find('\t') + 1);
+        }
         if (std::count(path.begin(), path.end(), ' ') != 8)
             throw std::runtime_error("Expected nine moves");
         std::istringstream line(path);
-        collect(replay(line), 7, true, path);
+        Board p = replay(line);
+        if (!probe) collect(p, 7, true, path);
+        else if (p.any([](Move, const Board &q) { return holds(q, 5, q.check()); }))
+            collect(p, 6, true, path);
     }
     if (!in.eof()) throw std::runtime_error("Missing defense seeds");
 }
@@ -126,11 +134,12 @@ void search(const Table &rows, int turn) {
 
 int main(int argc, char **argv) try {
     init();
-    if (argc == 3 && std::string(argv[1]) == "--hold") {
-        fifth(argv[2]);
+    bool probe = argc == 3 && std::string(argv[1]) == "--probe";
+    if (argc == 3 && (probe || std::string(argv[1]) == "--hold")) {
+        fifth(argv[2], probe);
         return 0;
     }
-    if (argc != 2) throw std::runtime_error("Usage: circuit BOOK.tsv | --hold SEEDS");
+    if (argc != 2) throw std::runtime_error("Usage: circuit BOOK.tsv | --hold SEEDS | --probe REQUESTS");
     load(argv[1]);
     home.insert(orig.begin(), orig.end());
     for (int i = 1; i <= 3; ++i) search(home, i);

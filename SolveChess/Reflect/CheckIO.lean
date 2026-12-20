@@ -13,7 +13,8 @@ namespace SolveChess.Reflect.Split.Develop.CheckIO
 
 open Bounds Horizon OpeningIO
 
-private def readMove (s : String) : IO Move := do
+/-- Decode UCI notation. Legality is checked against the actual position. -/
+def readMove (s : String) : IO Move := do
   let a :: b :: c :: d :: rest := s.toList | throw (IO.userError "Short move")
   let coord (base ch : Char) : IO (Fin 8) := do
     if h : base ≤ ch ∧ ch.toNat - base.toNat < 8 then return ⟨_, h.2⟩
