@@ -256,6 +256,8 @@ jobs:
           "$py" -m pip install "chess==1.11.2"
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then export FULL_ALLOWANCE=1; fi
           KERNEL_JOBS=2 bash checks/allowance.sh "$py"
+      - name: Check two returns, a perpetual and all twenty first moves
+        run: bash checks/rejoin.sh "$RUNNER_TEMP/allowance-tests/bin/python"
 
   cage:
     runs-on: ubuntu-latest
@@ -559,6 +561,9 @@ jobs:
       - name: Match the five wins to the remaining requests
         if: github.event_name == 'workflow_dispatch'
         run: KERNEL_JOBS=2 bash checks/allowance.sh "$RUNNER_TEMP/finish-tests/bin/python" .lake/choices/full/remaining.tsv
+      - name: Replay returns and check one book directly from the opening
+        if: github.event_name == 'workflow_dispatch'
+        run: bash checks/rejoin.sh "$RUNNER_TEMP/finish-tests/bin/python" .lake
       - name: Publish the outstanding paired requests and their clocks
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -628,6 +633,17 @@ jobs:
         with:
           name: allowance-requests
           path: .lake/allowance/full/once.tsv
+          if-no-files-found: error
+      - name: Publish the conditional returns and the direct opening certificate
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: rejoined-requests
+          path: |
+            .lake/rejoin/full/plan.txt
+            .lake/rejoin/full/remaining.tsv
+            .lake/rejoin/full/one.plan
+            .lake/rejoin/full/one.tsv
           if-no-files-found: error
       - name: Replay all fifth-move proofs in the kernel
         if: github.event_name == 'workflow_dispatch'

@@ -34,6 +34,14 @@ def Survive : Nat → Nat → Position → Prop
 
 variable {s : GameState} {p : Position} {c : Color} {g : Strategy c} {n k b : Nat}
 
+theorem line_length {s : GameState} {ms : List Move} (line : LegalLine s ms) :
+    ms.length ≤ stateMeasure s := by
+  induction ms generalizing s with
+  | nil => exact Nat.zero_le _
+  | cons m ms ih =>
+    exact Nat.le_trans (Nat.succ_le_succ (ih line.2))
+      (stateMeasure_lt_of_ongoing line.1.1 line.1.2)
+
 theorem excludes (safe : Survive n b s.position) (turn : s.position.sideToMove = c)
     (win : ForcesBy c g s k) (limit : k ≤ 2*n) : ¬ Within c g s b := by
   induction n generalizing s k b with

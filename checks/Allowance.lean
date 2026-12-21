@@ -58,19 +58,11 @@ theorem lower {p : Position} {n b : Nat} (safe : Survive n b p) (eq : p = direct
   · rintro ⟨g,win,limit⟩
     exact excludes back (by decide +kernel) win (Nat.le_refl _) limit
 
-private theorem length_le {s : GameState} {ms : List Move} (line : LegalLine s ms) :
-    ms.length ≤ stateMeasure s := by
-  induction ms generalizing s with
-  | nil => exact Nat.zero_le _
-  | cons m ms ih =>
-    exact Nat.le_trans (Nat.succ_le_succ (ih line.2))
-      (stateMeasure_lt_of_ongoing line.1.1 line.1.2)
-
 private theorem unlimited {s : GameState} {c : Color}
     (small : stateMeasure s < 20000) (no : ¬ Wins c s 20000 0) :
     ∀ g, ForcesWin c g s → ¬ Within c g s 0 := by
   intro g win h
-  exact no ⟨g,⟨win,fun _ line _ _ => Nat.lt_of_le_of_lt (length_le line) small⟩,h⟩
+  exact no ⟨g,⟨win,fun _ line _ _ => Nat.lt_of_le_of_lt (line_length line) small⟩,h⟩
 
 /-- Every winning strategy has a line that spends at least one non-check,
     even with no mate deadline. -/

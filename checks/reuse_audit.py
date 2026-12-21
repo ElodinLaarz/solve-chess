@@ -65,15 +65,38 @@ def closed(table):
             raise ValueError(f"Unanswered move at {b.fen()}")
 
 
-def audit(source, plan, remaining):
+def audit(source, plan, remaining, opening=False):
     rows = source.read_text(encoding="utf-8-sig").splitlines()
     kept, grants, holds, known = {}, {}, {}, {}
     replies, intermediate = [], {}
     seen, removed = set(), set()
     stats = Counter()
     root = branch = None
+    linked = False
+    first = set()
     for hint in plan.read_text(encoding="utf-8-sig").splitlines():
         kind, token, *tail = hint.split()
+        if opening:
+            if kind == "root":
+                if token in first or tail or token == "0000":
+                    raise ValueError("Bad first move")
+                b = after(f"{token} e7e5")
+                split(b)
+                first.add(token)
+                replies.append(b)
+                continue
+            if kind not in ("keep", "link"):
+                raise ValueError("Invalid opening step")
+        if kind == "link":
+            i = int(token)
+            if not 0 <= i < len(replies) or len(tail) != 2:
+                raise ValueError("Invalid parent reply or move pair")
+            p = move(replies[i], tail[0])
+            store(intermediate, p)
+            replies.append(move(p, tail[1]))
+            linked = True
+            root = branch = None
+            continue
         if kind == "via":
             steps = [token, *tail]
             if branch is None or len(steps) % 2:
@@ -131,13 +154,20 @@ def audit(source, plan, remaining):
         else:
             raise ValueError(f"Bad hint {hint}")
 
+    if opening and first != {m.uci() for m in chess.Board().legal_moves}:
+        raise ValueError("Missing first move")
     closed(holds)
     for b in grants.values():
         provider = borrow(kept, b)
         rights = provider.castling_rights != b.castling_rights
         ep = key(b)[-1] != key(provider)[-1]
         stats["both" if rights and ep else "rights" if rights else "ep"] += 1
-    for q in replies:
+    if linked:
+        destinations = {}
+        for q in replies:
+            store(destinations, q)
+        print(f"Checking {len(destinations)} distinct attack positions")
+    for q in (destinations.values() if linked else replies):
         for a in q.legal_moves:
             stats["attacks"] += 1
             p = move(q, a.uci())
@@ -146,15 +176,21 @@ def audit(source, plan, remaining):
             if key(p) not in holds and not meets(known, p) and not meets(intermediate, p):
                 borrow(kept, p)
                 stats["indirect"] += 1
-    expected = [line for i, line in enumerate(rows) if i not in removed]
+    expected = [line for i, line in enumerate(rows) if (i in seen if opening else i not in removed)]
     if expected != remaining.read_text(encoding="utf-8-sig").splitlines():
         raise ValueError("Changed an untouched request or removed the wrong row")
     print(f"{len(holds)} closed keys, {stats['hold']} starts, {len(replies)} returns, "
           f"{stats['attacks']} attacks, {stats['indirect']} via transfers")
     print(f"{stats['rights']} castling only, {stats['ep']} en passant only, "
           f"{stats['both']} both, {stats['repeated']} repeated endpoints")
-    print(f"Verified {len(removed)} removed, {len(expected)} remain")
+    if opening:
+        print(f"Verified {len(first)} first moves, {len(rows) - len(expected)} avoided, "
+              f"{len(expected)} remain")
+    else:
+        print(f"Verified {len(removed)} removed, {len(expected)} remain")
 
 
 if __name__ == "__main__":
-    audit(*map(Path, sys.argv[1:]))
+    args = sys.argv[1:]
+    opening = args[:1] == ["--opening"]
+    audit(*map(Path, args[1:] if opening else args), opening=opening)

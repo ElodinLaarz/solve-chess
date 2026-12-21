@@ -83,6 +83,13 @@ Five more pairs have forced wins within 17 plies, leaving
 without check needs exactly 17 plies to force mate. Allowing
 three such moves gives a win within 15.
 
+**[Can we check one book from the first move?](checks/rejoin.md)**
+We can return from 17,536 more starts to requests already on the
+list. Choosing replies again avoids another 1,240. One replay
+covers all 20 first moves and leaves **940,081 pairs**. A defense
+in either move order would suffice for each pair. We can choose
+the order separately for each one.
+
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the
 opening fixed, we found ten forced mates, 22 more independent defenses and

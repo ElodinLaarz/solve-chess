@@ -1670,8 +1670,8 @@ to 83 targets. A check with two replies can save work even if
 no other check has exactly those two replies. Each destination
 can be shared with a different group of starts.
 
-We still need full-game defenses at all 673 targets. A useful
-next test is to search the most shared targets for a forced win
+At this stage all 673 targets require full-game defenses. A useful
+test is to search the most shared targets for a forced win
 by the opponent. A loss there would refute the proposed route.
 Try a different check or retain the original request in that case.
 
@@ -1695,6 +1695,35 @@ non-checks separate. The defensive trees give concrete replies to
 every affordable attack. Try adding a non-check where those replies
 stop the attack, then check every continuation of the new move.
 Surviving a limited attack gives no full-game defense by itself.
+
+#### Can we check one book from the first move?
+
+**[One replay covers all 20 first moves](checks/rejoin.md) and
+leaves 940,081 pairs.** The first step kept the book fixed. We
+searched earlier lines for ways to respond to every attack and
+return to the list at a sufficient clock. That removes 17,536
+conditional requests, including 15 of the 673 shared targets.
+Only 452 of the first replies give check.
+
+The second step chose replies afresh, including moves inside
+previously checked cycles. This avoids 1,240 more requests,
+including two shared targets. The new plan and the list of
+candidate defenses are enough to check the opening directly.
+There is no need to reconstruct each intermediate reduction.
+
+Each retained pair passes both history checks. The [conditional
+theorem](SolveChess/Reflect/Rejoin.lean) lets us solve one pair at
+a time. For each one, a full-game defense in either move order
+would suffice. A loss on one route would give us a reason to
+change the book. It would leave the value of the opening open.
+
+Withholding all 656 remaining shared targets from the search costs
+coverage of all 20 first moves. Withholding [just one of them](checks/rejoin.md#which-shared-defense-should-we-try-first)
+costs 13. That makes this pair a good first test for a full-game
+defense. The kernel rules out a win by checks alone. Try inserting
+a non-check after the knight block or before the first check.
+The dependency count applies only to the current pool of moves.
+A new continuation could bypass the pair.
 
 #### Can we switch between opening books?
 

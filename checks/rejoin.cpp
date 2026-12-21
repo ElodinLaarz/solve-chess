@@ -1,0 +1,376 @@
+// Search a pool of earlier White turns for ways back into the opening.
+// The pool is a set of candidate positions, never a list of assumptions.
+// The only leaves we can borrow are retained requests at sufficient clocks.
+#include "book.hpp"
+#include <deque>
+
+namespace {
+using Index = std::unordered_map<Key, int, Hash>;
+struct Slot {
+    Board board;
+    int clock;
+};
+Index sources, candidates;
+std::vector<Slot> roots, pool;
+constexpr int unavailable = 1000;
+
+// A negative result rules out a match. Look up the full key on every hit.
+std::vector<bool> filter(1 << 23);
+size_t bucket(Key k) {
+    k.back() &= ~Mask(3 << 7);  // ignore White castling rights here
+    return Hash{}(k) & (filter.size() - 1);
+}
+
+void loadLines(const std::string &file, bool requests) {
+    std::ifstream in(file);
+    std::string line;
+    while (std::getline(in, line)) {
+        std::istringstream row(line);
+        int n = 0;
+        if (requests && (!(row >> n) || n < 0 || n >= 99))
+            throw std::runtime_error("Bad clock");
+        Board b = Board::initial();
+        int t = 0;
+        std::string word;
+        while (row >> word) {
+            Board next;
+            if (!b.any([&](Move m, const Board &q) {
+                    if (m.text() != word) return false;
+                    next = q;
+                    t = tick(b, m, t);
+                    return true;
+                })) throw std::runtime_error("Bad move in " + line);
+            b = next;
+            if (b.turn == white) {
+                auto k = key(b);
+                filter[bucket(k)] = true;
+                if (candidates.emplace(k, int(pool.size())).second) pool.push_back({b, 0});
+            }
+        }
+        if (!requests) continue;
+        if (t != n || b.turn != black || !sources.emplace(key(b), int(roots.size())).second)
+            throw std::runtime_error("Expected distinct Black turns with matching clocks");
+        roots.push_back({b, n});
+    }
+    if (!in.eof() || roots.empty()) throw std::runtime_error("Missing input " + file);
+}
+
+// Only Reuse.hit can justify a transfer. For a position inside the
+// pool we always play the proposed move on the board with actual rights.
+template<class Visit>
+void matches(const Board &b, const Index &index, Visit visit) {
+    auto k = key(b);
+    if (b.turn == white && !filter[bucket(k)]) return;
+    bool ep = b.turn == black && (k.back() & 126);
+    for (int remove = 0; remove <= int(ep); ++remove)
+        for (int rights = 0; rights < 4; ++rights) {
+            if (b.rights & rights) continue;
+            auto v = k;
+            v.back() |= Mask(rights << 7);
+            if (remove) v.back() &= ~Mask(126);
+            auto it = index.find(v);
+            if (it != index.end() && visit(it->second)) return;
+        }
+}
+
+// Propagate the clock needed at a successor backwards across a move.
+// An arrival after a reset always needs a defense at zero.
+int before(int n, bool reset) {
+    if (n == 0) return 0;
+    return (n == unavailable || reset) ? unavailable : n - 1;
+}
+struct Option {
+    int id;
+    bool reset;
+};
+struct Attack {
+    int external;
+    bool reset;
+    std::vector<Option> replies;
+};
+struct Test {
+    int slot;
+    std::vector<Attack> attacks;
+};
+
+int required(const Test &test) {
+    int need = 0;
+    for (const auto &a : test.attacks) {
+        int cost = a.external;
+        for (const auto &d : a.replies)
+            cost = std::min(cost, before(pool[d.id].clock, d.reset));
+        need = std::max(need, before(cost, a.reset));
+        if (need == unavailable) break;
+    }
+    return need;
+}
+
+// Diagnose dependence on selected requests. Losing coverage rules out
+// only this pool of candidate moves. It makes no claim about game value.
+std::map<int,std::string> probes;
+void readProbes(const std::string &file) {
+    std::ifstream in(file);
+    std::string line;
+    while (std::getline(in, line)) {
+        std::istringstream row(line);
+        int n;
+        if (!(row >> n)) throw std::runtime_error("Bad probe row");
+        auto it = sources.find(key(replay(row)));
+        if (it != sources.end()) probes[it->second] = line;
+    }
+    if (!in.eof() || probes.empty()) throw std::runtime_error("No probes");
+}
+
+void measure(const std::vector<Test> &tests, const std::map<int,int> &slots) {
+    std::vector<std::vector<int>> parents(pool.size());
+    for (int i = 0; i < int(tests.size()); ++i)
+        for (const auto &a : tests[i].attacks)
+            for (const auto &d : a.replies)
+                parents[d.id].push_back(i);
+    std::vector<int> starts;
+    Board::initial().any([&](Move, const Board &p) {
+        if (!p.any([&](Move d, const Board &q) {
+            if (d.text() != "e7e5") return false;
+            int id = candidates.at(key(q));
+            if (pool[id].clock != 0) throw std::runtime_error("Incomplete starting book");
+            starts.push_back(id);
+            return true;
+        })) throw std::runtime_error("Missing double push");
+        return false;
+    });
+    if (starts.size() != 20) throw std::runtime_error("Missing first move");
+    // Raising one requirement can only affect ancestors. Restore just
+    // the changed clocks before testing the next independent removal.
+    auto lost = [&](const std::vector<int> &targets) {
+        std::vector<std::pair<int,int>> history;
+        std::deque<int> pending;
+        auto raise = [&](int id, int n) {
+            if (pool[id].clock >= n) return;
+            history.emplace_back(id, pool[id].clock);
+            pool[id].clock = n;
+            for (int parent : parents[id]) pending.push_back(parent);
+        };
+        for (int id : targets) raise(slots.at(id), unavailable);
+        while (!pending.empty()) {
+            const auto &t = tests[pending.front()];
+            pending.pop_front();
+            if (pool[t.slot].clock != unavailable) raise(t.slot, required(t));
+        }
+        int count = std::count_if(starts.begin(), starts.end(), [](int i) {
+            return pool[i].clock != 0;
+        });
+        for (auto it = history.rbegin(); it != history.rend(); ++it)
+            pool[it->first].clock = it->second;
+        return count;
+    };
+    std::vector<int> all, redundant;
+    for (auto &p : probes) all.push_back(p.first);
+    std::cerr << "Withholding " << probes.size() << " together loses " << lost(all)
+              << " first moves\n";
+    std::map<int,int> counts;
+    for (const auto &[id, line] : probes) {
+        int count = lost({id});
+        if (!count) redundant.push_back(id);
+        ++counts[count];
+        std::cout << count << '\t' << line << '\n';
+    }
+    for (auto [k, n] : counts)
+        std::cerr << n << " individual removals affect " << k << " first moves\n";
+    std::cerr << "Withholding " << redundant.size() << " individually avoidable targets together loses "
+              << lost(redundant) << " first moves\n";
+}
+
+void solveClocks() {
+    std::vector<Test> tests;
+    int local = int(pool.size());
+    // Treat each probe as a leaf whose clock we can change independently.
+    std::map<int,int> slots;
+    for (auto &p : probes) {
+        slots[p.first] = int(pool.size());
+        pool.push_back(roots[p.first]);
+    }
+    for (int i = 0; i < local; ++i) {
+        auto &s = pool[i];
+        Test test{i, {}};
+        bool lost = s.board.any([&](Move a, const Board &b) {
+            if (mate(b)) return true;
+            Attack attack{unavailable, tick(s.board, a, 0) == 0, {}};
+            matches(b, sources, [&](int j) {
+                if (!slots.empty() && slots.contains(j)) {
+                    attack.replies.push_back({slots.at(j), false});
+                    return false;
+                }
+                attack.external = std::min(attack.external, roots[j].clock);
+                return before(attack.external, attack.reset) == 0;
+            });
+            if (before(attack.external, attack.reset) == 0) return false;
+            bool won = b.any([&](Move d, const Board &q) {
+                if (mate(q)) return true;
+                matches(q, candidates, [&](int id) {
+                    attack.replies.push_back({id, tick(b, d, 0) == 0});
+                    return false;
+                });
+                return false;
+            });
+            if (won) return false;
+            if (attack.replies.empty() && before(attack.external, attack.reset) == unavailable)
+                return true;
+            test.attacks.push_back(std::move(attack));
+            return false;
+        });
+        if (lost) s.clock = unavailable;
+        else if (!test.attacks.empty()) tests.push_back(std::move(test));
+    }
+    // A reply needs one option. A position needs every attack covered.
+    // Start at clock zero and increase requirements until they stabilize.
+    bool changed;
+    do {
+        changed = false;
+        for (const auto &test : tests) {
+            auto &s = pool[test.slot];
+            if (s.clock == unavailable) continue;
+            int need = required(test);
+            if (s.clock < need) {
+                s.clock = need;
+                changed = true;
+            }
+        }
+    } while (changed);
+    if (!slots.empty()) measure(tests, slots);
+    pool.resize(local);
+    std::cerr << std::count_if(pool.begin(), pool.end(), [](auto &s) {
+        return s.clock != unavailable;
+    }) << " usable positions out of " << pool.size() << " candidates\n";
+}
+
+bool respond(const Board &p, int n, Move &reply, bool allowMate) {
+    return p.any([&](Move d, const Board &q) {
+        bool found = false;
+        matches(q, candidates, [&](int i) {
+            found = pool[i].clock != unavailable && pool[i].clock <= tick(p, d, n);
+            return found;
+        });
+        if (!found && !(allowMate && mate(q))) return false;
+        reply = d;
+        return true;
+    });
+}
+
+struct Step {
+    int root;
+    size_t parent;
+    Slot state;
+};
+struct Link {
+    size_t parent;
+    Move attack, reply;
+};
+
+void writePlan(bool opening) {
+    size_t total = 0;
+    std::vector<Move> plans(opening ? 0 : roots.size());
+    std::vector<bool> remove(roots.size()), keep(roots.size());
+    std::vector<std::vector<Link>> links(plans.size());
+    std::deque<Step> todo;
+    Index seen, played;
+    // Expand each reached White turn at its earliest arrival. Revisit
+    // on an improved clock, including arrivals through a capture.
+    auto add = [&](int root, const Board &p, int n, Move d) {
+        Board q = p;
+        q.apply(d);
+        int t = tick(p, d, n);
+        size_t id = opening ? total++ : links[root].size();
+        auto [it, fresh] = seen.emplace(key(q), t);
+        if (!fresh && it->second <= t) return;
+        it->second = t;
+        todo.push_back({root, id, {q, t}});
+    };
+    if (opening) {
+        Board::initial().any([&](Move a, const Board &p) {
+            if (!p.any([&](Move d, const Board &) {
+                if (d.text() != "e7e5") return false;
+                std::cout << "root " << a.text() << '\n';
+                add(0, p, 0, d); // the double push resets the clock
+                return true;
+            })) throw std::runtime_error("Missing double push");
+            return false;
+        });
+    }
+    for (int i = 0; i < int(plans.size()); ++i) {
+        auto &r = roots[i];
+        if (respond(r.board, r.clock, plans[i], false)) {
+            remove[i] = true;
+            add(i, r.board, r.clock, plans[i]);
+        }
+    }
+    auto borrow = [&](const Board &p, int n) {
+        bool paid = false;
+        matches(p, sources, [&](int i) {
+            if (remove[i] || roots[i].clock > n) return false;
+            keep[i] = paid = true;
+            return true;
+        });
+        return paid;
+    };
+    while (!todo.empty()) {
+        auto x = todo.front();
+        todo.pop_front();
+        auto &s = x.state;
+        s.board.any([&](Move a, const Board &p) {
+            int n = tick(s.board, a, s.clock);
+            if (!opening) {
+                auto r = sources.find(key(p));
+                if (r != sources.end() && remove[r->second] && roots[r->second].clock <= n)
+                    return false;  // already has an explicit local reply
+                if (borrow(p, n)) return false;
+            }
+            auto [it, fresh] = played.emplace(key(p), n);
+            if (!fresh && it->second <= n) return false;
+            it->second = n;
+            Move d;
+            // For a new book, try a local reply before asking for any outside help.
+            if (!respond(p, n, d, true)) {
+                if (opening && borrow(p, n)) return false;
+                throw std::runtime_error("Uncovered attack");
+            }
+            if (opening)
+                std::cout << "link " << x.parent << ' ' << a.text() << ' ' << d.text() << '\n';
+            else links[x.root].push_back({x.parent, a, d});
+            add(x.root, p, n, d);
+            return false;
+        });
+    }
+    for (size_t i = 0; i < plans.size(); ++i) {
+        if (!remove[i]) continue;
+        std::cout << "reply " << i << ' ' << plans[i].text() << '\n';
+        for (const auto &l : links[i])
+            std::cout << "link " << total + l.parent << ' ' << l.attack.text()
+                      << ' ' << l.reply.text() << '\n';
+        total += 1 + links[i].size();
+    }
+    for (size_t i = 0; i < roots.size(); ++i)
+        if (keep[i]) std::cout << "keep " << i << '\n';
+    std::cerr << std::count(remove.begin(), remove.end(), true) << " returns, "
+              << total << " replies, " << std::count(keep.begin(), keep.end(), true)
+              << " providers\n";
+}
+} // namespace
+
+int main(int argc, char **argv) try {
+    bool opening = argc > 1 && std::string(argv[1]) == "--opening";
+    bool probe = argc > 1 && std::string(argv[1]) == "--probe";
+    if (argc != (probe ? 5 : 3 + int(opening)))
+        throw std::runtime_error("Usage: rejoin [--opening] REQUESTS PATHS | --probe REQUESTS PATHS SUBSET");
+    init();
+    int first = opening || probe ? 2 : 1;
+    loadLines(argv[first], true);
+    loadLines(argv[first + 1], false);
+    if (probe) readProbes(argv[4]);
+    solveClocks();
+    if (!probe) writePlan(opening);
+    if (!std::cout) throw std::runtime_error("Incomplete output");
+    return 0;
+} catch (const std::exception &e) {
+    std::cerr << e.what() << '\n';
+    return 2;
+}

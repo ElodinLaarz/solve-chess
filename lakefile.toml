@@ -58,6 +58,10 @@ name = "reuse"
 root = "Reuse"
 
 [[lean_exe]]
+name = "freshPairs"
+root = "FreshPairs"
+
+[[lean_exe]]
 name = "cage"
 root = "CageReplay"
 
