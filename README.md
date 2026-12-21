@@ -154,7 +154,13 @@ can claim a draw after the same check from clock 98. This left 937,277 pairs.
 We found 37 more forced mates in both orders. Two scripts cover nine
 of these pairs. Once a script starts, only the opponent's moves
 determine its choices. We checked every legal reply on each board.
-**937,240 pairs** still need a full-game defense.
+This left 937,240 pairs.
+
+**[Can checks bring play back into the book?](checks/chains.md)**
+We reduced 65 requests to defenses already on the list. This leaves
+**937,175 pairs** to defend. Separately, a shared script now has
+just one unanswered escape in each of three more pairs. Lean proves
+exactly what remains to justify the chosen move in both orders.
 
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the

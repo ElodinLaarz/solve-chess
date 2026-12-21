@@ -33,7 +33,7 @@ Keep testing those same rules against replies from the real opening.
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
 | Perpetual check | Keep a live game drawn against all replies | [A 32-piece draw with two forced checks](#can-a-perpetual-force-a-draw-with-all-32-pieces). The route to it requires cooperation |
-| Opening replay | Cover all 20 first moves with shared defenses | [937,240 pairs still need a full-game defense](#can-one-script-win-on-different-boards). Either move order suffices for each pair |
+| Opening replay | Cover all 20 first moves with shared defenses | [937,175 pairs still need a full-game defense](#can-checks-bring-play-back-into-the-book). Either move order suffices for each pair |
 | Coverage | Exhibit a compact proof that includes the opening and survives every required reply | **Open. This is the main gap.** |
 | Delivery | Name the result, run the strategies and independently check their guarantees | Open |
 
@@ -1820,18 +1820,39 @@ within 19. They work even when the opponent has different legal
 replies on different boards. Both start with a pawn move, so every
 reachable ongoing visit to each key keeps its mate deadline.
 
-With 28 more individual wins, the unchanged book now needs **937,240**
+With 28 more individual wins, the unchanged book needed 937,240
 defenses. To reproduce all 37 recorded plans takes exactly 30 scripts.
 We found 30 plans that disagree pairwise after some common sequence
 of opponent moves. Choosing other winning moves could reduce that number.
 
-**Next, fill the missing branches.** In the direct order, White's
-king had reached at least the fourth rank in 321 requests. We closed
-36 of them. [Neither script worked unchanged on the other 285](checks/scripts.md#do-these-scripts-work-on-new-boards).
+In the direct order, White's king had reached at least the fourth
+rank in 321 requests. We closed 36 of them.
+[Neither script worked unchanged on the other 285](checks/scripts.md#do-these-scripts-work-on-new-boards).
 For 114, at least one script still works up to the first missing
-instruction on each branch. Start with the seven pairs that have
-only two gaps. Search for a move that wins on every board still
-possible after the observed replies. A gap can require a whole tree.
+instruction on each branch. Seven pairs had only two missing branches.
+
+#### Can checks bring play back into the book?
+
+**[We reduced 65 more requests to other requests on the list](checks/chains.md).**
+This leaves **937,175 pairs** to defend. We kept the opening replies
+fixed and let each continuation use both previously checked mating
+plans and returns to the book. The 65 reductions depend on 308,565
+retained requests. Two of the 65 concern advanced kings.
+
+For the 114 partial matches, we tried adding a check that mates on
+at least one board and leaves at most one reply on every other board
+where the script would play it. This leaves a single missing answer
+in three of the seven pairs above. For each pair, Lean proves that
+the chosen pawn move works on every reachable, ongoing arrival
+exactly when that one escape can be defended in either opening order.
+All three pairs remain open.
+
+**Next, search for moves without check from the three escapes.**
+For any defense that guarantees at least a draw, [the opponent can
+force two moves without check](checks/chains.md#how-long-can-the-defense-keep-checking)
+on some line within 13 plies, or seven on the third pair. Search
+for a common move and allow at least one more move without check
+on the most demanding lines. A return or perpetual would suffice.
 
 #### Can we switch between opening books?
 
