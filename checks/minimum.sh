@@ -15,12 +15,20 @@ lake env lean -j1 -M2450 -DwarningAsError=true checks/Minimum.lean
 search=$dir/search
 g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS -pthread checks/rejoin.cpp -o "$search"
 
+impact() {
+    "$search" --probe "$1" "$2" "$out/two.tsv" > "$3.impact" 2> "$3.stats"
+    tr -d '\r' < "$3.stats" | grep -Fx 'Withholding 2 together loses 20 first moves'
+    tr -d '\r' < "$3.stats" | grep -Fx '2 individual removals affect 15 first moves'
+}
+
 if [[ $# == 3 ]]; then
     out=$dir/full
     src=$2
     pool=$3
     mkdir -p "$out"
     mode=full
+    cat checks/compel-four.tsv checks/compel-knight.tsv > "$out/two.tsv"
+    impact "$src" "$pool" "$out/all"
     tr -d '\r' < "$src" | LC_ALL=C sort | sha256sum |
         grep -F '9b64751ede1c51d7cf83844226570c06c8e59018daeb3031832e45c05d8ccb88'
 else
@@ -45,6 +53,11 @@ for variant in omit0 omit1; do
     if [[ $mode == full ]]; then
         grep -Fx 'Checked 708601 replies against 5728637 attacks' "$out/$variant.log"
         grep -Fx 'Verified 20 first moves, 2779 avoided, 936888 remain' "$out/$variant.audit"
+        # Keep the entire candidate pool when testing the retained requests.
+        # Paths of omitted requests can still supply intermediate White turns.
+        cat "$pool" > "$out/$variant.pool"
+        cut -f2- "$out/$variant.tsv" >> "$out/$variant.pool"
+        impact "$remaining" "$out/$variant.pool" "$out/$variant"
     else
         grep -Fx 'Checked 28 replies against 593 attacks' "$out/$variant.log"
         grep -Fx 'Verified 20 first moves, 6 avoided, 408 remain' "$out/$variant.audit"

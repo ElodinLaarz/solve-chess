@@ -108,7 +108,8 @@ bash checks/rejoin.sh python
 bash checks/compel.sh python
 ```
 
-This checks all three trees, rejects a truncated path to mate and
+This checks all three trees and [two more shared requests](shared.md),
+rejects a truncated path to mate and
 a missing non-check, and expands a small book covering every first
 move. After the full rejoin step of the [manual workflow](../.github/workflows/lean.yml),
 run `bash checks/compel.sh python .lake/rejoin/full` for the full

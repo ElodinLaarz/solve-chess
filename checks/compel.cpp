@@ -10,7 +10,7 @@ struct Node {
     int depth = 100;
     std::vector<std::pair<Move, Move>> edges;
 };
-std::unordered_map<Key, Node, Hash> cache[3];
+std::unordered_map<Key, Node, Hash> cache[4];
 int visits = 0;
 
 // The search ignores history. Reuse a suggestion at the same key only
@@ -51,6 +51,10 @@ Node *solve(const Board &b, int depth, int budget) {
         }
         return true;
     }, !budget);
+    // An endpoint must have a nonempty path to mate. If the reply
+    // has already ended the game, try another reply before exporting.
+    if (!failed && edges.empty() && !b.any([](Move, const Board &) { return true; }))
+        failed = true;
     if (failed) {
         memo.failed = std::max(memo.failed, depth);
         return nullptr;
@@ -103,7 +107,7 @@ int main(int argc, char **argv) try {
     std::istringstream moves(line.substr(line.find('\t')+1));
     Board b = replay(moves);
     int budget = std::stoi(argv[2]), jobs = std::stoi(argv[3]);
-    if (budget < 0 || budget > 2 || jobs < 1 || jobs > 32) throw std::runtime_error("Bad limits");
+    if (budget < 0 || budget > 3 || jobs < 1 || jobs > 32) throw std::runtime_error("Bad limits");
     int depth = 0;
     while (depth <= 12 && !solve(b, depth, budget)) ++depth;
     if (depth > 12) throw std::runtime_error("No tree found");

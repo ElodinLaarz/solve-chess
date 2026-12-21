@@ -117,6 +117,12 @@ positions. They use identical replies. One list asks for a defense
 against kingside castling where the other asks for a defense against
 queenside castling. Other continuations could lower the count further.
 
+**[Which requests affect the most first moves?](checks/shared.md)**
+Withholding just two requests together leaves the search unable to
+cover any first move. At one of these requests, any strategy that
+guarantees at least a draw allows the opponent to force four moves
+without check within nine plies. Both game values remain open.
+
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the
 opening fixed, we found ten forced mates, 22 more independent defenses and

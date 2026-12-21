@@ -10,11 +10,13 @@ replay=.lake/build/bin/compel
 start=checks/compel.tsv
 
 verify() {
-    local budget=$1 pairs=$2 replies=$3 leaves=$4 file="$dir/test$1.txt"
-    "$dir/search" "$start" "$budget" "${JOBS:-2}" > "$file"
-    "$replay" "$start" "$file" "$pairs" "$budget" | tee "$file.log"
+    local budget=$1 pairs=$2 replies=$3 leaves=$4 input="${5:-$start}"
+    local file="$dir/test$1.txt"
+    if [[ $# == 5 ]]; then file="$dir/$(basename "$input" .tsv).txt"; fi
+    "$dir/search" "$input" "$budget" "${JOBS:-2}" > "$file"
+    "$replay" "$input" "$file" "$pairs" "$budget" | tee "$file.log"
     grep -Fq "Checked $replies replies in both orders" "$file.log"
-    "$py" checks/compel.py "$start" "$file" "$pairs" "$budget" | tee "$file.audit"
+    "$py" checks/compel.py "$input" "$file" "$pairs" "$budget" | tee "$file.audit"
     for side in Direct Reflected; do
         grep -Fxq "$side verified $replies replies and $leaves live endpoints" "$file.audit"
     done
@@ -23,6 +25,8 @@ verify() {
 verify 0 2 7 5
 verify 1 3 360 285
 verify 2 5 12227 10833
+verify 3 4 26161 24674 checks/compel-four.tsv
+verify 2 5 15435 14455 checks/compel-knight.tsv
 
 # The first path stops one move before mate. The second test asks the
 # checks-only tree to answer non-checks too.
