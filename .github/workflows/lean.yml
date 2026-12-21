@@ -213,6 +213,28 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then export KERNEL_JOBS=2; fi
           bash checks/bridges.sh "$RUNNER_TEMP/continuation-tests/bin/python"
 
+  guided:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 240 || 45 }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: false
+          build: true
+          build-args: reuse SolveChess.Reflect.Guided SolveChess.Reflect.PromotionPair --wfail
+      - name: Check every promotion after every legal defense
+        run: lake env lean -DwarningAsError=true checks/Promotion.lean
+      - name: Reconstruct the guided mating trees and test both pairs of players
+        run: |
+          python3 -m venv "$RUNNER_TEMP/guided-tests"
+          py="$RUNNER_TEMP/guided-tests/bin/python"
+          "$py" -m pip install "chess==1.11.2"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then export KERNEL_JOBS=2; fi
+          bash checks/guided.sh "$py"
+
   cage:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -508,6 +530,7 @@ jobs:
           .lake/build/bin/cage --scan .lake/reuse/remaining.tsv | grep -Fx 'Matched 0 of 966811 requests'
           bash checks/threats.sh "$py" .lake/reuse/remaining.tsv
           bash checks/bridges.sh "$py" .lake/threats/full/remaining.tsv
+          bash checks/guided.sh "$py" .lake/bridges/full/remaining.tsv
       - name: Publish the outstanding paired requests and their clocks
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -549,6 +572,13 @@ jobs:
         with:
           name: bridge-requests
           path: .lake/bridges/full/remaining.tsv
+          if-no-files-found: error
+      - name: Publish the remaining requests after the guided mates
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: guided-requests
+          path: .lake/guided/full/remaining.tsv
           if-no-files-found: error
       - name: Replay all fifth-move proofs in the kernel
         if: github.event_name == 'workflow_dispatch'

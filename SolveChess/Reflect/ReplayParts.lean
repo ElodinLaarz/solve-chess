@@ -37,7 +37,8 @@ private theorem reached {ms path : List Move} (ok : live ms path = true) :
   obtain ⟨⟨⟨pre, fresh⟩, finish⟩, moves⟩ := ok
   exact ⟨.replay .initial (legal_to_live pre fresh (live_of_path finish)), some_move moves⟩
 
-private theorem hold {p : Position} (n : Nat) (history : List PositionKey)
+/-- At a playable position, a zero threshold works with every clock and history. -/
+theorem hold {p : Position} (n : Nat) (history : List PositionKey)
     (ok : ∀ p, UpperOK noKeys c hi p) (zero : hi p = 0) (alive : HasLegalMove p) :
     ForcesAtLeastDraw c.opponent (resume c hi) ⟨p,n,history⟩ := by
   have same : resume c hi = Bounds.defend noKeys c hi (claimLimit ⟨p,n,history⟩) := by

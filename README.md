@@ -65,6 +65,12 @@ retained positions after one or more replies. That leaves **959,683**
 requests for the fixed opening. Whether all of them can be defended
 is unknown.
 
+**[Can one mating plan work on several boards?](checks/guided.md)**
+Another 47 pairs have forced wins within 25 plies. Seven reuse a
+plan from a different starting position. **959,636** requests
+remain. On one pair, every defense allows the opponent to promote
+and keep the original queen. Whether that wins is open.
+
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the
 opening fixed, we found ten forced mates, 22 more independent defenses and

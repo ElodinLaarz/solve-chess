@@ -102,16 +102,24 @@ theorem scores_eq (xs : List Attack) : scores xs = Ranked.table (xs.map Attack.p
 
 /-- The same strategies choose moves from the very first turn and meet
     all deadlines, including the move entering each checked tree. -/
-theorem win {xs : List Attack} (x : Attack) (mem : x ∈ xs) :
-    Ranked.starts .black (scores xs) x.plan.direct (2*x.plan.depth) ∧
-    Ranked.starts .white (scores xs ∘ pos) x.plan.split (2*x.plan.depth) := by
+theorem scored {xs : List Attack} (x : Attack) (mem : x ∈ xs) :
+    Ranked.scored .black (scores xs) x.plan.direct (2*x.plan.depth) ∧
+    Ranked.scored .white (scores xs ∘ pos) x.plan.split (2*x.plan.depth) := by
   rw [scores_eq]
-  apply Ranked.before (ps := xs.map Attack.plan) _ _ _ (List.mem_map.mpr ⟨x, mem, rfl⟩)
+  apply Ranked.before_scored (ps := xs.map Attack.plan) _ _ _ (List.mem_map.mpr ⟨x, mem, rfl⟩)
   · exact List.all_eq_true.mpr fun _ h => by
       obtain ⟨y, _, rfl⟩ := List.mem_map.mp h
       exact y.checked
   · exact List.all_eq_true.mpr fun _ h => by
       obtain ⟨y, _, rfl⟩ := List.mem_map.mp h
       exact y.early
+
+/-- The same strategies choose moves from the very first turn and meet
+    all deadlines, including the move entering each checked tree. -/
+theorem win {xs : List Attack} (x : Attack) (mem : x ∈ xs) :
+    Ranked.starts .black (scores xs) x.plan.direct (2*x.plan.depth) ∧
+    Ranked.starts .white (scores xs ∘ pos) x.plan.split (2*x.plan.depth) := by
+  have both := scored x mem
+  exact ⟨both.1.1, both.2.1⟩
 
 end SolveChess.Reflect.Split.Develop.Threats

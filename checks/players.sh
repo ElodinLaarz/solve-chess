@@ -8,4 +8,4 @@ printf '%s\n' "$@" | xargs -P "${KERNEL_JOBS:-1}" -n 1 bash -c '
 ' _
 export LEAN_PATH="$src${LEAN_PATH:+:$LEAN_PATH}"
 lake env lean -j1 -M2450 -DwarningAsError=true -R "$src" -o "$src/Collection.olean" "$src/Collection.lean"
-lake env lean -j1 -M2450 -DwarningAsError=true checks/Threats.lean
+lake env lean -j1 -M2450 -DwarningAsError=true "${PLAYER_TEST:-checks/Threats.lean}"

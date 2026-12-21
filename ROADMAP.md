@@ -1628,6 +1628,28 @@ Even one such proof would rule out defending this entire list.
 It would identify an earlier choice to reconsider while leaving
 the value of the initial position open.
 
+#### Can one mating plan work on several boards?
+
+**Yes. [Rechecking the same ideas](checks/guided.md) gives 47
+more forced wins and leaves 959,636 requests.** Forty starts
+supplied hints. Seven others could reuse those hints after
+recomputing the legal moves. The longest deadline is 25 plies,
+including the first move. The same scores give a full-game
+defense at arbitrary clocks and histories.
+
+We also looked for a forced loss. On [one remaining pair](checks/guided.md#a-remaining-line-that-permits-promotion),
+the opponent can promote while keeping the original queen after
+every one of 30 legal defenses. The strategy that chose the
+opening moves must still meet its guarantee after any of the four
+promotions. A second queen alone does not settle the result.
+
+A narrower test is to examine the 30 choices individually. One
+non-losing defense must cover every opposing move, including all
+four promotions. To rule out this opening line it would suffice to
+prove a win for the opponent after one promotion per choice. If
+that succeeds, change an earlier reply and count the requests
+avoided by that change separately from the ones proved here.
+
 #### Can we switch between opening books?
 
 **Yes. Combining the books and checking returns left 212,664 requests before sharing fifth replies.**

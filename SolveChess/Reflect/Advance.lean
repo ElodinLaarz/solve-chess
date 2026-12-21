@@ -113,6 +113,12 @@ def starts (c : Color) (r : Lower) (ms : List Move) (n : Nat) : Prop :=
   ReachableState (endOf ms.dropLast) ∧
     ForcesBy c (play c (advance c r)) (endOf ms.dropLast) (n+1)
 
+/-- Keep the score and the existence of a move at the earlier position.
+    These facts survive a change in the clock or repetition history. -/
+def scored (c : Color) (r : Lower) (ms : List Move) (n : Nat) : Prop :=
+  starts c r ms n ∧ 0 < advance c r (endOf ms.dropLast).position ∧
+    HasLegalMove (endOf ms.dropLast).position
+
 private theorem prior {ms : List Move} {n : Nat}
     (valid : Valid c r) (resp : Respects r)
     (ne : ms ≠ []) (path : LegalLine initialState ms)
@@ -120,8 +126,8 @@ private theorem prior {ms : List Move} {n : Nat}
     (one : once (endOf ms) = true)
     (le : 100 - n ≤ r (endOf ms).position)
     (time : (endOf ms.dropLast).halfMoveClock + (n+1) < 100) :
-    starts c r ms n := by
-  suffices ∀ (ds : List Move) (m : Move), ms = ds ++ [m] → starts c r ms n from
+    scored c r ms n := by
+  suffices ∀ (ds : List Move) (m : Move), ms = ds ++ [m] → scored c r ms n from
     this ms.dropLast (ms.getLast ne) (List.dropLast_concat_getLast ne).symm
   intro ds m eq
   subst ms
@@ -139,9 +145,9 @@ private theorem prior {ms : List Move} {n : Nat}
     rw [if_pos side]
     change 100 - n ≤ r (applyMove (endOf ds).position m) at le
     exact ⟨m, legal.2, by omega⟩
-  simp only [starts, List.dropLast_concat]
-  refine ⟨.replay .initial before, fromScore (advance_respects resp) (advance_valid valid)
-    (by omega) (by omega) (Nat.lt_trans (few _) (by decide)) (fun _ _ => few _)⟩
+  simp only [scored, starts, List.dropLast_concat]
+  refine ⟨⟨.replay .initial before, fromScore (advance_respects resp) (advance_valid valid)
+    (by omega) (by omega) (Nat.lt_trans (few _) (by decide)) (fun _ _ => few _)⟩, by omega, m, legal.2⟩
 
 private theorem line {ms : List Move} {n : Nat} {f : Strategy c}
     (path : prefixOK initialState ms = true) (one : once (endOf ms) = true)
@@ -152,10 +158,10 @@ private theorem line {ms : List Move} {n : Nat} {f : Strategy c}
 
 /-- The same two players work from every listed start. They also choose
     the first move by score, so the caller need not select a tree. -/
-theorem before {ps : List Case} (tested : ps.all Case.check = true)
+theorem before_scored {ps : List Case} (tested : ps.all Case.check = true)
     (clocks : ps.all timely = true) (x : Case) (mem : x ∈ ps) :
-    starts .black (table ps) x.direct (2*x.depth) ∧
-    starts .white (table ps ∘ pos) x.split (2*x.depth) := by
+    scored .black (table ps) x.direct (2*x.depth) ∧
+    scored .white (table ps ∘ pos) x.split (2*x.depth) := by
   have ok := List.all_eq_true.mp tested x mem
   have time := List.all_eq_true.mp clocks x mem
   have wins := both tested mem
@@ -183,5 +189,14 @@ theorem before {ps : List Case} (tested : ps.all Case.check = true)
     prior (reflect (valid tested)) (Reflect.respects resp) (by simp [Case.split, splitLine, after])
       (line (Queen.fast_prefix b) sb wins.2.2) side sb
       (Nat.le_trans enough (Nat.le_of_eq (resp _ _ eq.symm))) time.2⟩
+
+/-- The same two players work from every listed start. They also choose
+    the first move by score, so the caller need not select a tree. -/
+theorem before {ps : List Case} (tested : ps.all Case.check = true)
+    (clocks : ps.all timely = true) (x : Case) (mem : x ∈ ps) :
+    starts .black (table ps) x.direct (2*x.depth) ∧
+    starts .white (table ps ∘ pos) x.split (2*x.depth) := by
+  have ok := before_scored tested clocks x mem
+  exact ⟨ok.1.1, ok.2.1⟩
 
 end SolveChess.Reflect.Split.Develop.Finish.Ranked
