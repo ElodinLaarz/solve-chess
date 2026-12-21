@@ -45,7 +45,7 @@ theorem joint_subset (book : Book) {e : Entry} (mem : e ∈ scan joint book) :
   (merge_sub augmented _ book mem).1
 
 def jointBound : Upper :=
-  preferZero augmentedBound (indexBound (Finish.collect Finish.Joint.plans))
+  preferZero augmentedBound (indexBound (indexKeys (Finish.collect Finish.Joint.plans)))
 
 theorem jointBound_eq : joint.bound = jointBound := by
   simp only [jointBound, joint, merge, augmentedBound_eq, indexed]

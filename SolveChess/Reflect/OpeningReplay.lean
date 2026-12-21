@@ -99,25 +99,32 @@ theorem marked_eq (ps : List Position) :
   funext p
   simp only [marked, Finish.covered, same]
 
-def indexBound (ps : List Position) : Upper :=
-  let keys := Std.HashSet.ofList (ps.map code)
+def indexKeys (ps : List Position) := Std.HashSet.ofList (ps.map code)
+
+/-- Supply the finished index as data. Constructing it inside a function
+    returning Upper lets the compiler repeat the work on each lookup. -/
+def indexBound (keys : Std.HashSet Nat) : Upper :=
   fun p => if marked keys p then 0 else 150
 
+theorem indexBound_eq (ps : List Position) : indexBound (indexKeys ps) = Finish.upper ps := by
+  unfold indexBound indexKeys
+  rw [marked_eq]
+  rfl
+
 def indexed (ps : List Position) (ok : Finish.Closed ps) : Defense where
-  bound := indexBound ps
-  respects := by simp only [indexBound, marked_eq]; exact Finish.respects ps
-  valid := by simp only [indexBound, marked_eq]; exact Finish.valid ok
+  bound := indexBound (indexKeys ps)
+  respects := by rw [indexBound_eq]; exact Finish.respects ps
+  valid := by rw [indexBound_eq]; exact Finish.valid ok
 
 theorem indexed_eq (ps : List Position) (ok : Finish.Closed ps) :
-    (indexed ps ok).bound = Finish.upper ps := by
-  simp only [indexed, indexBound, marked_eq]
-  rfl
+    (indexed ps ok).bound = Finish.upper ps :=
+  indexBound_eq ps
 
 def fastGuards := indexed _ Finish.Guard.allClocks
 
 /-- Guard.solve supplies the fixed guards independently of the additional
     library. Share the same index across books and scans. -/
-def guardKeys := Std.HashSet.ofList ((Finish.collect Finish.Guard.plans).map code)
+def guardKeys := indexKeys (Finish.collect Finish.Guard.plans)
 
 def scanBound (hi : Upper) (b : Book) : List Entry :=
   (b.exits.entries.toList.filter fun e => !marked guardKeys e.position).filter
@@ -126,7 +133,7 @@ def scanBound (hi : Upper) (b : Book) : List Entry :=
 def scan (base : Defense) (b : Book) := scanBound base.bound b
 
 theorem scan_eq (base : Defense) (b : Book) : scan base b = outstanding base b := by
-  simp only [scan, scanBound, guardKeys, marked_eq, outstanding, Finish.remaining]
+  simp only [scan, scanBound, guardKeys, indexKeys, marked_eq, outstanding, Finish.remaining]
 
 theorem original (b : Book) : scan fastGuards b = outstanding guards b := by
   rw [scan_eq]

@@ -74,7 +74,7 @@ theorem fewer (book : Book) {e : Entry} (mem : e ∈ scan augmented book) :
   (merge_sub (combined shared) quiet book mem).1
 
 def augmentedBound : Upper :=
-  preferZero bookBound (indexBound (Finish.collect Finish.Quiet.plans))
+  preferZero bookBound (indexBound (indexKeys (Finish.collect Finish.Quiet.plans)))
 
 theorem augmentedBound_eq : augmented.bound = augmentedBound := by
   simp only [augmentedBound, augmented, merge, bookBound_eq, quiet, indexed]

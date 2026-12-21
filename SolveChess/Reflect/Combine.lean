@@ -61,12 +61,12 @@ theorem rescued (base : Defense) : (combined base).bound lastExit.position = 0 :
 
 def bookBound : Upper :=
   entry.upper (preferZero (answer.upper noRule)
-    (preferZero (indexBound (Finish.collect Finish.Guard.plans))
-      (indexBound (Finish.collect Finish.Alternate.plans))))
+    (preferZero (indexBound guardKeys)
+      (indexBound (indexKeys (Finish.collect Finish.Alternate.plans)))))
 
 theorem bookBound_eq : (combined shared).bound = bookBound := by
   simp only [bookBound, combined, withAnswer, extend, merge, shared, alternate, fastGuards,
-    indexed, empty]
+    indexed, guardKeys, empty]
 
 /-- A complete checked scan would give the opening players. -/
 def finishBook (book : Book) (checked : Develop.check book = true)

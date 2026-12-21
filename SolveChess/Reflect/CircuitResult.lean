@@ -170,7 +170,7 @@ def tryBound (hi : Upper) (e : Entry) : Upper :=
   if row.all (Replay.Tree.upperEntry .white hi row) then row.upper hi else hi
 
 def circuitBound : Upper :=
-  preferZero jointBound (indexBound (Circuit.collect Circuit.plans))
+  preferZero jointBound (indexBound (indexKeys (Circuit.collect Circuit.plans)))
 
 theorem circuitBound_eq : withCircuits.bound = circuitBound := by
   simp only [withCircuits, circuitBound, merge, jointBound_eq, Circuit.defense, Circuit.library, indexed]
