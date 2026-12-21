@@ -266,6 +266,8 @@ jobs:
         run: bash checks/compel.sh "$RUNNER_TEMP/allowance-tests/bin/python"
       - name: Verify forced promotions after the only delaying check in eleven pairs
         run: KERNEL_JOBS=2 bash checks/delay.sh "$RUNNER_TEMP/allowance-tests/bin/python"
+      - name: Check both orders of the two checks and an earlier knight capture
+        run: KERNEL_JOBS=2 bash checks/third.sh "$RUNNER_TEMP/allowance-tests/bin/python"
       - name: Check the minimum request sets on a small book and replay both castling alternatives
         run: bash checks/minimum.sh "$RUNNER_TEMP/allowance-tests/bin/python"
       - name: Advance twelve replies and verify the forced wins in both move orders

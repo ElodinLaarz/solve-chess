@@ -103,7 +103,7 @@ def variants(source, folder, mode):
             raise ValueError(line)
     full = mode != "sample"
     expected = {"sample": (414, 1, 6), "full": (939667, 12, 2779),
-                "delay": (939952, 12, 2992)}[mode]
+                "delay": (939952, 12, 2992), "third": (939973, 12, 3010)}[mode]
     if (len(rows), len(pairs), len(set(dropped))) != expected or len(dropped) != expected[2]:
         raise ValueError("Unexpected reduction")
     if len({i for pair in pairs for i in pair}) != 2 * len(pairs) or len(choices) != 2:

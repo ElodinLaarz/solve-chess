@@ -20,7 +20,24 @@ bool threat(const Board &p, int turns) {
     });
 }
 
-void scan(std::ifstream &file, int jobs) {
+// In three White turns only pawns on ranks five to seven need searching.
+// This test concerns promotion only. It never counts mate as promotion.
+bool promotes(const Board &p, int turns) {
+    auto ranks = ~Mask(0) << (8 * (7-turns));
+    if (!(p.of(white,pawn) & ranks)) return false;
+    return p.any([&](Move a, const Board &q) {
+        if (a.promote) return true;
+        if (turns == 1) return false;
+        bool replied = false;
+        bool escape = q.any([&](Move, const Board &r) {
+            replied = true;
+            return !promotes(r,turns-1);
+        });
+        return replied && !escape;
+    });
+}
+
+void scan(std::ifstream &file, int jobs, bool third) {
     if (jobs < 1 || jobs > 32) throw std::runtime_error("Expected 1 to 32 jobs");
     std::vector<std::string> rows;
     std::string line;
@@ -37,7 +54,12 @@ void scan(std::ifstream &file, int jobs) {
             if (!(path >> n)) throw std::runtime_error("Missing clock");
             auto b = replay(path);
             if (b.turn != black) throw std::runtime_error("Expected Black to move");
-            fails[i] = !b.any([](Move, const Board &q) { return !threat(q,2); });
+            bool played = false;
+            bool escape = b.any([&](Move, const Board &q) {
+                played = true;
+                return third ? !promotes(q,3) : !threat(q,2);
+            });
+            fails[i] = !escape && (!third || played);
         }
     };
     std::vector<std::thread> workers;
@@ -91,11 +113,13 @@ void examples(std::ifstream &file) {
 } // namespace
 
 int main(int argc, char **argv) try {
-    if (argc != 2 && argc != 3) throw std::runtime_error("Usage: delay EXAMPLES | delay REQUESTS JOBS");
+    bool third = argc == 4 && std::string(argv[3]) == "--third";
+    if (argc != 2 && argc != 3 && !third)
+        throw std::runtime_error("Usage: delay EXAMPLES | delay REQUESTS JOBS [--third]");
     init();
     std::ifstream file(argv[1]);
     if (argc == 2) examples(file);
-    else scan(file,std::stoi(argv[2]));
+    else scan(file,std::stoi(argv[2]),third);
     if (!file.eof() || !std::cout) throw std::runtime_error("Incomplete input or output");
     return 0;
 } catch (const std::exception &e) {

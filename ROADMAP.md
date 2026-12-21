@@ -33,6 +33,7 @@ Keep testing those same rules against replies from the real opening.
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
 | Perpetual check | Keep a live game drawn against all replies | [A 32-piece draw with two forced checks](#can-a-perpetual-force-a-draw-with-all-32-pieces). The route to it requires cooperation |
+| Opening replay | Cover all 20 first moves with shared defenses | [937,308 pairs still need a full-game defense](#what-survives-a-longer-tactical-test). Either move order suffices for each pair |
 | Coverage | Exhibit a compact proof that includes the opening and survives every required reply | **Open. This is the main gap.** |
 | Delivery | Name the result, run the strategies and independently check their guarantees | Open |
 
@@ -1755,10 +1756,37 @@ the defender has a legal move that prevents the opponent from
 promoting on the next turn.
 
 Neither list has a known full-game defense. The smaller list could
-still work if we can allow the promotion. In the revised book,
-look for attacks that force a loss beyond the one-turn test.
-A tactical weakness helps us choose where to search. Only a
-proved result can settle whether a request has a defense.
+still work if we can allow the promotion.
+
+#### What survives a longer tactical test?
+
+**[All 937,308 remaining pairs pass a three-turn promotion test.](checks/third.md)**
+The test leaves the full-game value of every request open.
+There are three different reasons the count changed.
+
+1. We proved [16 more wins](checks/nets.md) with the book fixed.
+   This left 939,667 requests. Changing replies avoided another
+   2,779. That gave [two minimum lists](checks/minimum.md) for
+   that pool of candidates.
+2. [Twelve requests](checks/shared.md) had the greatest effect on
+   the number of first moves the book could cover. We chose
+   [a reply for each](checks/advance.md). Of 387 attacks, four
+   shared a continuation and 26 allowed a forced win. Replacing
+   twelve requests with 357 raised the count to 937,233.
+3. [Eleven pairs](checks/delay.md) forced promotion within two
+   opposing turns. [One more](checks/third.md) let the defender
+   delay for two turns but forced promotion on the third. Earlier
+   captures avoid these twelve pairs at a net cost of 75 requests.
+   They preserve the 26 wins.
+
+We [tried all 11,318 legal replies](checks/third.md#can-the-deeper-replies-return-to-the-book)
+at the 357 continuations. None returned to the retained book with
+every opposing response covered. Thirteen checks from eleven
+requests each leave one response uncovered. **Next, test those
+responses for forced wins or repeated checks.** Replay every
+other branch against the retained book at the actual clocks
+and in both histories. A longer promotion test alone cannot
+discharge a full-game defense.
 
 #### Can we switch between opening books?
 

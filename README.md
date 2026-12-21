@@ -138,6 +138,13 @@ leaves **937,305** requests with the twelve deeper replies.
 Every remaining pair permits a way to prevent promotion for
 two opposing turns. The full-game defenses remain open.
 
+**[What if the defender has two checks?](checks/third.md)**
+One remaining pair lets the defender hold off promotion for exactly
+two turns. Lean checks both orders of the checks. Capturing the pawn
+earlier adds three requests overall. Each of the **937,308** remaining
+pairs passes the three-turn promotion test in both opening orders.
+All still need a full-game defense.
+
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the
 opening fixed, we found ten forced mates, 22 more independent defenses and

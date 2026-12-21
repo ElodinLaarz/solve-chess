@@ -32,14 +32,14 @@ def offers (c : Color) (t : Target) (paths : List (List Move)) (p : Position) : 
   (PromotionPiece.all.all fun k =>
     decide (IsLegalMove p (t.take k)) && decide (promoted c t (applyMove p (t.take k)) k))
 
-def checkExcept (delay : Option Move) (c : Color) (t : Target) (ms : List Move) (paths : List (List Move)) : Bool :=
+def checkExcept (delay : List Move) (c : Color) (t : Target) (ms : List Move) (paths : List (List Move)) : Bool :=
   let s := endOf ms
   let ds := fastLegalMoves s.position
   prefixOK initialState ms && once s && s.position.sideToMove == c &&
     decide (s.halfMoveClock < 99) && decide (t.queen ≠ t.rook) && !ds.isEmpty &&
-    ds.all fun d => delay == some d || offers c t paths (applyMove s.position d)
+    ds.all fun d => delay.contains d || offers c t paths (applyMove s.position d)
 
-def check := checkExcept none
+def check := checkExcept []
 
 def Continuations {c : Color} (t : Target) (s : GameState) (f : Strategy c)
     (P : Outcome → Prop) : Prop :=
@@ -76,14 +76,14 @@ private theorem alive {s : GameState} {paths : List (List Move)}
     obtain ⟨leg, path⟩ := (Bool.and_eq_true _ _).mp ((Bool.and_eq_true _ _).mp good).2
     exact Ongoing.of_legalMove (m := m) (of_decide_eq_true leg) (live_of_path path) few early
 
-/-- A single reply can be deferred when its continuation is checked separately. -/
-theorem requiredExcept {delay : Option Move} {c : Color} {t : Target} {ms : List Move}
+/-- Replies can be deferred when their continuations are checked separately. -/
+theorem requiredExcept {delay : List Move} {c : Color} {t : Target} {ms : List Move}
     {paths : List (List Move)} (ok : checkExcept delay c t ms paths = true)
-    (waits : ∀ d, delay = some d → Ongoing (stepState (endOf ms) d)) :
+    (waits : ∀ d, d ∈ delay → Ongoing (stepState (endOf ms) d)) :
     LegalLine initialState ms ∧ ReachableState (endOf ms) ∧ Ongoing (endOf ms) ∧
     t.queen ≠ t.rook ∧ ∀ (f : Strategy c) (P : Outcome → Prop),
       Guarantees c f P (endOf ms) →
-      (∃ d, delay = some d ∧ f (endOf ms) = .move d) ∨ Continuations t (endOf ms) f P := by
+      (∃ d, d ∈ delay ∧ f (endOf ms) = .move d) ∨ Continuations t (endOf ms) f P := by
   let s := endOf ms
   simp only [checkExcept, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at ok
   obtain ⟨⟨⟨⟨⟨⟨line, onceOnly⟩, side⟩, early⟩, diff⟩, someMove⟩, all⟩ := ok
@@ -100,7 +100,7 @@ theorem requiredExcept {delay : Option Move} {c : Color} {t : Target} {ms : List
     (Bool.or_eq_true _ _).mp (List.all_eq_true.mp all d ((mem_fastLegalMoves_iff _ _).mpr leg))
   have live (d : Move) (leg : IsLegalMove s.position d) : Ongoing (stepState s d) := by
     obtain h | h := offered d leg
-    · exact waits d (beq_iff_eq.mp h)
+    · exact waits d (List.contains_iff_mem.mp h)
     apply alive (paths := paths) (Nat.lt_trans (time _) (by decide))
       (Nat.lt_trans (nextFew _) (by decide))
     simp only [offers, Bool.and_eq_true] at h
@@ -129,7 +129,7 @@ theorem requiredExcept {delay : Option Move} {c : Color} {t : Target} {ms : List
     exact (claim.elim (Nat.not_le_of_gt (nextFew _)) (Nat.not_le_of_gt (time _))).elim
   | @ownMove _ d _ _ chose leg after =>
     obtain skip | a := offered d leg
-    · exact .inl ⟨d, beq_iff_eq.mp skip, chose⟩
+    · exact .inl ⟨d, List.contains_iff_mem.mp skip, chose⟩
     right
     simp only [offers, Bool.and_eq_true, decide_eq_true_eq] at a
     refine ⟨d, chose, ⟨ongoing,leg⟩, a.1.1.2, a.1.2, ?_⟩
@@ -146,7 +146,7 @@ theorem requiredExcept {delay : Option Move} {c : Color} {t : Target} {ms : List
 
 theorem required {c : Color} {t : Target} {ms : List Move} {paths : List (List Move)}
     (ok : check c t ms paths = true) : Required c t ms := by
-  obtain ⟨line,reach,live,diff,all⟩ := requiredExcept (delay := none) ok (by simp)
+  obtain ⟨line,reach,live,diff,all⟩ := requiredExcept (delay := []) ok (by simp)
   refine ⟨line,reach,live,diff,fun f P g => ?_⟩
   exact (all f P g).resolve_left (by simp)
 

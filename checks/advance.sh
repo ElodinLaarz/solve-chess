@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Replay the twelve replies on one or more remaining lists produced
-# by minimum.sh or delay.sh.
+# by minimum.sh, delay.sh or third.sh.
 set -euo pipefail
 py=$1
 shift
@@ -49,6 +49,8 @@ for input in "$@"; do
         936888) grep -Fx 'Verified 38 removed, 937233 remain' "$out/audit.log" ;;
         936960) grep -Fx 'Verified 38 removed, 937305 remain' "$out/audit.log"
                 .lake/build/bin/freshPairs --twice "$out/next.tsv" ;;
+        936963) grep -Fx 'Verified 38 removed, 937308 remain' "$out/audit.log"
+                .lake/build/bin/freshPairs --three "$out/next.tsv" ;;
         *) echo 'Unexpected opening list size' >&2; exit 1 ;;
     esac
     cmp "$src/Book.lean" "$out/Book.lean"

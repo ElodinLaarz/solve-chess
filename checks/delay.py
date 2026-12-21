@@ -36,17 +36,17 @@ def recapture : Move := {move(a)}
 def now : List (List Move) := {paths(first)}
 def later : List (List Move) := {paths(last)}
 
-private theorem blackFirst : fast (some delay) .black ⟨g7,h8,{q}⟩ direct now = true := by
+private theorem blackFirst : fast [delay] .black ⟨g7,h8,{q}⟩ direct now = true := by
   checkPromotion
 
-private theorem blackLast : fast none .black ⟨g7,h8,{q}⟩ (direct ++ [delay,recapture]) later = true := by
+private theorem blackLast : fast [] .black ⟨g7,h8,{q}⟩ (direct ++ [delay,recapture]) later = true := by
   checkPromotion
 
-private theorem whiteFirst : fast (some (move delay)) .white ⟨g2,h1,sq {q}⟩ other
+private theorem whiteFirst : fast [move delay] .white ⟨g2,h1,sq {q}⟩ other
     (now.map (List.map move)) = true := by
   checkPromotion
 
-private theorem whiteLast : fast none .white ⟨g2,h1,sq {q}⟩
+private theorem whiteLast : fast [] .white ⟨g2,h1,sq {q}⟩
     (other ++ [move delay, move recapture]) (later.map (List.map move)) = true := by
   checkPromotion
 
@@ -73,8 +73,8 @@ def audit(b, delay, recapture, pawn, rook, queen):
     us = not b.turn
     if b.halfmove_clock or b.can_claim_draw() or b.is_game_over():
         raise ValueError("Invalid start")
-    if (delay not in b.legal_moves or not b.is_capture(delay) or not b.gives_check(delay)):
-        raise ValueError("Expected a checking capture")
+    if delay not in b.legal_moves or not b.gives_check(delay):
+        raise ValueError("Expected a check")
     counts = []
     for late in (False, True):
         covered = 0
@@ -167,21 +167,98 @@ def check_list(folder, base):
     print("Changed the opening to avoid 210 requests and add 282")
 
 
-def generate(folder):
-    rows = Path(__file__).with_name("delay.tsv").read_text().splitlines()
+def third_start(rows, folder):
+    # Each line starts after the first check and the chosen recapture.
+    # In the other order the same moves occur two plies later.
+    paths = []
+    for row in rows:
+        _, ms, d, a, _ = row.split("\t")
+        root, first, answer = ms.rsplit(" ", 2)
+        paths.append((root, first, answer, d, a))
+    root, d, a, e, b = paths[0]
+    if paths[1] != (root, e, b, d, a):
+        raise ValueError("Mismatched check orders")
+    start = after(root)
+    for board in (start, split(start)):
+        checks = []
+        for m in board.legal_moves:
+            board.push(m)
+            if not any(x.promotion for x in board.legal_moves):
+                checks.append(m if board.turn == chess.WHITE else flip(m))
+            board.pop()
+        if sorted(m.uci() for m in checks) != sorted([d, e]):
+            raise ValueError("Unexpected delays")
+    write(folder / "start.tsv", [f"{start.halfmove_clock}\t{root}"])
+    before = root.rsplit(" ", 2)[0] + " g8f6"
+    parent = after(before)
+    rows = []
+    for m in parent.legal_moves:
+        parent.push(m)
+        split(parent)
+        rows.append(f"{parent.halfmove_clock}\t{before} {m.uci()}")
+        parent.pop()
+    if len(rows) != 23:
+        raise ValueError("Unexpected number of continuations")
+    write(folder / "capture.tsv", rows)
+
+
+def join(folder, base, expanded=False):
+    """The knight and g-pawn can move in either order. Keep clock zero."""
+    old = base.read_text(encoding="utf-8-sig").splitlines()
+    if expanded:
+        omit = (folder / "start.tsv").read_text().splitlines()
+        if len(omit) != 1 or old.count(omit[0]) != 1:
+            raise ValueError("Missing promotion target")
+        old.remove(omit[0])
+    slow = "1\tf2f4 e7e5 g2g3 f8b4 f4f5 b4e7 f5f6 g8f6 g1f3"
+    if old.count(slow) != 1:
+        raise ValueError("Missing clock-one request")
+    i = old.index(slow)
+    earlier = after(slow.split("\t")[1])
+    new = {}
+    for row in (folder / "capture.tsv").read_text().splitlines():
+        b = after(row.split("\t")[1])
+        if key(b) == key(earlier):
+            if (b.halfmove_clock != 0 or earlier.halfmove_clock != 1 or
+                    key(split(b)) != key(split(earlier))):
+                raise ValueError("Invalid shared request")
+            old[i] = row
+        else:
+            # Use a stable order for the distinct piece placements.
+            placement = (b.occupied_co[chess.WHITE], b.pawns, b.knights, b.bishops,
+                         b.rooks, b.queens, b.kings)
+            new[placement] = row
+    if len(old) != (939951 if expanded else 936960) or len(new) != 22 or old[i] == slow:
+        raise ValueError("Expected one request shared with the prior list")
+    output = "expanded.tsv" if expanded else "all.tsv"
+    write(folder / output, old + [new[k] for k in sorted(new)])
+
+
+def generate(folder, third=False):
+    source = "third.tsv" if third else "delay.tsv"
+    rows = Path(__file__).with_name(source).read_text().splitlines()
     live = [s.strip() for s in (folder / "matepaths").read_text().splitlines()]
-    if len(rows) != 11 or len(live) != 22:
-        raise ValueError("Expected eleven pairs")
+    if len(rows) != (2 if third else 11) or len(live) != 2 * len(rows):
+        raise ValueError("Unexpected example count")
     verify(rows)
-    write(folder / "omit.tsv", ("\t".join(row.split("\t")[:2]) for row in rows))
-    additions(folder)
+    if third:
+        third_start(rows, folder)
+    else:
+        write(folder / "omit.tsv", ("\t".join(row.split("\t")[:2]) for row in rows))
+        additions(folder)
     for i, row in enumerate(rows):
-        (folder / f"Delay{i}.lean").write_text(
-            export(i, row, live[2*i], live[2*i+1]), encoding="utf-8", newline="\n")
+        j = i + 11 if third else i
+        (folder / f"Delay{j}.lean").write_text(
+            export(j, row, live[2*i], live[2*i+1]), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":
     if len(sys.argv) == 2:
         generate(Path(sys.argv[1]))
+    elif sys.argv[2] == "--third":
+        generate(Path(sys.argv[1]), third=True)
+        if len(sys.argv) == 5:
+            join(Path(sys.argv[1]), Path(sys.argv[3]))
+            join(Path(sys.argv[1]), Path(sys.argv[4]), expanded=True)
     else:
         check_list(Path(sys.argv[1]), Path(sys.argv[2]))

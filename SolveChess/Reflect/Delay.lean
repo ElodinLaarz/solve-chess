@@ -15,7 +15,7 @@ open OpeningCertificate Horizon Develop.Intercept
 
 /-- Use the faster legal move and mate checks, then transfer the
     resulting certificate to the ordinary promotion theorem. -/
-def fast (delay : Option Move) (c : Color) (t : Target) (ms : List Move)
+def fast (delay : List Move) (c : Color) (t : Target) (ms : List Move)
     (paths : List (List Move)) : Bool :=
   let s := endOf ms
   let ds := fastLegalMoves s.position
@@ -23,14 +23,14 @@ def fast (delay : Option Move) (c : Color) (t : Target) (ms : List Move)
     decide (s.halfMoveClock < 99) && decide (t.queen ≠ t.rook) && !ds.isEmpty &&
     ds.all fun d =>
       let p := applyMove s.position d
-      delay == some d ||
+      delay.contains d ||
         ((paths.any fun line => !line.isEmpty && Develop.Compel.witness p line) &&
          decide (p.board t.pawn = some ⟨c.opponent,.pawn⟩) &&
          decide (p.board t.rook = some ⟨c,.rook⟩) &&
          (PromotionPiece.all.all fun k =>
            okMove p (t.take k) && decide (promoted c t (applyMove p (t.take k)) k)))
 
-theorem fast_ok {delay : Option Move} {c : Color} {t : Target} {ms : List Move}
+theorem fast_ok {delay : List Move} {c : Color} {t : Target} {ms : List Move}
     {paths : List (List Move)} (ok : fast delay c t ms paths = true) :
     checkExcept delay c t ms paths = true := by
   simp only [fast, checkExcept, offers, Bool.and_eq_true, Bool.or_eq_true,
@@ -81,7 +81,7 @@ def Delayed (c : Color) (t : Target) (ms : List Move) (d a : Move) : Prop :=
     Continuations t s f P ∨
     (f s = .move d ∧ Permits c f s [d,a] ∧ Continuations t (stepState (stepState s d) a) f P)
 
-private theorem suffix {s : GameState} {ms tail : List Move}
+theorem suffix {s : GameState} {ms tail : List Move}
     (line : LegalLine s (ms ++ tail)) : LegalLine (ms.foldl stepState s) tail := by
   induction ms generalizing s with
   | nil => exact line
@@ -89,20 +89,20 @@ private theorem suffix {s : GameState} {ms tail : List Move}
 
 theorem delayed {c : Color} {t : Target} {ms : List Move} {d a : Move}
     {paths next : List (List Move)}
-    (ok : checkExcept (some d) c t ms paths = true)
+    (ok : checkExcept [d] c t ms paths = true)
     (only : delays (endOf ms).position d = true)
     (after : check c t (ms ++ [d,a]) next = true) : Delayed c t ms d a := by
   have late := required after
   have tail : LegalLine (endOf ms) [d,a] := suffix late.1
-  have wait : ∀ m, some d = some m → Ongoing (stepState (endOf ms) m) := by
+  have wait : ∀ m, m ∈ [d] → Ongoing (stepState (endOf ms) m) := by
     rintro m h
-    cases h
+    rw [List.mem_singleton.mp h]
     exact tail.2.1.1
   obtain ⟨line,reach,ongoing,diff,all⟩ := requiredExcept ok wait
   refine ⟨line,reach,ongoing,diff,delays_iff only,tail,?_⟩
   intro f P game
   obtain ⟨m,eq,pick⟩ | immediate := all f P game
-  · cases eq
+  · rw [List.mem_singleton.mp eq] at pick
     have side : (endOf ms).position.sideToMove = c := by
       simp only [checkExcept, Bool.and_eq_true, beq_iff_eq] at ok
       exact ok.1.1.1.1.2

@@ -7,7 +7,7 @@ import sys
 import chess
 
 from direct import key
-from lines import split
+from lines import flip, split
 from loop_batch import line, move
 from overlap import after
 from reuse_proof import win
@@ -191,10 +191,20 @@ def replay(folder, starts, rows, won, source):
     write(folder / "joined.tsv", joined)
     write(folder / "plan.txt", steps)
     pending = [r for r in rows if r not in won]
+    replies = set()
     for r in pending:
-        b = after(r.split("\t")[1])
-        if not holds(b) or not holds(split(b)):
+        path = r.split("\t")[1]
+        b = after(path)
+        other = split(b)
+        if not holds(b) or not holds(other):
             raise ValueError("Failed exchange test at " + r)
+        moves = set(b.legal_moves)
+        if moves != set(map(flip, other.legal_moves)):
+            raise ValueError("Mismatched replies at " + r)
+        replies.update(path + " " + m.uci() for m in moves)
+    if len(replies) != 11318:
+        raise ValueError("Unexpected number of candidate replies")
+    write(folder / "replies.txt", sorted(replies))
     print(f"Checked exchanges at {len(pending)} remaining pairs")
     write(folder / "expected.tsv", [r for r in base if r not in starts] + pending)
 
