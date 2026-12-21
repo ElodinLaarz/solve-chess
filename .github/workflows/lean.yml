@@ -258,6 +258,8 @@ jobs:
           KERNEL_JOBS=2 bash checks/allowance.sh "$py"
       - name: Check two returns, a perpetual and all twenty first moves
         run: bash checks/rejoin.sh "$RUNNER_TEMP/allowance-tests/bin/python"
+      - name: Check both knight captures and their continuation requirements
+        run: bash checks/intercept.sh "$RUNNER_TEMP/allowance-tests/bin/python"
       - name: Check the forced non-checks and replay an expanded book
         run: bash checks/compel.sh "$RUNNER_TEMP/allowance-tests/bin/python"
 
@@ -569,6 +571,9 @@ jobs:
       - name: Check the shared target and all first moves with the expanded book
         if: github.event_name == 'workflow_dispatch'
         run: bash checks/compel.sh "$RUNNER_TEMP/finish-tests/bin/python" .lake/rejoin/full
+      - name: Verify the fixed opening first and then intercept the promotion
+        if: github.event_name == 'workflow_dispatch'
+        run: bash checks/intercept.sh "$RUNNER_TEMP/finish-tests/bin/python" .lake/compel/full
       - name: Publish the outstanding paired requests and their clocks
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -659,6 +664,18 @@ jobs:
             .lake/compel/full/book.plan
             .lake/compel/full/remaining.tsv
             .lake/compel/full/impact.tsv
+          if-no-files-found: error
+      - name: Publish both reduction plans and the book with the knight captures
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: intercepted-requests
+          path: |
+            .lake/intercept/sparse.plan
+            .lake/intercept/fixed.tsv
+            .lake/intercept/book.plan
+            .lake/intercept/final.tsv
+            .lake/intercept/impact.tsv
           if-no-files-found: error
       - name: Replay all fifth-move proofs in the kernel
         if: github.event_name == 'workflow_dispatch'

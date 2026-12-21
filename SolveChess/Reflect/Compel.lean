@@ -34,7 +34,7 @@ def witness : Position → List Move → Bool
   | q, [] => Replay.mateB q.sideToMove.opponent q
   | q, m :: ms => okMove q m && witness (applyMove q m) ms
 
-private theorem mate_path {q : Position} {ms : List Move} (ok : witness q ms = true) :
+theorem mate_path {q : Position} {ms : List Move} (ok : witness q ms = true) :
     matePath q ms = true := by
   induction ms generalizing q with
   | nil => exact decide_eq_true (Replay.mateB_iff.mp ok).1

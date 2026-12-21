@@ -154,6 +154,7 @@ tournament procedures):
 - `SolveChess.Reflect.Allowance` rules out short wins with a limited number of non-checks.
 - `SolveChess.Reflect.Rejoin` uses a defense in either opening order at each request.
 - `SolveChess.Reflect.Compel` forces non-checks even against a player seeking a draw.
+- `SolveChess.Reflect.InterceptPlay` characterizes when a chosen reply works in both games.
 - `SolveChess.Reflect.Marked` bounds non-checks on every line of a ranked winning strategy.
 - `SolveChess.Perpetual` proves draws where leaving a region allows immediate mate.
 - `SolveChess.Perpetual.Search` discovers forced cycles and checks the recorded moves.

@@ -44,19 +44,17 @@ theorem paired {e : Entry} {m : Move} {ms : List Move} (ok : pair e m ms = true)
   exact ⟨⟨⟨⟨⟨⟨⟨Queen.fast_prefix pa, once_of_unique sa⟩, ca⟩, ka⟩,
     Queen.fast_prefix pb⟩, once_of_unique sb⟩, cb⟩, kb⟩
 
-
-/-- The provider can choose a different strategy and a different move
-    order for every request. Local continuations can contain cycles.
-    The only hypotheses on the book are the three tests in the replay. -/
-def fromPairs {rows grants dst : Table} {prior : Defense}
+/-- Compose the opening with any sequence of checked reductions.
+    At its last table, each defense can use either actual history. -/
+def afterReduction {rows grants dst : Table} {prior : Defense}
     (start : roots 4 rows = true)
     (book : Responses.check prior rows grants = true)
-    (providers : grants.entries.toList.all (hit dst) = true)
+    (chain : Responses.Reduction grants dst)
     (safe : ∀ e ∈ dst.entries, ∃ a ms, pair e a ms = true ∧
       ((∃ g, ForcesAtLeastDraw .black g (endOf (directLine 4 a ms))) ∨
        (∃ g, ForcesAtLeastDraw .white g (endOf (splitLine 4 a ms))))) : WeakSolution := by
   let exactBound : Defense := ⟨cutoff .white, cutoff_congr _, valid_cutoff _⟩
-  refine Responses.closeAfter start prior exactBound book (transfer providers) ?_
+  refine Responses.closeAfter start prior exactBound book chain ?_
   apply List.all_eq_true.mpr
   intro e mem
   apply decide_eq_true
@@ -68,5 +66,17 @@ def fromPairs {rows grants dst : Table} {prior : Defense}
   rcases either with ⟨_, hold⟩ | ⟨_, hold⟩
   · exact cannot_win (c := .white) hold (Frozen.test_iff.mpr directWin)
   · exact cannot_win (c := .black) hold (Frozen.test_iff.mpr splitWin)
+
+/-- The provider can choose a different strategy and a different move
+    order for every request. Local continuations can contain cycles.
+    The only hypotheses on the book are the three tests in the replay. -/
+def fromPairs {rows grants dst : Table} {prior : Defense}
+    (start : roots 4 rows = true)
+    (book : Responses.check prior rows grants = true)
+    (providers : grants.entries.toList.all (hit dst) = true)
+    (safe : ∀ e ∈ dst.entries, ∃ a ms, pair e a ms = true ∧
+      ((∃ g, ForcesAtLeastDraw .black g (endOf (directLine 4 a ms))) ∨
+       (∃ g, ForcesAtLeastDraw .white g (endOf (splitLine 4 a ms))))) : WeakSolution :=
+  afterReduction start book (transfer providers) safe
 
 end SolveChess.Reflect.Split.Develop.Reuse

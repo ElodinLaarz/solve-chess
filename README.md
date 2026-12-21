@@ -96,6 +96,13 @@ that guarantees a draw or better has a line where the player must
 make three moves without check in 11 plies. Changing opening
 replies avoids 138 other pairs, leaving **939,943** unresolved.
 
+**[Can we avoid the forced promotion?](checks/intercept.md)**
+Using 280 shared targets in place of 579 requests leaves 939,644
+pairs. Two earlier knight captures avoid the only immediate forced
+promotion at a cost of 39 more pairs. The revised book leaves
+**939,683**. Every pair admits a move that prevents promotion
+on the next turn. Whether each admits a full defense is open.
+
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the
 opening fixed, we found ten forced mates, 22 more independent defenses and

@@ -1738,6 +1738,28 @@ Try the central pawn push there and classify every reply. Look
 for returns to the book, perpetual checks and mating threats. Any
 remaining escapes need a full-game defense or a change of plan.
 
+#### Can we avoid the forced promotion?
+
+**[Two knight captures avoid the only request with an unavoidable
+promotion on the next move.](checks/intercept.md)** First we kept
+the book fixed and looked for attacks that led to the same missing
+continuation. We replaced 579 requests with 280 shared targets.
+That leaves 939,644 pairs, including the promotion threat.
+
+Two different lines lead to that threat. Capturing the pawn one
+turn earlier on both lines removes seven requests and adds 46.
+The kernel checks that two of the 48 replies to the captures
+allow immediate mate. For every other reply we can choose which
+order to defend. The new book leaves 939,683 pairs. At each one
+the defender has a legal move that prevents the opponent from
+promoting on the next turn.
+
+Neither list has a known full-game defense. The smaller list could
+still work if we can allow the promotion. In the revised book,
+look for attacks that force a loss beyond the one-turn test.
+A tactical weakness helps us choose where to search. Only a
+proved result can settle whether a request has a defense.
+
 #### Can we switch between opening books?
 
 **Yes. Combining the books and checking returns left 212,664 requests before sharing fifth replies.**
