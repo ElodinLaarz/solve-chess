@@ -62,6 +62,10 @@ name = "freshPairs"
 root = "FreshPairs"
 
 [[lean_exe]]
+name = "compel"
+root = "CompelReplay"
+
+[[lean_exe]]
 name = "cage"
 root = "CageReplay"
 

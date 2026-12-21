@@ -12,9 +12,9 @@ namespace SolveChess.Reflect.Split.Develop.Reuse
 
 open Bounds Horizon OpeningCertificate OpeningReplay Frozen
 
-private def unique (s : GameState) := decide (s.history.map Replay.keyCode).Nodup
+def unique (s : GameState) := decide (s.history.map Replay.keyCode).Nodup
 
-private theorem once_of_unique {s : GameState} (ok : unique s = true) : once s = true := by
+theorem once_of_unique {s : GameState} (ok : unique s = true) : once s = true := by
   have distinct : (s.history.map Replay.keyCode).Nodup := of_decide_eq_true ok
   have one : s.history.Nodup :=
     List.Pairwise.of_map Replay.keyCode (fun _ _ ne eq => ne (congrArg _ eq)) distinct

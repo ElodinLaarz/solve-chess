@@ -2,7 +2,9 @@
 // The pool is a set of candidate positions, never a list of assumptions.
 // The only leaves we can borrow are retained requests at sufficient clocks.
 #include "book.hpp"
+#include <atomic>
 #include <deque>
+#include <thread>
 
 namespace {
 using Index = std::unordered_map<Key, int, Hash>;
@@ -354,20 +356,83 @@ void writePlan(bool opening) {
               << total << " replies, " << std::count(keep.begin(), keep.end(), true)
               << " providers\n";
 }
+
+// A new reply may itself help answer the last escape from a different
+// reply. Keep candidates with at most one missing continuation, then
+// let solveClocks test the expanded pool together. This pass proves nothing.
+void expand(const std::string &file, int jobs) {
+    std::vector<bool> present(1 << 24);
+    auto hash = [&](Key k) {
+        k.back() = 0;
+        return Hash{}(k) & (present.size() - 1);
+    };
+    for (const auto &s : roots) present[hash(key(s.board))] = true;
+    std::vector<std::vector<Move>> proposals(roots.size());
+    std::atomic<size_t> cursor{0};
+    auto work = [&]() {
+        for (;;) {
+            size_t i = cursor++;
+            if (i >= roots.size()) return;
+            const auto &s = roots[i];
+            s.board.any([&](Move m, const Board &q) {
+                int n = tick(s.board, m, s.clock);
+                int missing = 0;
+                bool reject = q.any([&](Move a, const Board &p) {
+                    int t = tick(q, a, n);
+                    if (mate(p)) return true;
+                    bool paid = false;
+                    if (present[hash(key(p))])
+                        matches(p, sources, [&](int j) { return paid = roots[j].clock <= t; });
+                    Move d;
+                    if (paid || respond(p, t, d, true)) return false;
+                    return ++missing > 1;
+                });
+                if (!reject) proposals[i].push_back(m);
+                return false;
+            });
+        }
+    };
+    std::vector<std::thread> workers;
+    for (int i = 0; i < jobs; ++i) workers.emplace_back(work);
+    for (auto &t : workers) t.join();
+
+    std::ifstream in(file);
+    std::string row;
+    std::vector<std::string> paths;
+    for (const auto &moves : proposals) {
+        if (!std::getline(in, row)) throw std::runtime_error("Missing request");
+        if (!row.empty() && row.back() == '\r') row.pop_back();
+        for (auto m : moves)
+            paths.push_back(row.substr(row.find('\t') + 1) + " " + m.text());
+    }
+    std::sort(paths.begin(), paths.end());
+    for (auto &path : paths) std::cout << path << '\n';
+}
 } // namespace
 
 int main(int argc, char **argv) try {
     bool opening = argc > 1 && std::string(argv[1]) == "--opening";
     bool probe = argc > 1 && std::string(argv[1]) == "--probe";
-    if (argc != (probe ? 5 : 3 + int(opening)))
-        throw std::runtime_error("Usage: rejoin [--opening] REQUESTS PATHS | --probe REQUESTS PATHS SUBSET");
+    bool widen = argc > 1 && std::string(argv[1]) == "--expand";
+    int first = opening || probe || widen ? 2 : 1;
+    if (argc != first + 2 + int(probe || widen) && !(opening && argc == 5))
+        throw std::runtime_error("Usage: rejoin REQUESTS PATHS | --opening REQUESTS PATHS [OMIT] | "
+                                 "--probe REQUESTS PATHS SUBSET | --expand REQUESTS PATHS JOBS");
     init();
-    int first = opening || probe ? 2 : 1;
     loadLines(argv[first], true);
     loadLines(argv[first + 1], false);
     if (probe) readProbes(argv[4]);
+    if (opening && argc == 5) {
+        readProbes(argv[4]);
+        for (const auto &p : probes) sources.erase(key(roots[p.first].board));
+        probes.clear();
+    }
     solveClocks();
-    if (!probe) writePlan(opening);
+    if (widen) {
+        int jobs = std::stoi(argv[4]);
+        if (jobs < 1 || jobs > 32) throw std::runtime_error("Expected 1 to 32 jobs");
+        expand(argv[2], jobs);
+    } else if (!probe) writePlan(opening);
     if (!std::cout) throw std::runtime_error("Incomplete output");
     return 0;
 } catch (const std::exception &e) {

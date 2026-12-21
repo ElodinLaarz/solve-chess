@@ -172,7 +172,9 @@ the required non-losing strategy remain open.
 The search could also cover all 20 first moves with 16 of the 656 targets
 withheld together. Removing all 656 left no first move covered.
 These tests only measure dependence on a selected pool of replies.
-They leave the verified list unchanged.
+The [next experiment](compel.md) expands that pool and checks a
+new book. It also shows why a checks-only strategy cannot even
+guarantee a draw at this pair.
 
 ## Reproduce
 

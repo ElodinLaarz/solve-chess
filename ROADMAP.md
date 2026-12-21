@@ -1720,10 +1720,23 @@ change the book. It would leave the value of the opening open.
 Withholding all 656 remaining shared targets from the search costs
 coverage of all 20 first moves. Withholding [just one of them](checks/rejoin.md#which-shared-defense-should-we-try-first)
 costs 13. That makes this pair a good first test for a full-game
-defense. The kernel rules out a win by checks alone. Try inserting
-a non-check after the knight block or before the first check.
-The dependency count applies only to the current pool of moves.
-A new continuation could bypass the pair.
+defense. The dependency count applies only to the pool of moves
+we searched. A new continuation could bypass the pair.
+
+#### Can a player keep checking to secure a draw?
+
+**[The opponent can force three moves without check in 11 plies](checks/compel.md)**
+in either order at that shared target. This applies even to a
+strategy that aims only to avoid losing. The kernel checks the
+general implication and the first forced non-check. Compiled Lean
+and python-chess check the two larger trees as well.
+
+Adding 107,911 candidate replies and choosing the book again avoids
+17 shared targets and 121 other pairs. The replay leaves **939,943
+pairs**. We still need the target that affects 13 first moves.
+Try the central pawn push there and classify every reply. Look
+for returns to the book, perpetual checks and mating threats. Any
+remaining escapes need a full-game defense or a change of plan.
 
 #### Can we switch between opening books?
 

@@ -22,7 +22,7 @@ bool witness(const Board &b, int depth, Path &line) {
     }, depth == 1);
 }
 
-std::string proof(size_t i, const Board &b, const std::vector<Path> &lines) {
+inline std::string proof(size_t i, const Board &b, const std::vector<Path> &lines) {
     Path live;
     std::string out;
     for (const Path &path : lines) {
@@ -43,7 +43,7 @@ std::string proof(size_t i, const Board &b, const std::vector<Path> &lines) {
 
 // Shorten every continuation independently. Playing the first move of
 // a longer proof at every visit could let the opponent claim a draw.
-void force(const Board &b, int depth, Path &path, std::vector<Path> &lines) {
+inline void force(const Board &b, int depth, Path &path, std::vector<Path> &lines) {
     for (int n = 1; n <= depth; ++n) {
         Move chosen{};
         int best = -1;

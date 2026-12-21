@@ -6,9 +6,9 @@ py=$1
 dir=.lake/rejoin
 sample=$dir/sample
 mkdir -p "$sample"
-lake build reuse freshPairs SolveChess.Reflect.ConvergePlay SolveChess.Reflect.Protected SolveChess.Reflect.Allowance --wfail
+lake build reuse freshPairs SolveChess.Reflect.ConvergePlay SolveChess.Reflect.Protected SolveChess.Reflect.Compel --wfail
 lake env lean -j1 -M2450 -DwarningAsError=true checks/Rejoin.lean
-g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/rejoin.cpp -o "$dir/search"
+g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS -pthread checks/rejoin.cpp -o "$dir/search"
 check=.lake/build/bin/reuse
 roots=checks/rejoin_roots.tsv
 

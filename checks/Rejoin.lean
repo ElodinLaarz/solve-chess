@@ -1,6 +1,6 @@
 import SolveChess.Reflect.ConvergePlay
 import SolveChess.Reflect.Protected
-import SolveChess.Reflect.Allowance
+import SolveChess.Reflect.Compel
 import SolveChess.Reflect.Rejoin
 
 /-! A bishop sacrifice gives two returns and a perpetual. -/
@@ -100,34 +100,47 @@ def target : Request :=
     ⟨g2,g4,none⟩,⟨h4,d8,none⟩,⟨a3,a4,none⟩,⟨c6,b8,none⟩,⟨f2,f4,none⟩,
     ⟨d8,h4,none⟩,⟨e1,e2,none⟩], 2⟩
 
-def escapeChecks (f : Move → Move) : Block.Tree :=
+def backed (f : Move → Move) : Compel.Plan :=
   .fork [
-    (f ⟨h4,h2,none⟩, f ⟨h1,h2,none⟩, .fork []),
+    (f ⟨h4,h2,none⟩, f ⟨h1,h2,none⟩, .leaf ([⟨b8,a6,none⟩,⟨e2,e1,none⟩,⟨a6,b4,none⟩,⟨g1,e2,none⟩,⟨b4,d3,none⟩].map f)),
     (f ⟨h4,g4,none⟩, f ⟨g1,f3,none⟩, .fork [
-      (f ⟨g4,f3,none⟩, f ⟨e2,f3,none⟩, .fork []),
-      (f ⟨g4,g2,none⟩, f ⟨f1,g2,none⟩, .fork [])]),
-    (f ⟨h4,e1,none⟩, f ⟨d1,e1,none⟩, .fork []),
+      (f ⟨g4,f3,none⟩, f ⟨e2,f3,none⟩, .leaf ([⟨b8,a6,none⟩,⟨f3,g4,none⟩,⟨f8,e7,none⟩,⟨g4,f5,none⟩,⟨d7,d6,none⟩].map f)),
+      (f ⟨g4,g2,none⟩, f ⟨f1,g2,none⟩, .leaf ([⟨b8,a6,none⟩,⟨d1,e1,none⟩,⟨f8,a3,none⟩,⟨e1,h4,none⟩,⟨e8,f8,none⟩,⟨h4,d8,none⟩].map f))]),
+    (f ⟨h4,e1,none⟩, f ⟨d1,e1,none⟩, .leaf ([⟨f8,a3,none⟩,⟨e1,h4,none⟩,⟨e8,f8,none⟩,⟨h4,d8,none⟩].map f)),
     (f ⟨h4,f2,none⟩, f ⟨e2,f2,none⟩, .fork [
-      (f ⟨f8,c5,none⟩, f ⟨f2,e2,none⟩, .fork [])])]
+      (f ⟨f8,c5,none⟩, f ⟨f2,e2,none⟩, .leaf ([⟨b8,a6,none⟩,⟨e2,e1,none⟩,⟨a6,b4,none⟩,⟨g1,e2,none⟩,⟨b4,d3,none⟩].map f))])]
 
-private theorem need_noncheck {s : GameState} {c : Color} (t : Block.Tree)
-    (turn : s.position.sideToMove = c) (small : stateMeasure s < 20000)
-    (ok : Allowance.verify 10000 0 s.position t = true) :
-    ∀ g, ForcesWin c g s → ¬ Allowance.Within c g s 0 := by
-  intro g win
-  have byTime : ForcesBy c g s 20000 :=
-    ⟨win,fun _ line _ _ => Nat.lt_of_le_of_lt (Allowance.line_length line) small⟩
-  exact Allowance.excludes (Allowance.sound ok) turn byTime (Nat.le_refl _)
+/-- In either actual history the opponent can force a non-check by
+    the third turn, including against a player seeking only a draw. -/
+theorem necessary :
+    (LegalLine initialState target.direct ∧ ReachableState (endOf target.direct) ∧
+      Compel.Required (endOf target.direct) 2 0) ∧
+    (LegalLine initialState target.other ∧ ReachableState (endOf target.other) ∧
+      Compel.Required (endOf target.other) 2 0) :=
+  ⟨Compel.reached (p := backed id) (by decide +kernel) (by decide +kernel),
+   Compel.reached (p := backed move) (by decide +kernel) (by decide +kernel)⟩
 
-/-- No win by checks alone, even with no deadline. This does not rule
-    out a draw by repetition or a win using a non-check. -/
+set_option pp.width 160 in
+/-- info: 'SolveChess.Reflect.Split.Develop.Converge.Rejoin.necessary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms necessary
+
+/-- Even to guarantee a draw, a player cannot rely on checks alone. -/
+theorem defense_limit :
+    (∀ g, ForcesAtLeastDraw .black g (endOf target.direct) →
+      ¬ Allowance.Within .black g (endOf target.direct) 0) ∧
+    (∀ g, ForcesAtLeastDraw .white g (endOf target.other) →
+      ¬ Allowance.Within .white g (endOf target.other) 0) :=
+  ⟨fun _ safe => Compel.defense necessary.1.2.2 (by decide +kernel) safe,
+   fun _ safe => Compel.defense necessary.2.2.2 (by decide +kernel) safe⟩
+
+/-- The earlier win bound follows without a deadline on the game. -/
 theorem limit :
     (∀ g, ForcesWin .black g (endOf target.direct) →
       ¬ Allowance.Within .black g (endOf target.direct) 0) ∧
     (∀ g, ForcesWin .white g (endOf target.other) →
       ¬ Allowance.Within .white g (endOf target.other) 0) :=
-  ⟨need_noncheck (escapeChecks id) (by decide +kernel) (by decide +kernel) (by decide +kernel),
-   need_noncheck (escapeChecks move) (by decide +kernel) (by decide +kernel) (by decide +kernel)⟩
+  ⟨fun g win => defense_limit.1 g win.toForcesAtLeastDraw,
+   fun g win => defense_limit.2 g win.toForcesAtLeastDraw⟩
 
 /-- info: 'SolveChess.Reflect.Split.Develop.Converge.Rejoin.limit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms limit

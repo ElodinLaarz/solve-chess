@@ -90,6 +90,12 @@ covers all 20 first moves and leaves **940,081 pairs**. A defense
 in either move order would suffice for each pair. We can choose
 the order separately for each one.
 
+**[Can a player keep checking to secure a draw?](checks/compel.md)**
+At the shared target that affects 13 first moves, any strategy
+that guarantees a draw or better has a line where the player must
+make three moves without check in 11 plies. Changing opening
+replies avoids 138 other pairs, leaving **939,943** unresolved.
+
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the
 opening fixed, we found ten forced mates, 22 more independent defenses and

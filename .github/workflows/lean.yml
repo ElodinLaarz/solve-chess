@@ -258,6 +258,8 @@ jobs:
           KERNEL_JOBS=2 bash checks/allowance.sh "$py"
       - name: Check two returns, a perpetual and all twenty first moves
         run: bash checks/rejoin.sh "$RUNNER_TEMP/allowance-tests/bin/python"
+      - name: Check the forced non-checks and replay an expanded book
+        run: bash checks/compel.sh "$RUNNER_TEMP/allowance-tests/bin/python"
 
   cage:
     runs-on: ubuntu-latest
@@ -564,6 +566,9 @@ jobs:
       - name: Replay returns and check one book directly from the opening
         if: github.event_name == 'workflow_dispatch'
         run: bash checks/rejoin.sh "$RUNNER_TEMP/finish-tests/bin/python" .lake
+      - name: Check the shared target and all first moves with the expanded book
+        if: github.event_name == 'workflow_dispatch'
+        run: bash checks/compel.sh "$RUNNER_TEMP/finish-tests/bin/python" .lake/rejoin/full
       - name: Publish the outstanding paired requests and their clocks
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -644,6 +649,16 @@ jobs:
             .lake/rejoin/full/remaining.tsv
             .lake/rejoin/full/one.plan
             .lake/rejoin/full/one.tsv
+          if-no-files-found: error
+      - name: Publish the expanded opening plan and its requests
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: expanded-requests
+          path: |
+            .lake/compel/full/book.plan
+            .lake/compel/full/remaining.tsv
+            .lake/compel/full/impact.tsv
           if-no-files-found: error
       - name: Replay all fifth-move proofs in the kernel
         if: github.event_name == 'workflow_dispatch'
