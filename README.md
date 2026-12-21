@@ -123,6 +123,13 @@ cover any first move. At one of these requests, any strategy that
 guarantees at least a draw allows the opponent to force four moves
 without check within nine plies. Both game values remain open.
 
+**[What happens one move deeper?](checks/advance.md)**
+We chose replies at all 12 requests tied for the greatest effect on
+first moves. Of 387 possible attacks, four repeat other requests and
+26 allow forced mate. The remaining 357 still need defenses. Replacing
+the 12 requests with these 357 raises the total to **937,233** in
+either opening list.
+
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the
 opening fixed, we found ten forced mates, 22 more independent defenses and
