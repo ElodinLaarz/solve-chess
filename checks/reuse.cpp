@@ -62,7 +62,7 @@ bool live(const Board &b, int depth, std::string &path) {
     }, depth == 1);
 }
 
-void close() {
+void searchDefenses() {
     for (;;) {
         const size_t i = cursor++;
         if (i >= rows.size()) return;
@@ -161,7 +161,7 @@ int main(int argc, char **argv) try {
     if (rows.empty() || !input.eof()) throw std::runtime_error("Incomplete input");
     plan.resize(rows.size());
     std::vector<std::thread> workers;
-    for (int i = 0; i < jobs; ++i) workers.emplace_back(close);
+    for (int i = 0; i < jobs; ++i) workers.emplace_back(searchDefenses);
     for (auto &t : workers) t.join();
     reuse();
     if (!std::cout) throw std::runtime_error("Incomplete output");
