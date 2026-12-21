@@ -33,7 +33,7 @@ Keep testing those same rules against replies from the real opening.
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
 | Perpetual check | Keep a live game drawn against all replies | [A 32-piece draw with two forced checks](#can-a-perpetual-force-a-draw-with-all-32-pieces). The route to it requires cooperation |
-| Opening replay | Cover all 20 first moves with shared defenses | [937,308 pairs still need a full-game defense](#what-survives-a-longer-tactical-test). Either move order suffices for each pair |
+| Opening replay | Cover all 20 first moves with shared defenses | [937,277 pairs still need a full-game defense](#which-wins-survive-a-different-history). Either move order suffices for each pair |
 | Coverage | Exhibit a compact proof that includes the opening and survives every required reply | **Open. This is the main gap.** |
 | Delivery | Name the result, run the strategies and independently check their guarantees | Open |
 
@@ -1782,11 +1782,36 @@ There are three different reasons the count changed.
 We [tried all 11,318 legal replies](checks/third.md#can-the-deeper-replies-return-to-the-book)
 at the 357 continuations. None returned to the retained book with
 every opposing response covered. Thirteen checks from eleven
-requests each leave one response uncovered. **Next, test those
-responses for forced wins or repeated checks.** Replay every
-other branch against the retained book at the actual clocks
-and in both histories. A longer promotion test alone cannot
-discharge a full-game defense.
+requests each leave one response uncovered. We tested all 16
+legal responses to those checks. Three allow immediate mate for
+the defender. Every check still has a response we have yet to
+cover. The eleven requests remain open.
+
+#### Which wins survive a different history?
+
+**[We proved 31 more wins](checks/branches.md) in both opening
+orders.** These came from the earlier part of the same book.
+With every opening reply held fixed, 937,308 requests fell to
+937,277. The longest checked plan takes at most 35 plies.
+
+After a pawn move or capture we can [discard the earlier
+history](HISTORY.md#how-much-of-a-reachable-history-can-matter).
+That makes 26 of the 31 mate deadlines reusable on any ongoing
+visit to the same key in a legal game. The other five first moves
+allow a draw claim from clock 98.
+
+We [searched for returns](checks/branches.md#can-another-request-enter-these-defenses)
+to 260,967 keys from seven collections. Across 32,472,329 legal replies
+none entered a known defense immediately or covered every opposing
+response using at least one of those keys and the remaining book.
+Even ignoring castling and en passant rights gave no candidates.
+
+**Next, look beyond exact positions.** For a group of related mating
+trees, identify which pieces can affect the legal checks and escapes
+before mate. Try to certify a single continuation for the whole group.
+The test is whether it covers requests outside the trees used to build
+it. Check every escape, including interpositions and captures from
+outside the proposed region.
 
 #### Can we switch between opening books?
 

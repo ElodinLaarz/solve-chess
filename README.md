@@ -143,7 +143,13 @@ One remaining pair lets the defender hold off promotion for exactly
 two turns. Lean checks both orders of the checks. Capturing the pawn
 earlier adds three requests overall. Each of the **937,308** remaining
 pairs passes the three-turn promotion test in both opening orders.
-All still need a full-game defense.
+
+**[When does a mating plan survive a different history?](checks/branches.md)**
+With the opening fixed, we proved 31 more wins in both orders. In 26,
+the first move resets the clock, so the mate deadline holds on every
+reachable, ongoing visit to that position key. In five, the opponent
+can claim a draw after the same check from clock 98. **937,277 pairs**
+still need a full-game defense.
 
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the

@@ -19,6 +19,24 @@ PERPETUAL = (
 ).split()
 
 
+def arrival_examples():
+    """Reproduce both opening orders with and without the 98-ply queen tours."""
+    rows = (ROOT / "checks/branches.txt").read_text().splitlines()
+    starts = [row.split()[4:] for row in rows if row.startswith("start ")]
+    tours = (ROOT / "checks/arrivals.txt").read_text().splitlines()
+    flip = str.maketrans("12345678", "87654321")
+    for row in tours:
+        index, *tour = row.split()
+        label, move = {"0": ("reset", "h4f2"), "3": ("claim", "h4e1")}[index]
+        first, jump, *tail = starts[int(index)]
+        for clock, suffix in [(0, []), (98, tour)]:
+            name = f"branch-{label}-{clock}"
+            yield name, [first, jump, *tail, *suffix], move, clock
+            other = ["e2e3", first.translate(flip), "e3e4"]
+            other.extend(m.translate(flip) for m in tail + suffix)
+            yield name + "-split", other, move.translate(flip), clock
+
+
 class Boards(unittest.TestCase):
     def test_forced_perpetual(self):
         board = chess.Board()
@@ -363,6 +381,33 @@ class Boards(unittest.TestCase):
             with self.subTest(name=name):
                 expected = (ROOT / path_for(name)).read_text(encoding="utf-8")
                 self.assertEqual(render(fen, moves, arrow, fresh=True), expected)
+
+        for name, moves, arrow, clock in arrival_examples():
+            checked.add(name)
+            with self.subTest(name=name):
+                expected = (ROOT / path_for(name)).read_text(encoding="utf-8")
+                self.assertEqual(render(None, moves, arrow), expected)
+                board = chess.Board()
+                for m in moves:
+                    self.assertFalse(board.is_game_over())
+                    board.push_uci(m)
+                self.assertEqual(board.halfmove_clock, clock)
+                self.assertFalse(board.can_claim_draw())
+                self.assertEqual(board.is_repetition(2), clock == 98)
+                board.push_uci(arrow)
+                self.assertTrue(board.is_check())
+                self.assertFalse(board.is_repetition(2))
+                if "reset" in name:
+                    self.assertEqual(board.halfmove_clock, 0)
+                    self.assertFalse(board.can_claim_draw())
+                else:
+                    self.assertEqual(board.halfmove_clock, clock + 1)
+                    self.assertFalse(board.is_fifty_moves())
+                    self.assertEqual(board.can_claim_fifty_moves(), clock == 98)
+                    self.assertEqual(board.legal_moves.count(), 1)
+                    board.push_san("Kc2" if board.turn else "Kc7")
+                    self.assertFalse(board.is_repetition(2))
+                    self.assertEqual(board.halfmove_clock, clock + 2)
 
         self.check_bound_examples(checked)
         self.assertEqual(checked, {p.stem for p in (ROOT / "docs/boards").glob("*.svg")})
