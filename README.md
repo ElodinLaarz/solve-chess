@@ -19,6 +19,159 @@ for six small starts, up to a draw with two pawns on each side. The
 open problem is finding a compact proof that covers the opening and
 every required reply.
 
+**[One defense could settle both colors.](ROADMAP.md#can-one-defense-cover-both-colors)**
+If Black can draw or win after answering every first move with the
+same double pawn push, White can use that defense too. White splits
+the pawn move over two turns, then reverses ranks and colors. Lean
+proves the equivalence on all eight files. Whether any file works
+for the whole game remains open.
+
+**[Can fifth replies share a continuation?](ROADMAP.md#can-fifth-replies-share-a-continuation)**
+The combined book leaves 212,664 requests for a defense. Sharing
+replies and reusing answers leaves **156,810**. Some now require
+covering every opposing move. Finding a full-game defense for all
+of them would settle the opening as a draw.
+
+**[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
+Combining three books left **212,808** fifth-move requests. With the
+opening fixed, we found ten forced mates, 22 more independent defenses and
+112 returns to the book. That left 212,664 requests. A return depends on
+the rest of the defense.
+
+**[Can a fifth reply return to the book?](ROADMAP.md#can-a-fifth-reply-return-to-the-book)**
+The earlier smaller book needed **290,170** fifth-move defenses.
+We checked 4,229 returns and ten independent defenses, with one
+overlap. The returns work if the remaining requests can be answered.
+Every open fourth-move exit still has an unanswered attack.
+
+**[Can checks alone answer every fifth move?](ROADMAP.md#can-checks-alone-answer-every-fifth-move)**
+We classified **304,207** requests across the two revised books.
+At 103 keys the defender can keep checking until mate or a return.
+At every other key the opponent can break the run. In 24 of those
+positions the defender can force mate by including a non-check.
+This left 304,080 distinct requests before checking returns.
+
+**[Can we rule out attacks before solving an exit?](ROADMAP.md#can-we-rule-out-attacks-before-solving-an-exit)**
+Lean checked **1,754 fifth moves that lose by force** across 953
+positions. At 18 exits, one move preserves the exact game value
+and every alternative loses. The common value remains unknown.
+Both players have been tested against every escape in these lines.
+
+**[Can two exits share a defense after the attack?](ROADMAP.md#can-two-exits-share-a-defense-after-the-attack)**
+A defense for **19,089 independent pairs** would suffice. Keeping all
+earlier positions gives 19,743. Changing replies avoids 668 exits
+and lets us derive 35 from other positions. The smaller plan still
+has 361 material warnings. Keeping the material filter instead leaves
+**19,537** pairs. These are conditional reductions of the proof.
+
+**[Can repeated checks close an opening exit?](ROADMAP.md#can-repeated-checks-close-an-opening-exit)**
+With both books unchanged, Lean proves defenses for two more
+pairs, leaving **19,792 open pairs** in the smaller book. The
+54 new plans give a draw or better for the defender. They cover
+both move orders and include the first checking move.
+
+**[When should two attacks stay separate?](ROADMAP.md#when-should-two-attacks-stay-separate)**
+Changing the third and fourth replies together gives **19,794
+paired exits**, down from 20,704. Lean proves why merging two attacks
+to save one more key would allow forced mate. The combined players
+cover 479 winning plans before adding the checking defenses.
+
+**[How few continuations can the fourth replies leave?](ROADMAP.md#how-few-continuations-can-the-fourth-replies-leave)**
+For the earlier compact book and its 26 proved exits, a successful
+continuation table must cover at least **20,704 new keys**. Changing
+the fourth replies brought the count down to that minimum while
+avoiding immediate mate. Keeping the material filter requires 21,145
+keys. Both candidates still need full-game defenses.
+
+**[A non-check closes two more pairs.](ROADMAP.md#can-a-quiet-move-beat-every-sequence-of-checks)**
+Changing earlier replies reduced the opening from 25,624 to 23,419
+pairs. Keeping those replies fixed, we proved 26 pairs won for the
+defending side, leaving 23,393 open before changing the fourth
+replies. In two of the wins, Lean proves that checks alone cannot
+force mate by the same deadline.
+One player per color now handles all 378 verified counterattacks.
+
+**[The earlier e-file defense closes branches by force.](ROADMAP.md#which-exits-can-we-close-for-the-whole-game)**
+Lean verified 343 counterattacks in both colors, covering every
+legal escape. Fourteen of the original 27,824 pairs are solved.
+Changing earlier replies lets the defender avoid another 2,186.
+Replaying the positions before and after each defending move in
+both colors gives **2,360 live positions with a forced win** and
+920 checkmates. The starting position remains open.
+
+**[The finite search reaches the ninth attack.](ROADMAP.md#how-far-does-the-e-file-defense-hold)**
+The original timed books cover four replies. The search found no
+forced mate within five further attacks at any of their 20,523
+distinct exits. Lean proves that the checks suffice and supplies
+the players for both colors. The large computations still need
+kernel replay.
+
+**[A forced win must allow three moves without check in the first four turns.](ROADMAP.md#how-often-must-a-winning-player-stop-giving-check)**
+Lean proves this from move one for either color. On some legal line
+the attacker must play those three moves and still have a winning
+continuation. The result places no deadline on the win.
+In a [separate search for the first check](ROADMAP.md#how-soon-can-a-player-force-a-single-check),
+White can force one by turn five. Black can be kept from checking
+through turn seven. An independent replay verifies White's exact
+deadline under the legal-move test.
+
+**[The defender can win in 289 pairs of opening positions.](ROADMAP.md#can-the-defender-finish-the-game-instead)**
+Lean verifies both move orders and the winning players. With these
+counterattacks and a new selection of replies, the d-file experiment
+leaves [29,930 open pairs](ROADMAP.md#how-small-can-this-reply-table-get).
+That is the minimum for these particular internal rows. Proving a
+defense on one side of each pair would cover both colors.
+
+**[A live position with all 32 pieces is a proved draw.](ROADMAP.md#can-a-perpetual-force-a-draw-with-all-32-pieces)**
+White must keep checking. All 55 alternatives on the first circuit
+allow mate in one. Lean verifies the route from the opening, both
+strategies and the draw by fivefold repetition if neither side claims.
+The route requires cooperation. The new `opening --perpetual` mode
+finds the cycle and exports a proof.
+
+**[Neither side can force mate by its fifth move.](ROADMAP.md#how-soon-could-a-forced-win-end)**
+Lean checked both defenses from move one. An [independent replay](ROADMAP.md#does-the-player-survive-a-sixth-attack)
+also found replies that survive turn six. Lean verifies that extension
+in [four branches](ROADMAP.md#what-can-go-wrong-one-turn-later).
+The general sixth-turn proof and the full game remain open.
+
+**[A winning attacker can avoid offering any return.](ROADMAP.md#which-repetitions-can-an-attack-allow)**
+If either side can force a win, it can do so without letting the
+defender restore any earlier position. Applying that rule after
+four defensive replies leaves 61,047 positions to test across the
+two openings. [Reusing positions from other branches](ROADMAP.md#can-defenses-reuse-positions-from-another-line)
+changes the replies and leaves 60,554 positions. We checked coverage.
+Their game values remain open.
+
+**[A forced win must survive losing a piece.](ROADMAP.md#must-a-winning-player-give-up-a-piece)**
+For either color Lean proves that a winning strategy from move one
+must allow the defender to capture. On this line every legal capture
+at the first opportunity must leave a win for the attacker, now with
+15 pieces against 15 or 16. We count kings and pawns.
+
+**[Either side can force a capture by its third move.](ROADMAP.md#how-soon-can-the-defender-take-a-piece)**
+That deadline is sharp. The opponent can force a choice between
+waiting and [giving up a knight, bishop or queen for a pawn](ROADMAP.md#can-a-player-force-a-clean-capture-that-quickly).
+The value of the exchange remains open.
+
+The earlier defense based on waiting with a rook loses.
+[By move seven on some line](ROADMAP.md#can-any-immediate-capture-threat-rescue-the-plan),
+any non-losing strategy must play a different quiet move even though
+the opponent can still deny a capture.
+
+[The earlier capture proof](ROADMAP.md#can-the-defense-last-until-a-capture)
+also rules out every defense that insists on restoring the specified
+knight formation until a capture, even with unrestricted play afterward.
+Changing only captures that lead to proven losses
+[cannot rescue the countercheck policy](ROADMAP.md#can-we-fix-the-defense-by-replacing-losing-captures).
+One attack leads to a verified 24-piece win against all 16 replies.
+
+**[A pawn wall can end the game with 20 pieces still on the board.](ROADMAP.md#when-does-a-pawn-wall-end-the-game)**
+Lean proves that no legal sequence can reach mate in a family of locked
+positions. Two games from the opening reach the same piece placement,
+turn and clock. One is an automatic draw. The other still permits
+checkmate because Black can capture en passant.
+
 The [history reduction](HISTORY.md) explains why the opening search can
 use only the position and halfmove clock. The [research plan](PLAN.md)
 describes experiments to test whether our methods can scale.
@@ -27,6 +180,11 @@ describes experiments to test whether our methods can scale.
 A table gives each position a bound on the last halfmove clock at which
 a side still wins. Lean proves that a table passing a local check is
 correct. The strategies play from the table without searching.
+
+[Search forward from the opening](ROADMAP.md#run-the-opening-search) with
+`lake exe opening 5 100000`. It tries one attack and one defense for
+each side. A finished proof can be replayed in the kernel. An unresolved
+search gives no verdict on the game.
 
 ## What would prove each result?
 
@@ -185,6 +343,16 @@ stored position into a complete solution when Black has only a king,
 the position is not checkmate and the game starts there. The run itself
 is compiled code, so it tests the tables without certifying them.
 
+**Lean proves a draw for [two opposing d-pawns](BOUNDS.md#two-pawns-on-one-file).**
+The kernel checked 3,905 positions for Black's defense and 5,166 for
+White's. The proof works with any clock and history at this position.
+It includes a game from the opening that reaches it after 42 plies.
+Either player could have chosen other moves along the way.
+
+Run `lake build SolveChess.Duel.Proof --wfail` to check both defenses
+and play the first two moves. This separate build takes several minutes.
+The faster `lake exe endings check-duel` tests the data in compiled code.
+
 ### Certificates the kernel replays
 
 `lake exe endings --export` writes the certificate for one start as Lean
@@ -263,6 +431,8 @@ complete draw for every position in the family.
 | [Termination](SolveChess/Termination.lean) | Proof that every legal move in an ongoing game strictly decreases `stateMeasure`, so every game ends |
 | [Solution](SolveChess/Solution.lean) | Strategies, guarantees, solution types, uniqueness of the outcome, and determinacy |
 | [BareKings](SolveChess/BareKings.lean) | Proof that nonadjacent kings alone form a dead position |
+| [Pawn walls](SolveChess/Wall/Closed.lean) and [bounds](SolveChess/Wall/Bound.lean) | Permanent barriers as stopping conditions for both defenses |
+| [Two routes](SolveChess/Wall/Contrast.lean) and [the remaining choice](SolveChess/Wall/Choice.lean) | Same placement, different terminal status and only one move that can continue the game |
 | [Defense](SolveChess/Defense.lean) | Finite defense tables, executable strategy and soundness proof |
 | [DefenseSearch](SolveChess/DefenseSearch.lean) | Greatest fixed point within a finite set of candidate positions |
 | [Corner](SolveChess/Corner.lean) | Proofs for the prescribed and automatically generated corner defenses |
@@ -281,6 +451,50 @@ complete draw for every position in the family.
 | [BoundRules](SolveChess/BoundRules.lean) | Combining rules with tables, and defense tables as upper bounds |
 | [DrawExamples](SolveChess/DrawExamples.lean) | Complete draws for the queen ending and the corner defense |
 | [Exact](SolveChess/Exact.lean) | One-pass check of exact tables, exactness of each stored number and solutions from a table |
+| [ExactComplete](SolveChess/ExactComplete.lean) | The converse for exact tables covering every legal successor |
+| [OpeningCertificate](SolveChess/OpeningCertificate.lean) | Check a proposed solution, prove reachability of a winning branch and refute a strategy |
+| [Frontier](SolveChess/Frontier.lean) | Search up to previously checked defenses and verify new rows against them |
+| [Horizon](SolveChess/Horizon.lean) and [Result](SolveChess/Horizon/Result.lean) | Lower bounds on the time needed to force mate from the opening |
+| [Join](SolveChess/Horizon/Join.lean) and [Cuts](SolveChess/Horizon/Cuts.lean) | Transfer play to checked defenses after a fixed number of plies and check transposed paths |
+| [Extend](SolveChess/Horizon/Extend.lean) | Test one more defensive move and all attacking replies at each endpoint |
+| [Shelter](SolveChess/Shelter/Play.lean) and [Result](SolveChess/Shelter/Result.lean) | Prove king safety on partially specified boards and rule out forced mate by either fourth move |
+| [Fifth](SolveChess/Fifth/Result.lean) and [player](SolveChess/Fifth/Join.lean) | Prove both fifth-turn bounds and play through the opening with an arbitrary continuation |
+| [Return rule](SolveChess/Horizon/Direct.lean), [coverage](SolveChess/Horizon/Requests.lean) and [application](SolveChess/Fifth/Reduced.lean) | Reduce both openings to one clock per retained position |
+| [Replies](SolveChess/Horizon/Replies.lean) | Check an opening table containing only attacking turns and reconstruct the defensive replies |
+| [Counterattacks](SolveChess/Horizon/CounterPlay.lean) and [opening wins](SolveChess/Reflect/QueenResult.lean) | Play forced mates from 578 reachable positions |
+| [Packing](SolveChess/Horizon/Packing.lean) | Prove when a fixed set of internal rows needs a minimum number of exits |
+| [E-file opening](SolveChess/Reflect/Develop.lean), [deadline](SolveChess/Reflect/Deadline.lean) and [players](SolveChess/Reflect/Play.lean) | Use the earliest turn of each position to play both finite defenses |
+| [First move](SolveChess/Reflect/FinishFirst.lean), [counterattacks](SolveChess/Reflect/GuardResult.lean) and [defense](SolveChess/Reflect/Protected.lean) | Force mate from a fresh start or defend either color at any clock inside the checked trees |
+| [Combining defenses](SolveChess/Reflect/OpeningReplay.lean) and [alternative replies](SolveChess/Reflect/Alternatives.lean) | Reuse a verified continuation from another book or change a losing reply |
+| [Claim tests](SolveChess/FastClaims.lean) | Check repeated keys square by square during kernel replay |
+| [Reply covers](SolveChess/ReplyCover.lean), [opening checks](SolveChess/Reflect/Cover.lean), [example](SolveChess/Reflect/CoverExample.lean) and [overlap](SolveChess/Reflect/Overlap.lean) | Check alternative defenses and shared exits |
+| [Blocks](SolveChess/Reflect/Block.lean) and [ranks](SolveChess/Reflect/Ranked.lean) | Verify refutations and play the certified replies |
+| [Combined](SolveChess/Reflect/Combine.lean), [quiet](SolveChess/Reflect/Quiet.lean) and [joint](SolveChess/Reflect/Joint.lean) libraries | Reuse defenses at their proved clocks in separate builds |
+| [Circuits](SolveChess/Reflect/Circuit.lean), [soundness](SolveChess/Reflect/CircuitSound.lean) and [players](SolveChess/Reflect/CircuitResult.lean) | Replay cycles and verify the resulting strategies |
+| [Sharing](SolveChess/Reflect/Share.lean), [example](SolveChess/Reflect/ShareExample.lean), [responses](SolveChess/Reflect/Responses.lean) and [family example](SolveChess/Reflect/FamilyExample.lean) | Verify simultaneous responses and retained requests |
+| [Escapes](SolveChess/Reflect/Escape.lean) and [checking runs](SolveChess/Reflect/CheckRun.lean) | Replay forced replies and bounded checks |
+| [Exits](SolveChess/Reflect/ReachExit.lean), [checking attacks](SolveChess/Reflect/Pressure.lean) and [opening proof](SolveChess/Reflect/EarlyResult.lean) | Follow the same winning strategy until the defender forces a given number of moves without check |
+| [Mate rule](SolveChess/Horizon/Close.lean) and [verified lines](SolveChess/Reflect/LineResult.lean) | Rule out king escapes, captures and blocks in 298 reachable positions |
+| [Reflection](SolveChess/Reflect/Bounds.lean), [opening equivalence](SolveChess/Reflect/Criterion.lean) and [table](SolveChess/Reflect/Table.lean) | Construct both defenses from one set of clock bounds against White |
+| [Perpetual](SolveChess/Perpetual.lean), [search](SolveChess/Perpetual/Search.lean) and [knights](SolveChess/Perpetual/Knights.lean) | Discover a forced cycle and solve a live 32-piece game |
+| [Continuation](SolveChess/Horizon/Continuation.lean) and [extension](SolveChess/Horizon/Extra.lean) | Determine when a bounded player has a non-losing continuation and how to check another turn |
+| [Forced replies](SolveChess/Horizon/Sequence.lean) and [two checks](SolveChess/Fifth/Diagonal.lean) | Prove unique defenses through the sixth attack in two reachable games |
+| [File checks](SolveChess/Fifth/FileCheck.lean) | Verify two more forced wins and the replies that avoid them through turn six |
+| [Capture deadlines](SolveChess/Tempo/Result.lean) | Prove both players can force a capture by their third move and neither can do so earlier |
+| [Contact](SolveChess/Contact/Necessary.lean) and [continuations](SolveChess/Contact/Criterion.lean) | Defend to a capture and reduce each remaining game to a position at clock zero |
+| [Restricted defenses](SolveChess/Contact/Choice.lean) and [counterchecks](SolveChess/Contact/Counter.lean) | Rule out a family of strategies and identify two open 30-piece games |
+| [Replacing losing captures](SolveChess/Contact/Preserve.lean) and [limits](SolveChess/Contact/Limit.lean) | Preserve successful defenses, exclude every such revision of two failed policies and solve a 24-piece game |
+| [Losing a piece](SolveChess/Entry/Necessary.lean) and [the limit of immediate threats](SolveChess/Entry/Result.lean) | Prove a forced win must survive losing a piece and a non-losing defense must deviate early |
+| [Shelter cuts](SolveChess/Shelter/Cuts.lean) | Check continuation requests after two successive opening policies |
+| [Forward](SolveChess/Forward.lean) | Search for attacks and defenses under explicit depth and node limits |
+| [ForwardExamples](SolveChess/ForwardExamples.lean) | A forced mate from a legal four-ply prefix and a restriction on Black's opening strategy |
+| [PawnDefense](SolveChess/PawnDefense.lean) | A kernel-checked draw from the 251-row defense exported by the endgame solver |
+| [Minor](SolveChess/Minor.lean) | Dead positions with kings and at most one minor, and bounds for both sides |
+| [MaterialDraw](SolveChess/MaterialDraw.lean) | Play from two checked defenses that stop at material rules |
+| [Prune](SolveChess/Prune.lean) | Remove unnecessary rows from a proposed defense |
+| [Bands](SolveChess/Bands.lean) | A checker for groups of positions that differ only in the king squares |
+| [Support](SolveChess/Support.lean) and [SparseBands](SolveChess/SparseBands.lean) | Check moves and full position keys using lists that include every occupied square |
+| [Duel](SolveChess/Duel.lean) and [Duel.Proof](SolveChess/Duel/Proof.lean) | A two-pawn draw and playable defenses, including after [legal exchanges from the opening](SolveChess/Duel/Route.lean) |
 | [TableIndex](SolveChess/TableIndex.lean) | A hash index for tables that needs no proof |
 | [FastMoves](SolveChess/FastMoves.lean) | A faster legal move generator proved to list the reference moves once each, in another order |
 | [Replay](SolveChess/Replay.lean) | Certificates as search trees of position codes, with entry checks the kernel can run and their soundness |

@@ -136,7 +136,7 @@ private theorem label_here {p : Position} {moves : List Move} {n : Nat}
         · exact side turn
         · omega
 
-private theorem label (ok : Accepted c t gen) {q : Position} {n : Nat}
+theorem label (ok : Accepted c t gen) {q : Position} {n : Nat}
     (h : t.find? q = some n) : Mate c q ↔ n = 150 ∧ q.sideToMove ≠ c := by
   obtain ⟨e, he, eq, _⟩ := find?_mem h
   have same : t.find? e.position = some n := by rw [t.find?_congr eq, h]

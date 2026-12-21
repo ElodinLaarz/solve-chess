@@ -13,6 +13,42 @@ root = "PlanChecks"
 name = "endings"
 root = "Endings"
 
+[[lean_exe]]
+name = "opening"
+root = "Opening"
+
+[[lean_exe]]
+name = "cuts"
+root = "Cuts"
+
+[[lean_exe]]
+name = "requests"
+root = "Requests"
+
+[[lean_exe]]
+name = "combine"
+root = "Combine"
+
+[[lean_exe]]
+name = "covers"
+root = "Covers"
+
+[[lean_exe]]
+name = "counterChecks"
+root = "checks.Counter"
+
+[[lean_exe]]
+name = "share"
+root = "Share"
+
+[[lean_exe]]
+name = "responses"
+root = "Responses"
+
+[[lean_exe]]
+name = "family"
+root = "Family"
+
 # Certificates replayed by the kernel. `lake build Certs` checks the four
 # small ones. `lake build Certs.ThreePawn` and `lake build Certs.FourPawn`
 # check the two large ones. Allow about 1 GB of memory for each core.

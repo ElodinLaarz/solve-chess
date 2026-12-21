@@ -40,3 +40,56 @@ example : Frozen.tick initialPosition 0 move_e4 = 0 ∧
   decide +kernel
 
 end SolveChess.RoadmapChecks
+
+-- Audit the executable definitions separately from their proofs.
+
+/-- info: 'SolveChess.Contact.reference' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Contact.reference
+
+/-- info: 'SolveChess.Contact.act' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Contact.act
+
+/-- info: 'SolveChess.Contact.pair' does not depend on any axioms -/
+#guard_msgs in #print axioms SolveChess.Contact.pair
+
+/-- info: 'SolveChess.Horizon.policy' does not depend on any axioms -/
+#guard_msgs in #print axioms SolveChess.Horizon.policy
+
+/-- info: 'SolveChess.Horizon.restart' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Horizon.restart
+
+/-- info: 'SolveChess.Horizon.extra' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Horizon.extra
+
+/-- info: 'SolveChess.Perpetual.play' does not depend on any axioms -/
+#guard_msgs in #print axioms SolveChess.Perpetual.play
+
+/-- info: 'SolveChess.Reflect.Split.Develop.Protected.play' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.Protected.play
+
+/-- info: 'SolveChess.Reflect.Split.playWhite' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.playWhite
+
+/-- info: 'SolveChess.Reflect.Split.playBlack' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.playBlack
+
+/-- info: 'SolveChess.Forward.Defenses.extendBound' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Forward.Defenses.extendBound
+
+/-- info: 'SolveChess.Bounds.preferZero' does not depend on any axioms -/
+#guard_msgs in #print axioms SolveChess.Bounds.preferZero
+
+/-- info: 'SolveChess.Bounds.Table.lookupFirst' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Bounds.Table.lookupFirst
+
+/-- info: 'SolveChess.Horizon.Replies.priorFirst' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Horizon.Replies.priorFirst
+
+/-- info: 'SolveChess.Reflect.Split.Develop.base' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.base
+
+/-- info: 'SolveChess.Reflect.Split.Queen.blackPlayer' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Queen.blackPlayer
+
+/-- info: 'SolveChess.Reflect.Split.Queen.whitePlayer' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Queen.whitePlayer

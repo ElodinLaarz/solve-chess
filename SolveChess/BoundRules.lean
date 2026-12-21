@@ -92,6 +92,16 @@ theorem upperOK_min {hi₁ hi₂ : Upper} (ok₁ : ∀ p, UpperOK b c hi₁ p)
   · exact upperOK_mono (Nat.min_eq_right (Nat.le_of_not_ge h))
       (fun _ => Nat.min_le_right _ _) (ok₂ p)
 
+/-- Evaluate the second bound only if it can improve the first. -/
+def preferZero (a b : Upper) : Upper := fun p =>
+  let k := a p
+  if k = 0 then 0 else min k (b p)
+
+theorem preferZero_eq (a b : Upper) : preferZero a b = fun p => min (a p) (b p) := by
+  funext p
+  simp only [preferZero]
+  split <;> omega
+
 /-! ## A table that leads into a rule -/
 
 namespace Table
@@ -102,6 +112,14 @@ variable {t : Table}
 def lowerWith (t : Table) (rule : Lower) : Lower := fun q => max (t.lower q) (rule q)
 
 def upperWith (t : Table) (rule : Upper) : Upper := fun q => min (t.upper q) (rule q)
+
+/-- Keep the pointwise minimum transparent to proofs. Compiled play uses
+    the kernel-proved equivalent that skips the rule on a zero hit. -/
+def lookupFirst (t : Table) (rule : Upper) := preferZero t.upper rule
+
+@[csimp] theorem upperWith_eq_lookupFirst : upperWith = lookupFirst := by
+  funext t rule
+  exact (preferZero_eq _ _).symm
 
 theorem lowerWith_respects {rule : Lower} (r : Respects rule) : Respects (t.lowerWith rule) :=
   fun p q eq => by simp only [lowerWith, t.lower_respects p q eq, r p q eq]

@@ -23,9 +23,499 @@ jobs:
           "$RUNNER_TEMP/board-tests/bin/python" -m pip install "chess==1.11.2"
           "$RUNNER_TEMP/board-tests/bin/python" tools/test_board.py -v
 
-  verify:
+  fifth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: false
+          build: true
+          build-args: SolveChess.Fifth.FileCheck --wfail
+      - name: Verify the soundness proof and execute both fifth-turn checks
+        run: |
+          lake build SolveChess.Fifth.Replay SolveChess.Horizon.Extra --wfail
+          lake env lean -DwarningAsError=true tools/FifthExport.lean
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Fifth.lean
+      - name: Check the return rule and minimum-clock lookups
+        run: |
+          lake build requests SolveChess.Reflect.Choice SolveChess.Reflect.Trap --wfail
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Direct.lean
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Reflect.lean
+      - name: Verify the full-material perpetual from the opening
+        run: |
+          lake build opening SolveChess.Perpetual.Forced SolveChess.Perpetual.Repetition SolveChess.Perpetual.Bound --wfail
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Perpetual.lean
+          .lake/build/bin/opening --perpetual 4 \
+            e2e3 b8c6 g1f3 c6e5 f1e2 e5g4 f3e5 c7c5 e5c6 b7b6 c6b4 c8b7 \
+            b1c3 b7c6 c3b5 e7e5 e1g1 d8e7 g1h1 e8c8 f1g1 c8b8 e2f1 b8a8 \
+            c2c3 g8f6 d1c2 f6h5 c2b1 h5f4 b5d6 h7h5 b4a6 h5h4 e3e4 h4h3 > .lake/perpetual.lean
+          echo 'example : HasValue target .draw ∧ ReachableState target := ⟨value, reachable⟩' >> .lake/perpetual.lean
+          lake env lean -j1 -M2048 -DwarningAsError=true .lake/perpetual.lean
+      - name: Independently replay all five attacks
+        run: |
+          python3 -m venv "$RUNNER_TEMP/fifth-tests"
+          "$RUNNER_TEMP/fifth-tests/bin/python" -m pip install "chess==1.11.2"
+          "$RUNNER_TEMP/fifth-tests/bin/python" checks/fifth.py --deep
+      - name: Pair all pawn openings and check the d-file table
+        run: |
+          "$RUNNER_TEMP/fifth-tests/bin/python" checks/split.py > .lake/split.tsv
+          .lake/build/bin/requests --split d .lake/split.tsv
+      - name: Check one more attack against the exported player
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          lake env lean --run tools/FifthExport.lean > .lake/fifth.tsv
+          "$RUNNER_TEMP/fifth-tests/bin/python" checks/sixth.py .lake/fifth.tsv --jobs 2
+      - name: Check coverage of both defenses after four replies
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          "$RUNNER_TEMP/fifth-tests/bin/python" checks/direct.py .lake/fifth.tsv --keys > .lake/direct.tsv
+          .lake/build/bin/requests .lake/direct.tsv
+          "$RUNNER_TEMP/fifth-tests/bin/python" checks/replies.py .lake/fifth.tsv > .lake/replies.tsv
+          .lake/build/bin/requests --replies .lake/replies.tsv
+          "$RUNNER_TEMP/fifth-tests/bin/python" checks/perpetual.py .lake/replies.tsv
+
+  fifth-kernel:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: false
+          build: true
+          build-args: SolveChess.Fifth.Replay --wfail
+      - name: Replay all fifth-turn branches and check the combined theorem
+        run: |
+          # Limit concurrent kernel reductions on the hosted runner.
+          mapfile -t parts < <(awk '/^import SolveChess\.Fifth\.(White|Black)\./ {print $2}' SolveChess/Fifth/Result.lean)
+          test "${#parts[@]}" -eq 28
+          for ((i=0; i<${#parts[@]}; i+=3)); do
+            lake build "${parts[@]:i:3}" --wfail
+          done
+          lake build SolveChess.Fifth.Result SolveChess.Fifth.Reduced --wfail
+
+  counterattack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: false
+          build: true
+          build-args: counterChecks requests --wfail
+      - name: Verify and play the winning counterattacks
+        run: .lake/build/bin/counterChecks
+      - name: Check coverage and a matching lower bound for the d-file table
+        run: |
+          python3 -m venv "$RUNNER_TEMP/counter-tests"
+          py="$RUNNER_TEMP/counter-tests/bin/python"
+          "$py" -m pip install "chess==1.11.2"
+          "$py" checks/split.py > .lake/split.tsv
+          "$py" checks/counter.py .lake/split.tsv > .lake/counter.tsv
+          .lake/build/bin/requests --split d .lake/counter.tsv
+          "$py" checks/pack.py .lake/counter.tsv --witness .lake/disjoint.txt > .lake/packed.tsv
+          .lake/build/bin/requests --split d .lake/packed.tsv --minimum .lake/disjoint.txt
+
+  e-file:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: false
+          build: true
+          build-args: SolveChess.Reflect.LineResult SolveChess.Reflect.EarlyResult SolveChess.Reflect.FirstCheck requests --wfail
+      - name: Verify both mating players and the reductions for forced wins
+        run: lake env lean -j1 -M2048 -DwarningAsError=true checks/Develop.lean
+      - name: Regenerate the e-file table and replay the knight mate
+        run: |
+          python3 -m venv "$RUNNER_TEMP/develop-tests"
+          py="$RUNNER_TEMP/develop-tests/bin/python"
+          "$py" -m pip install "chess==1.11.2"
+          "$py" checks/develop.py --lean .lake/LineData.lean > .lake/develop.tsv
+          diff -u SolveChess/Reflect/LineData.lean .lake/LineData.lean
+          .lake/build/bin/requests --develop .lake/develop.tsv --play black \
+            d2d3 '?' e1d2 '?' c2c4 '?' d2c2 '?' > .lake/knight.txt
+          grep -Fx 'd2d3 e7e5 e1d2 b8c6 c2c4 f8b4 d2c2 c6d4' .lake/knight.txt
+      - name: Compare move generation and search four more attacking turns
+        run: |
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror checks/rush.cpp -o .lake/rush
+          .lake/rush --audit .lake/develop.tsv > .lake/rush-audit.txt
+          "$RUNNER_TEMP/develop-tests/bin/python" checks/rush.py .lake/develop.tsv .lake/rush-audit.txt
+          .lake/rush 4 .lake/develop.tsv
+          .lake/rush 7 .lake/develop.tsv --sustain 1
+      - name: Verify the single exit that permits six turns of pressure
+        run: |
+          status=0
+          .lake/rush 6 .lake/develop.tsv --sustain 1 > .lake/six.tsv || status=$?
+          test "$status" -eq 1
+          "$RUNNER_TEMP/develop-tests/bin/python" checks/rush.py --pursuit .lake/six.tsv
+          .lake/rush 6 .lake/six.tsv
+      - name: Compare the first-check deadlines
+        run: |
+          .lake/rush --plans > .lake/plans.txt
+          "$RUNNER_TEMP/develop-tests/bin/python" checks/first_check.py .lake/plans.txt
+          for depth in 4 5 6 7; do
+            .lake/rush --first-check "$depth" >> .lake/first-checks.txt
+          done
+          grep -Fx 'First check by turn 4: White no, Black no' .lake/first-checks.txt
+          for depth in 5 6 7; do
+            grep -Fx "First check by turn $depth: White yes, Black no" .lake/first-checks.txt
+          done
+          .lake/rush --full-check 5 > .lake/first-full.txt
+          grep -Fx 'First check by turn 5: White yes, Black no' .lake/first-full.txt
+      - name: Try a longer checking attack at every exit
+        if: github.event_name == 'workflow_dispatch'
+        run: .lake/rush 10 .lake/develop.tsv --sustain 2
+
+  finish:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 240 || 120 }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: false
+          build: true
+          build-args: SolveChess.Reflect.FinishFirst SolveChess.Reflect.BlockData SolveChess.Reflect.CoverExample requests combine covers share responses family SolveChess.Reflect.FamilyExample SolveChess.Reflect.ShareExample SolveChess.Reflect.EscapeData --wfail
+      - name: Rediscover the exits and the earlier counterattacks
+        run: |
+          python3 -m venv "$RUNNER_TEMP/finish-tests"
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          "$py" -m pip install "chess==1.11.2"
+          "$py" checks/test_opening.py
+          "$py" checks/develop.py > .lake/develop.tsv
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror checks/rush.cpp -o .lake/rush
+          .lake/rush --solve-exits .lake/develop.tsv > .lake/solved.tsv
+          "$py" checks/finish.py .lake/solved.tsv > .lake/FinishData.lean
+          diff -u SolveChess/Reflect/FinishData.lean .lake/FinishData.lean
+          .lake/rush --counterattacks .lake/develop.tsv > .lake/counters.txt
+          "$py" checks/close.py .lake/develop.tsv .lake/counters.txt .lake/GuardData.lean > .lake/guard.tsv
+          diff -u SolveChess/Reflect/GuardData.lean .lake/GuardData.lean
+      - name: Check the counterattack proofs and both histories at every protected position
+        run: lake env lean -j1 -M2048 -DwarningAsError=true --run checks/Finish.lean .lake/guard.tsv
+      - name: Check both tables and play the same defense in both colors
+        run: |
+          exe=.lake/build/bin/requests
+          "$exe" --develop .lake/develop.tsv --remaining > .lake/original.txt
+          grep -Fx 'Counterattacks cover 14 pairs, 27810 remaining' .lake/original.txt
+          "$exe" --develop .lake/guard.tsv --remaining > .lake/revised.txt
+          grep -Fx 'Checked 820 positions at clock zero with no exits' .lake/revised.txt
+          grep -Fx 'Checked 4083 internal positions and 25624 paired exits after four replies' .lake/revised.txt
+          "$exe" --protect .lake/guard.tsv black d2d3 e7e5 c1f4 b8c6 e1d2 f8b4 d2e3 e5f4 -- \
+            e3f4 '?' f4g4 '?' g4h5 '?' > .lake/finish-black.txt
+          grep -Fx 'd2d3 e7e5 c1f4 b8c6 e1d2 f8b4 d2e3 e5f4 e3f4 d8f6 f4g4 d7d5 g4h5 f6h6' .lake/finish-black.txt
+          "$exe" --protect .lake/guard.tsv white e2e3 d7d6 e3e4 c8f5 b1c3 e8d7 f1b5 d7e6 e4f5 -- \
+            e6f5 '?' f5g5 '?' g5h4 '?' > .lake/finish-white.txt
+          grep -Fx 'e2e3 d7d6 e3e4 c8f5 b1c3 e8d7 f1b5 d7e6 e4f5 e6f5 d1f3 f5g5 d2d4 g5h4 f3h3' .lake/finish-white.txt
+          if "$exe" --protect .lake/guard.tsv black e2e4 e7e5 -- e1e2 '?'; then exit 1; fi
+          grep -v 'h2h3 e7e5 f2f3 d8h4 g2g3 h4g3' .lake/guard.tsv > .lake/incomplete.tsv
+          if "$exe" --protect .lake/incomplete.tsv black h2h3 e7e5 f2f3 d8h4 -- g2g3 '?'; then exit 1; fi
+      - name: Regenerate both books and compare full-game wins
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/optimize.cpp -o .lake/optimize
+          for name in compact wide; do
+            .lake/optimize "$name" .lake/guard.tsv > ".lake/$name.tsv"
+            .lake/rush --solve-exits ".lake/$name.tsv" > ".lake/$name-wins.tsv"
+            .lake/rush --audit ".lake/$name.tsv" > ".lake/$name-audit.txt"
+            "$py" checks/rush.py ".lake/$name.tsv" ".lake/$name-audit.txt"
+          done
+          "$py" checks/combine.py .lake/guard.tsv .lake/compact.tsv .lake/wide-wins.tsv \
+            .lake/compact-wins.tsv .lake/AlternateData.lean
+          diff -u SolveChess/Reflect/AlternateData.lean .lake/AlternateData.lean
+          .lake/rush 4 .lake/compact.tsv
+          .lake/rush 7 .lake/compact.tsv --sustain 1
+      - name: Verify the merge, both move orders and the outstanding pairs
+        run: |
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Combine.lean
+          exe=.lake/build/bin/combine
+          "$exe" --options 4 .lake/wide.tsv > .lake/options.log
+          grep -Fx 'Checked 3817 internal positions and 29583 paired exits after four replies' .lake/options.log
+          "$exe" .lake/compact.tsv .lake/closed.tsv .lake/outstanding.tsv > .lake/combine.log
+          grep -Fx 'Checked 3642 internal positions and 23419 paired exits after four replies' .lake/combine.log
+          grep -Fx 'With the original guards, 23419 pairs remain' .lake/combine.log
+          grep -Fx 'After merging the alternate counterattacks, 23396 pairs remain' .lake/combine.log
+          grep -Fx 'After adding the answer, 23396 pairs remain' .lake/combine.log
+          grep -Fx 'After checking the exit, 23395 pairs remain' .lake/combine.log
+          diff -u .lake/compact-wins.tsv .lake/closed.tsv
+          test "$(wc -l < .lake/outstanding.tsv)" -eq 23395
+          "$RUNNER_TEMP/finish-tests/bin/python" checks/lines.py "$exe" .lake/closed.tsv > .lake/played.tsv
+          test "$(wc -l < .lake/played.tsv)" -eq 58
+          "$exe" --play b1c3 e7e5 f2f4 f8b4 e1f2 d8h4 f2e3 h4f4 -- e3d3 '?' > .lake/direct.txt
+          grep -Fx 'b1c3 e7e5 f2f4 f8b4 e1f2 d8h4 f2e3 h4f4 e3d3 f4d4' .lake/direct.txt
+          "$exe" --play e2e3 b8c6 e3e4 f7f5 f1b5 e8f7 d1h5 f7e6 h5f5 -- e6d6 '?' > .lake/split.txt
+          grep -Fx 'e2e3 b8c6 e3e4 f7f5 f1b5 e8f7 d1h5 f7e6 h5f5 e6d6 f5d5' .lake/split.txt
+          if "$exe" --play b1c3 e7e5 f2f4 f8b4 e1f2 d8h4 f2e3 h4f4 -- e3f4 '?'; then exit 1; fi
+      - name: Check both mate deadlines and the defenses against continuous checks
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          exe=.lake/build/bin/combine
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Quiet.lean
+          for name in quiet block; do
+            g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS "checks/$name.cpp" -o ".lake/$name"
+          done
+          .lake/quiet 7 .lake/outstanding.tsv > .lake/quiet.txt
+          "$py" checks/quiet.py .lake/quiet.txt .lake/QuietData.lean .lake/block .lake/BlockData.lean
+          diff -u SolveChess/Reflect/QuietData.lean .lake/QuietData.lean
+          diff -u SolveChess/Reflect/BlockData.lean .lake/BlockData.lean
+          "$exe" --quiet .lake/compact.tsv .lake/all-wins.tsv .lake/unresolved.tsv > .lake/quiet.log
+          grep -Fx 'After allowing a non-check, 23393 pairs remain' .lake/quiet.log
+          test "$(wc -l < .lake/all-wins.tsv)" -eq 26
+          test "$(wc -l < .lake/unresolved.tsv)" -eq 23393
+          sort .lake/closed.tsv .lake/outstanding.tsv > .lake/before.tsv
+          sort .lake/all-wins.tsv .lake/unresolved.tsv > .lake/after.tsv
+          diff -u .lake/before.tsv .lake/after.tsv
+          "$exe" --quiet .lake/wide.tsv .lake/wide-all.tsv .lake/wide-left.tsv > .lake/wide.log
+          grep -Fx 'After allowing a non-check, 29549 pairs remain' .lake/wide.log
+          sort .lake/all-wins.tsv .lake/closed.tsv | uniq -u > .lake/new-compact.tsv
+          sort .lake/wide-all.tsv .lake/wide-wins.tsv | uniq -u > .lake/new-wide.tsv
+          test "$(wc -l < .lake/new-compact.tsv)" -eq 2
+          diff -u .lake/new-compact.tsv .lake/new-wide.tsv
+          "$py" checks/lines.py "$exe" .lake/all-wins.tsv > .lake/played-all.tsv
+          test "$(wc -l < .lake/played-all.tsv)" -eq 366
+          "$py" checks/lines.py "$exe" --library > .lake/played-library.tsv
+          test "$(wc -l < .lake/played-library.tsv)" -eq 1380
+      - name: Verify minimum covers with the earlier replies fixed
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Cover.lean
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/cover.cpp -o .lake/cover
+          for mode in legal tactical material; do
+            .lake/cover "$mode" .lake/compact.tsv .lake/all-wins.tsv ".lake/$mode-proof.txt" > ".lake/$mode-book.tsv"
+            .lake/build/bin/covers "$mode" .lake/compact.tsv .lake/all-wins.tsv \
+              ".lake/$mode-book.tsv" ".lake/$mode-proof.txt" > ".lake/$mode-cover.log"
+          done
+          grep -Fx 'legal minimum 20700 new keys from 20683 disjoint groups' .lake/legal-cover.log
+          grep -Fx 'tactical minimum 20704 new keys from 20687 disjoint groups' .lake/tactical-cover.log
+          grep -Fx 'material minimum 21145 new keys from 21139 disjoint groups' .lake/material-cover.log
+          .lake/rush 4 .lake/material-book.tsv
+          .lake/rush 7 .lake/material-book.tsv --sustain 1
+          .lake/rush --audit .lake/material-book.tsv > .lake/material-audit.txt
+          "$py" checks/rush.py .lake/material-book.tsv .lake/material-audit.txt
+          sort .lake/material-book.tsv > .lake/material-sorted.tsv
+          sort .lake/tactical-book.tsv > .lake/tactical-sorted.tsv
+          comm -13 .lake/material-sorted.tsv .lake/tactical-sorted.tsv > .lake/tactical-only.tsv
+          .lake/rush 4 .lake/tactical-only.tsv
+          .lake/rush 7 .lake/tactical-only.tsv --sustain 1
+          "$py" checks/covers.py .lake/compact.tsv .lake/material-book.tsv .lake/tactical-book.tsv .lake/legal-book.tsv
+      - name: Combine the third and fourth replies and replay the counterattacks
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          exe=.lake/build/bin/combine
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Joint.lean
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/joint.cpp -o .lake/joint
+          .lake/joint .lake/material-book.tsv .lake/joint-attacks.txt > .lake/joint-home.tsv
+          "$py" checks/joint.py .lake/joint-home.tsv .lake/joint-attacks.txt .lake/played-library.tsv \
+            .lake/tactical-book.tsv .lake/all-wins.tsv .lake/JointData.lean > .lake/joint.tsv
+          diff -u SolveChess/Reflect/JointData.lean .lake/JointData.lean
+          "$py" checks/lines.py "$exe" --library --joint > .lake/joint-games.tsv
+          test "$(wc -l < .lake/joint-games.tsv)" -eq 1606
+          "$exe" --joint .lake/tactical-book.tsv .lake/prior-wins.tsv .lake/prior-left.tsv > .lake/prior.log
+          diff -u .lake/all-wins.tsv .lake/prior-wins.tsv
+          grep -Fx 'After merging the joint search, 20704 pairs remain' .lake/prior.log
+      - name: Reject both losing transpositions and recheck the minima
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          for mode in tactical material queen queen-material; do
+            .lake/cover "$mode" .lake/joint.tsv - ".lake/$mode-joint-proof.txt" > ".lake/$mode-joint-book.tsv"
+            .lake/build/bin/covers "$mode" .lake/joint.tsv - ".lake/$mode-joint-book.tsv" \
+              ".lake/$mode-joint-proof.txt" > ".lake/$mode-joint.log"
+          done
+          grep -Fx 'tactical minimum 19793 new keys from 19754 disjoint groups' .lake/tactical-joint.log
+          grep -Fx 'material minimum 20160 new keys from 20142 disjoint groups' .lake/material-joint.log
+          grep -Fx 'queen minimum 19794 new keys from 19755 disjoint groups' .lake/queen-joint.log
+          grep -Fx 'queen-material minimum 20161 new keys from 20143 disjoint groups' .lake/queen-material-joint.log
+          "$py" checks/overlap.py .lake
+          for mode in queen queen-material; do
+            .lake/build/bin/combine --joint ".lake/$mode-joint-book.tsv" ".lake/$mode-wins.tsv" ".lake/$mode-left.tsv"
+            test ! -s ".lake/$mode-wins.tsv"
+          done
+          sort -u .lake/queen-left.tsv .lake/queen-material-left.tsv > .lake/joint-left.tsv
+          .lake/rush 4 .lake/joint-left.tsv
+          .lake/rush 7 .lake/joint-left.tsv --sustain 1
+      - name: Check recurring defenses in both unchanged books
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          exe=.lake/build/bin/combine
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/circuit.cpp -o .lake/circuit
+          .lake/circuit .lake/queen-joint-book.tsv > .lake/circuits.txt
+          "$py" checks/circuit.py .lake/circuits.txt .lake/CircuitData.lean
+          diff -u SolveChess/Reflect/CircuitData.lean .lake/CircuitData.lean
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Circuit.lean
+          for mode in queen queen-material; do
+            "$exe" --circuits ".lake/$mode-joint-book.tsv" ".lake/$mode-circuits.tsv" ".lake/$mode-remaining.tsv" > ".lake/$mode-circuits.log"
+          done
+          grep -Fx 'After adding the checking circuits, 19792 pairs remain' .lake/queen-circuits.log
+          grep -Fx 'After adding the checking circuits, 20159 pairs remain' .lake/queen-material-circuits.log
+      - name: Play both circuit defenses to mate or repetition
+        timeout-minutes: 10
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          exe=.lake/build/bin/combine
+          "$py" checks/challenge.py "$exe" .lake > .lake/circuit-games.tsv
+          test "$(wc -l < .lake/circuit-games.tsv)" = 773
+          start=(d2d3 e7e5 e1d2 f8b4 d2e3 d8g5 e3f3 g5f5 --)
+          loop=(f3g3 '?' g3f3 '?')
+          play=("$exe" --circuits --play "${start[@]}" "${loop[@]}" "${loop[@]}" "${loop[@]}" "${loop[@]}")
+          "${play[@]}"
+          if "${play[@]}" f3g3; then exit 1; fi
+          if "$exe" --circuits --play "${start[@]}" f3f1 '?'; then exit 1; fi
+      - name: Check shared replies in the fixed and revised books
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/share.cpp -o .lake/share
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Share.lean
+          for mode in queen queen-material; do
+            base=".lake/$mode"
+            .lake/share "$base-joint-book.tsv" "$base-circuits.tsv" "$base-fixed.plan" "$base-revised.plan"
+            .lake/build/bin/share "$base-joint-book.tsv" "$base-fixed.plan" "$base-fixed.tsv" \
+              "$base-revised.plan" "$base-revised.tsv" > "$base-share.log"
+          done
+          grep -Fx 'Fixed keeps 2 checked defenses and 19743 outstanding pairs' .lake/queen-share.log
+          grep -Fx 'Revised keeps 2 checked defenses and 19089 outstanding pairs' .lake/queen-share.log
+          grep -Fx 'Fixed keeps 2 checked defenses and 20117 outstanding pairs' .lake/queen-material-share.log
+          grep -Fx 'Revised keeps 2 checked defenses and 19537 outstanding pairs' .lake/queen-material-share.log
+          "$py" checks/share.py .lake > .lake/shared-moves.tsv
+          test "$(wc -l < .lake/shared-moves.tsv)" = 2838
+      - name: Check and play the fifth-move counterattacks
+        run: |
+          set -o pipefail
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/escape.cpp -o .lake/escape
+          sort -u .lake/queen-revised.tsv .lake/queen-material-revised.tsv > .lake/pending-union.tsv
+          test "$(wc -l < .lake/pending-union.tsv)" = 19901
+          .lake/escape .lake/pending-union.tsv > .lake/escape.txt
+          "$py" checks/escape.py .lake
+          diff -u SolveChess/Reflect/EscapeData.lean .lake/EscapeData.lean
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Escape.lean
+          exe=.lake/build/bin/responses
+          "$exe" .lake/escape.txt .lake/queen .lake/queen-material > .lake/responses.log
+          grep -Fx '1754 checked plans, 1494 attack keys, 34 already covered' .lake/responses.log
+          grep -Fx '.lake/queen has 19091 pairs, 2 covered, 469053 attacks, 1723 refuted at 1470 keys, 294535 replies needed' .lake/responses.log
+          grep -Fx '.lake/queen-material has 19539 pairs, 2 covered, 475883 attacks, 1673 refuted at 1443 keys, 298249 replies needed' .lake/responses.log
+          "$py" checks/responses.py .lake
+          "$py" checks/lines.py "$exe" --library --responses .lake/escape.txt > .lake/escape-games.tsv
+          test "$(wc -l < .lake/escape-games.tsv)" = 3854
+      - name: Check both players entering a checking defense
+        run: |
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/CheckRun.lean
+          exe=.lake/build/bin/responses
+          start=(f2f3 e7e5 g2g4 b8c6 a2a3 g8f6 a3a4 f6g8 b2b3)
+          printf '%s\td8h4\t0\t\tmate\n' "${start[*]}" > .lake/first-mate.tsv
+          "$exe" .lake/first-mate.tsv --run "${start[@]}" -- '?' | grep -Fx "${start[*]} d8h4"
+          sed 's/d8h4/d8g5/' .lake/first-mate.tsv > .lake/false-mate.tsv
+          if "$exe" .lake/false-mate.tsv --run "${start[@]}" -- '?' 2> .lake/false-mate.log; then exit 1; fi
+          grep -F 'Invalid checking plan' .lake/false-mate.log
+          "$exe" checks/check_runs.tsv --run e2e3 e7e5 e1e2 f8b4 e3e4 b8c6 e2d3 d7d5 g1e2 -- '?' | grep ' d5e4$'
+          "$exe" checks/check_runs.tsv --run e2e3 e7e6 e3e4 e8e7 f1b5 e6e5 b1c3 e7d6 d2d4 g8e7 -- '?' | grep ' d4e5$'
+          sed -n 's/c2d1q/c2d1n/p' checks/check_runs.tsv > .lake/changed-promotion.tsv
+          if "$exe" .lake/changed-promotion.tsv --run e2e3 e7e5 e1e2 f8b4 e3e4 b8c6 e2d3 d7d5 g1e2 -- '?' 2> .lake/changed-promotion.log; then
+            exit 1
+          fi
+          grep -F 'Invalid checking plan' .lake/changed-promotion.log
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/check_run.cpp -o .lake/check_run
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/returns.cpp -o .lake/returns
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/family.cpp -o .lake/book-family
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/fold.cpp -o .lake/fold
+          lake env lean -DwarningAsError=true checks/FamilyExport.lean
+          .lake/circuit --hold checks/return_seeds.txt > .lake/holds.txt
+          "$exe" .lake/holds.txt --hold | grep -Fx '10 unconditional defenses from 698 all-clock rows'
+      - name: Partition all fifth attacks and check the threats
+        if: github.event_name == 'workflow_dispatch'
+        run: bash checks/check_run.sh "$RUNNER_TEMP/finish-tests/bin/python"
+      - name: Verify the return moves and both histories of every remaining request
+        if: github.event_name == 'workflow_dispatch'
+        run: bash checks/returns.sh "$RUNNER_TEMP/finish-tests/bin/python"
+      - name: Combine opening replies and replay the remaining histories
+        if: github.event_name == 'workflow_dispatch'
+        run: bash checks/family.sh "$RUNNER_TEMP/finish-tests/bin/python"
+      - name: Publish the outstanding paired requests and their clocks
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: paired-requests
+          path: .lake/fold-final.tsv
+          if-no-files-found: error
+      - name: Replay all fifth-move proofs in the kernel
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -- .lake/escape-proof/Batch*.lean
+          test "$#" = 49
+          printf '%s\n' "$@" | xargs -n 1 -P 3 lake env lean -j1 -M1550 -DwarningAsError=true
+      - name: Compare the first two plies and play both nine-turn defenses
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          book=.lake/queen-material-joint-book.tsv
+          awk '$2 == "exit"' .lake/queen-joint-book.tsv "$book" | sort -u > .lake/ninth.tsv
+          test "$(wc -l < .lake/ninth.tsv)" = 20523
+          .lake/rush --audit .lake/ninth.tsv > .lake/ninth-audit.txt
+          "$py" checks/rush.py .lake/ninth.tsv .lake/ninth-audit.txt --allow-material-loss
+          .lake/build/bin/requests --develop "$book" --play-nine black \
+            a2a3 '?' b2b4 '?' f2f4 '?' c1b2 '?' g2g3 '?' g3h4 '?' d2d3 '?' e2e3 '?' g1f3 '?'
+          .lake/build/bin/requests --develop "$book" --play-nine white \
+            '?' a7a6 '?' b7b5 '?' f7f5 '?' c8b7 '?' g7g6 '?' g6h5 '?' a6a5 '?' e7e6 '?' g8f6 '?'
+      - name: Search all five further attacks from every original exit
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          split -l 500 .lake/ninth.tsv .lake/ninth-part-
+          printf '%s\n' .lake/ninth-part-* | xargs -n 1 -P 3 .lake/rush 5
+
+  tempo:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: false
+          build: true
+          build-args: SolveChess.Tempo.Opening --wfail
+      - name: Check the deadlines, count the lines and verify the recaptures
+        run: |
+          lake build SolveChess.Tempo.Count --wfail
+          lake build SolveChess.Tempo.Exchange --wfail
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Tempo.lean
+
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: false
+          build: true
+          build-args: SolveChess.Entry.Rook --wfail
+      - name: Check the first capture by the defender and the limits of the plan
+        run: |
+          lake build SolveChess.Entry.Slow --wfail
+          lake build SolveChess.Entry.Center --wfail
+          lake build SolveChess.Entry.Result --wfail
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Entry.lean
+
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -40,7 +530,54 @@ jobs:
       - run: lake env lean -DwarningAsError=true checks/Roadmap.lean
       - if: github.event_name != 'workflow_dispatch'
         run: lake exe planChecks
-      - run: lake build endings --wfail
+      - run: lake build opening endings --wfail
+      - run: lake env lean -DwarningAsError=true checks/Forward.lean
+      - run: lake env lean -DwarningAsError=true checks/Material.lean
+      - name: Check the interlocked pawns and the en passant exception
+        run: |
+          lake build SolveChess.Wall.Choice --wfail
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Wall.lean
+      - run: lake env lean -j1 -M2048 -DwarningAsError=true checks/Bands.lean
+      - run: lake exe endings check-duel
+      - name: Certify both two-pawn defenses and replay a game from move one
+        run: lake build SolveChess.Duel.Proof --wfail
+      - run: lake env lean -j1 -M2048 -DwarningAsError=true checks/Duel.lean
+      - name: Check the opening deadlines and export the next defensive replies
+        run: |
+          lake build cuts --wfail
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Horizon.lean
+          .lake/build/bin/cuts --rows > .lake/cuts.tsv
+      - name: Prove that neither player can force mate by their fourth move
+        run: |
+          lake build SolveChess.Shelter.Result --wfail
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Shelter.lean
+      - name: Check the opening defense through the first capture
+        run: |
+          lake build SolveChess.Contact.Choice --wfail
+          lake build SolveChess.Contact.Counter --wfail
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Contact.lean
+      - name: Check changes to losing captures and their limits
+        run: |
+          lake build SolveChess.Contact.Deflect --wfail
+          lake build SolveChess.Contact.Limit --wfail
+          lake env lean -j1 -M2048 -DwarningAsError=true checks/Tactics.lean
+      - name: Independently enumerate every attack against the exported policies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cut-tests"
+          "$RUNNER_TEMP/cut-tests/bin/python" -m pip install "chess==1.11.2"
+          "$RUNNER_TEMP/cut-tests/bin/python" checks/cuts.py
+          "$RUNNER_TEMP/cut-tests/bin/python" checks/contact.py
+          "$RUNNER_TEMP/cut-tests/bin/python" checks/tempo.py
+      - name: Check the fifth attack against the exported shelter defenses
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          .lake/build/bin/cuts --shelter --rows > .lake/shelter.tsv
+          "$RUNNER_TEMP/cut-tests/bin/python" checks/cuts.py .lake/shelter.tsv
+      - name: Replay an exported attack in the kernel
+        run: |
+          .lake/build/bin/opening 3 2000 e2e4 f7f6 d2d4 h7h6 > .lake/opening-proof.lean
+          echo 'example : HasValue target .whiteWins := value' >> .lake/opening-proof.lean
+          lake env lean -j1 -M2048 -DwarningAsError=true .lake/opening-proof.lean
       # The two starts exercise certificate extraction for a win and for a defense.
       - run: lake exe endings Q --start "8/8/8/5k2/8/8/1Q6/K7 w" --start "7K/8/8/8/8/8/1Qk5/8 b"
       # The same win, with the family listed by walking from the start.
@@ -48,8 +585,20 @@ jobs:
       # An export leaves other files alone, fails when its search finds no
       # certificate, and writes modules that build.
       - run: python3 checks/test_export.py -v
+      - name: Compare the exported pawn rows against the kernel proof
+        run: |
+          lake exe endings P --start "k7/8/8/8/P7/8/8/4K3 b" --rows > .lake/pawn-rows.tsv
+          lake env lean -DwarningAsError=true checks/Export.lean
       - if: github.event_name == 'workflow_dispatch'
-        run: lake exe planChecks --deep
+        run: |
+          lake exe endings duel --rows > .lake/duel.tsv
+          lake exe endings shrink-duel .lake/duel.tsv > .lake/small.tsv
+          lake exe endings verify-duel .lake/small.tsv
+          lake exe endings check-duel --rows > .lake/grouped.tsv
+          grep '^row+rules' .lake/small.tsv | sort > .lake/small.sorted
+          grep '^row+rules' .lake/grouped.tsv | sort > .lake/grouped.sorted
+          diff -q .lake/small.sorted .lake/grouped.sorted
+          lake exe planChecks --deep
 
   certificates:
     runs-on: ubuntu-latest

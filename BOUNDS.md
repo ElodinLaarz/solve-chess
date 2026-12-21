@@ -308,13 +308,15 @@ Neither position has occurred before. On the left White wins from any
 clock up to 91. On the right the 251 entries are Black's defense. White's
 guarantee needs no entries, because Black has only a king. The arrow on
 the right marks `Kb8`, the move of the earlier [corner rule](PLAN.md#calibrate-the-checker-on-the-corner-defense).
-The extracted certificate takes the first move its table accepts, which
-may be another one.
+The [251-entry certificate](SolveChess/PawnDefense.lean) instead plays
+`Ka7`. Its draw proof covers every clock and history at this position.
+
+![Black plays Ka7 in the extracted defense at clock zero with one occurrence.](docs/boards/extracted-defense.svg)
 
 The holder plays the first move the table accepts, so each `C` is an
 upper bound on the smallest certificate. `C` still counts entries after
-a promotion to a bishop or knight, because the checker has no rule yet
-for those dead positions. The [corner table](PLAN.md#calibrate-the-checker-on-the-corner-defense)
+a promotion to a bishop or knight. These measurements predate the
+[minor material rule](SolveChess/Minor.lean) for those dead positions. The [corner table](PLAN.md#calibrate-the-checker-on-the-corner-defense)
 covers the whole family with 1,910 rows. One start needs 251.
 
 ### Smaller certificates
@@ -576,11 +578,143 @@ legal moves and one lookup per move.
 
 ### What an accepted run means
 
-The check that ran is compiled code. Under the [project's trust rules](README.md#lean-4-formalization)
-a compiled run tests a table and does not certify it. The kernel-checked
-part is the theorem that an accepted table is correct. A whole family
-still has only the compiled check. A certificate for one start can now
-be [replayed in the kernel](#replaying-a-certificate-in-the-kernel).
+The full material searches ran in compiled code. Under the
+[project's trust rules](README.md#lean-4-formalization) a compiled run
+tests a table. A separate kernel check certifies a particular result.
+For the extracted pawn defense, the kernel checked all 251 rows, the
+bound at the start and the draw with both strategies. The first
+single-batch check took 73 seconds locally. The current proof checks
+eight rows at a time to reduce peak memory. It passed with
+`lake env lean -j1 -M2048 SolveChess/PawnDefense.lean`.
+
+[Completeness of the exact checker](SolveChess/ExactComplete.lean)
+requires a correct move generator and a table closed under every legal
+move. Under those assumptions `Table.accepted_iff` says the test passes
+exactly when each row is visible and its number counts the winning
+clocks in 0-149. The proof checks moves at the last winning clock and
+the first failing clock, handling the endpoints separately. Mates score
+150 with the defender to move. The 251-row defense uses a one-sided
+check and needs no such closure.
+
+## Two pawns on one file
+
+**[Lean proves a draw](SolveChess/Duel/Proof.lean) for this position
+with any halfmove clock and repetition history.** White has a strategy
+against every Black reply and Black has one against every White move.
+
+| Fresh start, clock 0 | After 42 plies from the opening, clock 2 |
+| --- | --- |
+| ![White to play with the kings and d-pawns on their starting squares.](docs/boards/pawn-duel.svg) | ![The same position after Black returned the king to e8.](docs/boards/pawn-duel-reached.svg) |
+
+Both have White to move, one occurrence of the current position, no
+castling rights and no en passant target. On the right the history
+includes 42 earlier positions. The [replay](SolveChess/Duel/Route.lean)
+checks every exchange and rules out earlier automatic endings. For
+dead positions it uses a cooperative continuation to checkmate. If
+mate is still possible at the end of the exchanges, it was possible
+all along. Neither player has to cooperate in the draw proof itself.
+
+The two pawns cannot pass each other or capture anything while both
+are on the board. There are 15 choices of ranks with White behind
+Black on the d-file. After a king takes one pawn the survivor can
+advance and promote. The experiment lists 181,240 positions with
+one or both pawns, and 3,417,350 including bare kings and all four
+promotion choices for each side. The solver checks for missing
+successors and runs the exact table test separately for each attacker.
+The observed peak working set was about 5 GiB.
+
+| Positions stored | Black's defense against White | White's defense against Black | Total |
+| --- | ---: | ---: | ---: |
+| Tables alone | 283,540 | 305,747 | 589,287 |
+| With the lone-king rule | 279,816 | 296,379 | 576,195 |
+| With both material rules | 8,194 | 13,911 | 22,105 |
+| After pruning the two defenses | 3,905 | 5,166 | 9,071 |
+
+The first three runs used the same choice of moves. Each defense stores
+a zero upper bound at every retained key. Removing destinations covered
+by the two proved rules saves 96.2% of the rows.
+
+[Pruning](SolveChess/Prune.lean) can change which moves the defender
+plays. Withdraw a row and work backwards. A lost reply removes its
+parent immediately on the attacker's turn. On the defender's turn the
+parent survives as long as another move works. Undo a trial that loses
+the start. Keep the smallest table from eight deterministic orders and
+recheck it from scratch. This saved a further 59% of the remaining
+rows. We have no proof of minimality.
+
+The [minor-piece rule](SolveChess/Minor.lean) explains most of the
+savings. A checking bishop or knight cannot attack a square one step
+horizontally or vertically from the checked king. Pick one neighbor
+in each direction, even in a corner. A king guarding both would touch
+the checked king, leaving the last mover in check. At least one escape
+exists. No legal move can increase the material, so checkmate stays
+impossible. This argument requires at most one minor **in total**.
+
+The [combined checker](SolveChess/MaterialDraw.lean) uses each table
+with the two material rules, verifies the requested starting bound
+and excludes mate there. Each side must meet its obligations against
+every opposing reply. The [small replay](checks/Material.lean) tests
+a capture where the lone-king rule alone would miss the draw.
+
+The [compact data](SolveChess/Duel.lean) divide the 9,071 rows into 71
+groups by side to move and placement of the non-king pieces. One bit
+per pair of king squares marks the covered positions. The [group
+checker](SolveChess/Bands.lean) compares the entire reconstructed key.
+The [sparse checker](SolveChess/SparseBands.lean) proves the same
+obligations using a list that contains every occupied square. To
+compare two boards it checks the union of the lists. To check a move
+it includes the destination and accounts for the rook in castling.
+[Lean proves](SolveChess/Support.lean) that this gives exactly the
+same legal moves, even if the list has repeated or empty squares.
+
+The kernel checks the [defense against White](SolveChess/Duel/White.lean)
+and the [defense against Black](SolveChess/Duel/Black.lean) in small
+batches. Each batch splits off some attacking king squares. The last
+batch checks the entire remaining list, so changing the batch size
+cannot skip a position. A local run with one Lean thread and
+`-M1600` took about three and five minutes respectively. These times
+exclude finding the defenses. The compiled test is faster.
+
+```sh
+lake build SolveChess.Duel.Proof SolveChess.Horizon.Cuts --wfail
+lake env lean -j1 -M2048 -DwarningAsError=true checks/Duel.lean
+lake build endings --wfail
+lake exe endings check-duel
+```
+
+To reproduce the search, export both defenses in records tagged
+`row+rules`. The verifier rebuilds indexes from those records and
+ignores the result summaries. The last command exports the built-in
+groups in the same format. Compare sorted records since grouping
+changes the order. Use `duel-full` in place of `duel` to measure
+the baseline with tables alone.
+
+```sh
+lake exe endings duel --rows > .lake/duel.tsv
+lake exe endings shrink-duel .lake/duel.tsv > .lake/small.tsv
+lake exe endings verify-duel .lake/small.tsv
+lake exe endings check-duel --rows > .lake/grouped.tsv
+```
+
+### Reusing a defense after a capture
+
+![White in check. The king on a1 can capture the black queen on b2.](docs/boards/duel-capture.svg)
+
+Here a second legal game has reached move 25 with the clock at four.
+The two games share their first 28 plies. White's only legal move
+in the diagram is `Kxb2`. With a pawn on each side, the
+material rules leave the result open. The position after the capture
+already belongs to both checked defenses, away from their original
+start. [One new row per side](checks/Duel.lean) proves the draw
+from the diagram. The test plays the capture and Black's reply.
+Lean proves that a winning strategy from the opening, for either
+side, must deviate on one of its own turns from each of these games.
+
+The [forward search](SolveChess/Frontier.lean) can stop at any bound
+proved earlier. Each new table still has to cover its own required
+replies. The final check asks whether both combined bounds apply at
+the target clock and rules out checkmate there. An empty new table
+can pass its local checks while leaving the target uncovered.
 
 ## Replaying a certificate in the kernel
 
@@ -698,9 +832,9 @@ beside it, 59 entries per second over all 24 threads.
   in use. The walk for one side keeps its table on one thread, and that
   search now sets its tables to the size of its limit at the start. The
   two-sided solver still shares its index.
-- Lean proves that an accepted table is correct. The converse is tested
-  on these runs and not yet proved. The exact table should pass,
-  because the move that wins at the last winning clock also wins earlier.
+- [Exact checker completeness](SolveChess/ExactComplete.lean) gives the
+  converse for visible exact tables closed under legal moves, assuming
+  a correct move generator. One-sided certificates may omit moves.
 - Kernel checking is slow. One local run took 4.8 s for the 4 entries and
   8.9 s for the 28 with the reference conditions. The [replay](#replaying-a-certificate-in-the-kernel)
   checks 1 to 2.5 entries per second on each thread. The compiled check
@@ -725,6 +859,17 @@ the index.
 lake exe endings Q
 lake exe endings R P p
 lake exe endings P --start "4k3/8/8/8/8/8/3P4/4K3 w" --start "k7/8/8/8/P7/8/8/4K3 b"
+```
+
+To compare the kernel-checked defense with the extracted rows, run the
+following commands after building the library and `endings`. The
+`--rows` flag adds tab-separated records to the report. Each gives the
+attacker, start, stored position and bound. The test compares every
+record for the selected defense, independent of row order.
+
+```sh
+lake exe endings P --start "k7/8/8/8/P7/8/8/4K3 b" --rows > .lake/pawn-rows.tsv
+lake env lean -DwarningAsError=true checks/Export.lean
 ```
 
 Upper case is a white piece and lower case a black one. The queen

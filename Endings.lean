@@ -1,6 +1,6 @@
-import SolveChess.Exact
+import SolveChess.Prune
+import SolveChess.Duel
 import SolveChess.TableIndex
-import SolveChess.LoneKing
 import SolveChess.FastMoves
 import SolveChess.Replay
 
@@ -160,14 +160,32 @@ def rightsOn (board : Board) : List CastlingRights :=
     The check test also removes adjacent kings. No en passant target is
     listed. A capture en passant needs a pawn of each color, and `solveFor`
     stops if any move leaves the listed positions. -/
-def positions (m : Material) : Array Position :=
-  let boards := place (⟨.white, .king⟩ :: ⟨.black, .king⟩ :: m) (Array.replicate 64 none) 0 #[]
+def turns (boards : Array (Array (Option Piece))) : Array Position :=
   let both := parMap boards fun cells =>
     let board := boardOf cells
     [Color.white, Color.black].flatMap fun turn =>
       if Fast.fastInCheck board turn.opponent then []
       else (rightsOn board).map fun rights => (⟨board, turn, rights, none⟩ : Position)
   both.foldl (fun acc ps => acc ++ ps.toArray) #[]
+
+def positions (m : Material) : Array Position :=
+  turns (place (⟨.white, .king⟩ :: ⟨.black, .king⟩ :: m) (Array.replicate 64 none) 0 #[])
+
+/-- For the d-file duel the pawns start on d2 and d7. While both
+    remain, neither has anything it can capture and they cannot pass.
+    Zero denotes a captured pawn. After a capture the survivor can
+    promote, so include every resulting three-piece family separately.
+    The move graph is checked for missing destinations in solveFor. -/
+def duelPawns : Array Position := Id.run do
+  let mut boards := #[]
+  for w in [0:7] do
+    for b in [0:7] do
+      if (w == 0 && b == 0) || (w != 0 && b != 0 && b ≤ w) then continue
+      let mut cells : Array (Option Piece) := Array.replicate 64 none
+      if w != 0 then cells := cells.set! (8 * w + 3) (some ⟨.white, .pawn⟩)
+      if b != 0 then cells := cells.set! (8 * b + 3) (some ⟨.black, .pawn⟩)
+      boards := place [⟨.white, .king⟩, ⟨.black, .king⟩] cells 0 boards
+  return turns boards
 
 /-- What the solver keeps for one position. Successors store twice the row
     number, plus one for a capture or pawn move. -/
@@ -603,7 +621,7 @@ def exportCert (target : Target) (c : Color) (attacking : Bool) (what : String)
   IO.println s!"{dir}: wrote {plural rows.size "entry" "entries"} for {side} as {mod}, in {plural (pieces.chunks.size + pieces.tops.size) "theorem" "theorems"} across {plural files "module" "modules"}, with the tree in {plural blocks "block" "blocks"}"
 
 def solveFor (c : Color) (label : String) (all : Array Position) (starts : List Position)
-    (out : Option Target := none) : IO Unit := do
+    (out : Option Target := none) (printRows useRules : Bool := false) : IO Unit := do
   let start ← IO.monoMsNow
   let rows := Bounds.hashIndex (all.map fun p => ⟨p, 0⟩)
   -- The solver's index trusts the hash. Two positions with one key, or two
@@ -618,7 +636,9 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
   let (values, sweeps) := iterate nodes (nodes.map fun nd => nd.fixed.getD 0) 0
   let solved ← IO.monoMsNow
   let entries := (all.zip values).map fun (p, n) => (⟨p, n⟩ : Entry)
-  let table := Table.hashed entries
+  -- Entries keep the order of all. Use its index for the second pass
+  -- too. The checker still compares the entire key on every lookup.
+  let table : Table := ⟨entries, index⟩
   -- Each entry must be found through the index with its own number, and pass.
   let verdicts := parMap entries fun e => table.exactEntryOk c e (fastLegalMoves e.position)
   let bad := (verdicts.filter (!·)).size
@@ -679,6 +699,11 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
       let everything := reach all.size (fun i =>
         if kingsAndMinor (all[i]!).board then #[] else (nodes[i]!).next.map (· / 2)) row
       let attacking := bound > 0
+      -- Stop when the attacker has only a king, or the entire board
+      -- has at most one minor beside the kings. Retain the requested
+      -- start even if a proved material rule covers it.
+      let handoff := fun i => useRules && !attacking && i != row &&
+        materialBound c (all[i]!) == 0
       -- The side holding the certificate plays one move. The other side plays all.
       -- `choose` and `reply` take the first accepted move in the order of the
       -- reference `legalMoves`, whichever generator built the graph. The two
@@ -688,7 +713,7 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
         let nd := nodes[i]!
         let p := all[i]!
         let n := values[i]!
-        if nd.fixed.isSome then #[]
+        if nd.fixed.isSome || handoff i then #[]
         -- A defense can drift upward by one per quiet move. `UpperOK` accepts 150
         -- anywhere, and 100 where the defender is to move and can claim. No move
         -- is needed there, and `reply` may have none to offer.
@@ -701,20 +726,27 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
         -- only captures and pawn moves need their destination in the table.
         else if !attacking && n ≥ 99 then (nd.next.filter (· % 2 == 1)).map (· / 2)
         else nd.next.map (· / 2)
-      let rows := reach all.size chosen row
+      let rows := (reach all.size chosen row).filter (fun i => !handoff i)
       let part := Table.hashed (rows.map fun i => entries[i]!)
+      let hi := if useRules then part.upperWith (materialBound c) else part.upper
       -- Each row must be visible in the smaller table and pass there.
       let good := (parMap part.entries fun e =>
         part.shows e && (if attacking then decide (LowerOK noKeys c part.lower e.position)
-        else decide (UpperOK noKeys c part.upper e.position))).all id
+        else decide (UpperOK noKeys c hi e.position))).all id
       unless good do fail s!"{label} {side}: the certificate from {fen s} was rejected"
       -- The certificate must hold the start itself, with the solved bound.
-      unless part.find? s == some bound do
+      unless part.find? s == some bound && (attacking || (hi s == bound && !decide (Frozen.Mate c s))) do
         fail s!"{label} {side}: the certificate from {fen s} does not hold its start"
+      let combined := useRules && !attacking
+      if printRows then
+        for e in part.entries do
+          let tag := if combined then "row+rules" else "row"
+          IO.println s!"{tag}\t{side}\t{fen s}\t{fen e.position}\t{e.bound}"
       -- With one reachable key the logarithm is zero and the ratio has no value.
       let ratio := if everything.size ≤ 1 then "undefined"
         else toString (Float.log rows.size.toFloat / Float.log everything.size.toFloat)
-      let kind := if attacking then s!"win below clock {bound}" else "no win at any clock"
+      let kind := if attacking then s!"win below clock {bound}"
+        else if combined then "no win at any clock (with material rules)" else "no win at any clock"
       IO.println s!"{label} {side}: from {fen s}, {kind}. Keys reachable before the game ends on the board N = {everything.size}, an upper bound that ignores clocks and repetition ({graph.size} in the solver's graph). Checked certificate C = {rows.size} entries, taking the first accepted move in the order of legalMoves. log C / log N = {ratio}"
       -- A second certificate. A defense stops where the attacker has only a
       -- king, because the lone-king rule covers those positions with no entry.
@@ -770,7 +802,88 @@ def solveFor (c : Color) (label : String) (all : Array Position) (starts : List 
           s!"From {fen s} with {side} as the attacker: {kind}.{if attacking then "" else " The lone-king rule covers the positions where the attacker has only a king."}"
           (chosenRows.map fun i => entries[i]!)
 
-def run (spec : String) (starts : List Position) (out : Option Target := none) : IO Unit := do
+def duelStart : String := "4k3/3p4/8/8/8/8/3P4/4K3 w"
+
+/-- Reread just the two small defenses, without constructing the family
+    or trusting its hash map, move graph, labels or reported result. -/
+def replayDuel (file : String) (shrink : Bool := false) : IO Unit := do
+  let .ok root := parseStart duelStart | throw (IO.userError "Invalid duel start")
+  let mut white := #[]
+  let mut black := #[]
+  let input ← IO.FS.readFile file
+  for line in (input.replace "\r" "").splitOn "\n" do
+    unless line.startsWith "row" do continue
+    let ["row+rules", side, start, pos, bound] := line.splitOn "\t" |
+      throw (IO.userError "Expected rows exported by endings duel --rows")
+    unless start == fen root do fail "Unexpected target in duel certificate"
+    let .ok p := parseStart pos | throw (IO.userError "Invalid row position")
+    unless fen p == pos do fail "Noncanonical row position"
+    let some n := bound.toNat? | throw (IO.userError "Invalid row bound")
+    let e : Entry := ⟨p, n⟩
+    match side with
+    | "White" => white := white.push e
+    | "Black" => black := black.push e
+    | _ => fail "Invalid attacker"
+  let w := Table.hashed white
+  let b := Table.hashed black
+  let s : GameState := ⟨root, 0, [positionKey root]⟩
+  if shrink then
+    unless w.holds .white root && b.holds .black root do fail "Input defenses failed"
+  let w := if shrink then Prune.smaller .white root w 8 else w
+  let b := if shrink then Prune.smaller .black root b 8 else b
+  if hw : w.holds .white s.position then
+    if hb : b.holds .black s.position then
+      let .draw wf _ bf _ := Table.materialDraw s w b hw hb | fail "Expected two defenses"
+      let .move m := wf s | fail "Expected a White move"
+      unless decide (IsLegalMove root m) do fail "Invalid first move"
+      let t := stepState s m
+      let .move n := bf t | fail "Expected a Black reply"
+      unless decide (IsLegalMove t.position n) do fail "Invalid reply"
+      IO.println s!"Compiled draw check passed for {fen root}. Against White: {w.entries.size} rows. Against Black: {b.entries.size} rows."
+      IO.println s!"After White plays: {fen t.position}. After Black replies: {fen (stepState t n).position}."
+      if shrink then
+        for (side, part) in [("White", w), ("Black", b)] do
+          for e in part.entries do
+            IO.println s!"row+rules\t{side}\t{fen root}\t{fen e.position}\t{e.bound}"
+    else fail "White's defense against Black failed"
+  else fail "Black's defense against White failed"
+
+/-- Check the compact data from the repository without solving the
+    ending or loading any external table. -/
+def checkBands (printRows : Bool) : IO Unit := do
+  unless fen Duel.start == duelStart ++ " - -" do fail "Wrong duel start"
+  let some (.draw wf _ bf _) := Duel.solution? | fail "Band check failed"
+  let .move m := wf Duel.initial | fail "Expected a first move"
+  unless decide (IsLegalMove Duel.start m) do fail "Illegal first move"
+  let t := stepState Duel.initial m
+  let .move n := bf t | fail "Expected a reply"
+  unless decide (IsLegalMove t.position n) do fail "Illegal reply"
+  for (side, gs) in [("White", Duel.againstWhite), ("Black", Duel.againstBlack)] do
+    let mut count := 0
+    for g in gs do
+      for w in Square.all do
+        for b in Square.all do
+          if g.marked w b then
+            count := count + 1
+            if printRows then
+              IO.println s!"row+rules\t{side}\t{fen Duel.start}\t{fen (g.position w b)}\t0"
+    IO.println s!"Compiled band check against {side}: {count} marked positions"
+
+def duel (starts : List Position) (printRows useRules : Bool) : IO Unit := do
+  let .ok root := parseStart duelStart | throw (IO.userError "Invalid duel start")
+  let starts := if starts.isEmpty then [root] else starts
+  let extras := [Color.white, Color.black].flatMap fun c =>
+    [PieceKind.queen, .rook, .bishop, .knight].map fun kind => [Piece.mk c kind]
+  let pawns := duelPawns
+  let all := ([] :: extras).foldl (fun acc m => acc ++ positions m) pawns
+  IO.println s!"Duel: {pawns.size} pawn positions, {all.size} including promotions and bare kings"
+  for c in [Color.white, Color.black] do
+    solveFor c "Duel" all starts none printRows useRules
+
+def run (spec : String) (starts : List Position) (out : Option Target) (printRows : Bool) : IO Unit := do
+  if spec == "duel" || spec == "duel-full" then
+    if out.isSome then fail "Use --from with a start to export a duel certificate"
+    return ← duel starts printRows (spec == "duel")
   unless spec.toList.all fun ch => (parsePiece ch).isSome do
     fail s!"Cannot read the pieces \"{spec}\". Use Q, R, B, N or P, in lower case for Black."
   let material := normalize (spec.toList.filterMap parsePiece)
@@ -790,7 +903,7 @@ def run (spec : String) (starts : List Position) (out : Option Target := none) :
     if all.all fun p => decide (OnlyKing c p.board) then
       IO.println s!"{label} {side}: only a king throughout, so the lone-king rule gives bound zero"
       if let some target := out then dropExport target side
-    else solveFor c label all starts out
+    else solveFor c label all starts out printRows
 
 /-- Store the board as data. A move otherwise adds a layer to every later
     lookup. Each piece is built again, so that no two listed positions
@@ -1502,8 +1615,12 @@ def takeOptions : List String → Except String Options
 end Endings
 
 def main (args : List String) : IO Unit := do
+  if args == ["check-duel"] then return ← Endings.checkBands false
+  if args == ["check-duel", "--rows"] then return ← Endings.checkBands true
+  if let ["verify-duel", file] := args then return ← Endings.replayDuel file
+  if let ["shrink-duel", file] := args then return ← Endings.replayDuel file true
   if args.isEmpty then
-    Endings.fail "Usage: lake exe endings Q [R ...] [--start \"4k3/8/8/8/8/8/3P4/4K3 w\"], or lake exe endings --from \"4k3/3p4/8/8/8/8/3P4/4K3 w\" [--limit N] [--win-for white | --hold-for black [--lazy]]. Upper case is White, lower case Black. Add --export DIR to write the certificate of one start as Lean modules."
+    Endings.fail "Usage: lake exe endings Q [R ...] [--start \"4k3/8/8/8/8/8/3P4/4K3 w\"], or lake exe endings --from \"4k3/3p4/8/8/8/8/3P4/4K3 w\" [--limit N] [--win-for white | --hold-for black [--lazy]]. Upper case is White, lower case Black. Use duel or duel-full for the pawn pair and --rows for a row dump. Also accepts check-duel [--rows], verify-duel FILE and shrink-duel FILE. Add --export DIR to write the certificate of one start as Lean modules."
   let options ← match Endings.takeOptions args with
     | .ok found => pure found
     | .error message => throw (IO.userError message)
@@ -1556,7 +1673,8 @@ def main (args : List String) : IO Unit := do
       return (spec :: specs, starts)
     | [] => .ok ([], [])
   -- Read every start before solving, so a malformed one stops the run.
-  match split args with
+  let printRows := args.contains "--rows"
+  match split (args.filter (· != "--rows")) with
   | .error message => Endings.fail message
   | .ok (specs, starts) =>
     if specs.isEmpty then
@@ -1566,4 +1684,4 @@ def main (args : List String) : IO Unit := do
     if let some target := out then
       for side in ["White", "Black"] do discard <| Endings.claim target side
     for spec in specs do
-      Endings.run spec starts out
+      Endings.run spec starts out printRows
