@@ -29,7 +29,7 @@ def runCase (c : Color) (n : Nat) : IO Unit := do
   for r in third do
     let s := r.path.foldl stepState initialState
     let m := Fifth.chooseThird c s.position
-    unless okMove s.position m do throw (IO.userError s!"Bad reply after {line r}")
+    unless Fifth.afterThree c s.position m do throw (IO.userError s!"Bad reply after {line r}")
     IO.println s!"third\t{side}\t{r.bound}\t{line r}\t{name m}"
     let t := stepState s m
     for a in fastLegalMoves t.position do
@@ -38,7 +38,9 @@ def runCase (c : Color) (n : Nat) : IO Unit := do
   for r in fourth do
     let p := (r.entry initialPosition).position
     let m := Fifth.chooseFourth c p
-    unless okMove p m do throw (IO.userError s!"Bad reply after {line r}")
+    unless (Shelter.matchesBoard c p.board && m == Shelter.flank c && okMove p m) ||
+        Fifth.survives p m do
+      throw (IO.userError s!"Bad fourth reply after {line r}")
     IO.println s!"fourth\t{side}\t{r.bound}\t{line r}\t{name m}"
 
 def main : IO Unit := do

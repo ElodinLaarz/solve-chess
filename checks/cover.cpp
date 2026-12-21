@@ -58,7 +58,7 @@ void collect(const std::string &mode, bool weighted) {
         r.b.any([&](Move m, const Board &q) {
             // A position already listed at a later clock cannot be
             // imported twice with different bounds.
-            if (weighted && (home.contains(key(q)) || exits.contains(key(q)))) return false;
+            if (home.contains(key(q)) || exits.contains(key(q))) return false;
             if (mate(q)) throw std::runtime_error("New mate missing from the guard");
             bool good = balanced(q);
             // The queen modes discard all mates in two here. Lean

@@ -41,7 +41,10 @@ private def playCase (full cycles : Bool) (tokens : List String) : IO Unit := do
 def main (args : List String) : IO Unit := do
   let cycles := args.head? == some "--circuits"
   let full := cycles || args.head? == some "--joint"
-  let args := if full then args.drop 1 else args
+  let extra := args.head? == some "--quiet"
+  let args := if full || extra then args.drop 1 else args
+  if args.any (fun s => ["--joint", "--quiet", "--circuits"].contains s) then
+    throw (IO.userError "Choose one library flag before the subcommand")
   if cycles && args == ["--library"] then
     for x in Circuit.plans do
       IO.println s!"{x.depth}\t{String.intercalate " " (x.direct.map uci)}"
@@ -56,6 +59,7 @@ def main (args : List String) : IO Unit := do
     repeat
       let line ← input.getLine
       if line.isEmpty then break
+      if line.trimAscii.isEmpty then continue
       playCase full cycles (line.trimAscii.toString.splitOn " ")
       output.flush
     return
@@ -66,9 +70,8 @@ def main (args : List String) : IO Unit := do
     IO.println s!"Every attack can return to the table or has at least {n} distinct reply keys"
     return
   if let "--play" :: tokens := args then return ← playCase full cycles tokens
-  let extra := args.head? == some "--quiet"
-  let [file, wins, rest] := (if extra then args.drop 1 else args) |
-    throw (IO.userError "Usage: lake exe combine [--joint|--quiet|--circuits] BOOK.tsv SOLVED.tsv REMAINING.tsv or --play OPENING -- MOVES")
+  let [file, wins, rest] := args |
+    throw (IO.userError "Usage: lake exe combine [--joint|--quiet|--circuits] (BOOK.tsv SOLVED.tsv REMAINING.tsv | --play OPENING -- MOVES | --batch | --library | --options COUNT BOOK.tsv)")
   unless file != wins && file != rest && wins != rest do
     throw (IO.userError "Use three different paths")
   let (book, rows) ← readDevelop file

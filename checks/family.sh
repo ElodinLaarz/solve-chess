@@ -40,7 +40,9 @@ grep -Fx 'Checked all roots and 33839 local replies with 212808 remaining reques
 cat .lake/family-wins.txt .lake/family-loops.txt > .lake/family-batch.txt
 lake env lean -DwarningAsError=true --run checks/FamilyExport.lean .lake/family-loops.txt .lake/family-loops.lean
 lake env lean -j1 -M2300 -DwarningAsError=true .lake/family-loops.lean
-printf '%s\n' .lake/family-cases.lean .lake/family-deep.lean |
+parts=(.lake/family-cases.lean)
+if [[ -f .lake/family-deep.lean ]]; then parts+=(.lake/family-deep.lean); fi
+printf '%s\n' "${parts[@]}" |
     xargs -n 1 -P 2 lake env lean -j1 -M2300 -DwarningAsError=true
 "$exe" --extend checks/check_runs.tsv .lake/family | tee .lake/family-extended.log
 grep -Fx 'Checked 1926 batch keys including 32 fifth attacks' .lake/family-extended.log

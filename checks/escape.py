@@ -6,6 +6,7 @@
 
 from collections import Counter
 from pathlib import Path
+import re
 import sys
 
 import chess
@@ -104,6 +105,9 @@ def generate(folder):
     print(Counter(n+1 for _,n,_ in cases), "moves", sum(1 + len(list(moves(t))) for _, _, t in cases))
     dest = folder / "escape-proof"
     dest.mkdir(exist_ok=True)
+    for shard in dest.glob("*.lean"):
+        if re.fullmatch(r"(?:Batch)[0-9]+\.lean", shard.name):
+            shard.unlink()
     for i in range(0, len(cases), 36):
         k = i // 36
         export(cases[i:i + 36], dest / f"Batch{k}.lean", namespace=f"Batch{k}", generator="escape.py")

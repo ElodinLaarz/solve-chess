@@ -48,10 +48,12 @@ int collect(const Board &b) {
     size_t start = edges.size();
     int id = int(requests.size());
     int least = unit;
+    bool found = false;
     if (b.any([&](Move, const Board &q) {
             Mask f = fingerprint(q);
             if (fixed.contains(f)) return true;
             if (!balanced(q)) return false;
+            found = true;
             if (unit > 1 && q.check()) {
                 int count = 0;
                 q.any([&](Move, const Board &) { return ++count >= least; });
@@ -62,7 +64,7 @@ int collect(const Board &b) {
         edges.resize(start);
         return pos->second = covered;
     }
-    if (edges.size() == start && least == unit) return impossible;
+    if (!found) return impossible;
     requests.push_back({{}, least});
     return pos->second = id;
 }

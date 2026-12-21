@@ -66,6 +66,7 @@ def wins(folder):
     short = sorted(p for p, (_, n, _) in entries.items() if n < 6)
     deep = sorted(entries.keys() - set(short))
     export([entries[p] for p in short], folder / "family-cases.lean", "Family", "family.py")
+    (folder / "family-deep.lean").unlink(missing_ok=True)
     if deep:
         export([entries[p] for p in deep], folder / "family-deep.lean", "FamilyDeep", "family.py")
     # Search for cycles only at positions still needing a response.

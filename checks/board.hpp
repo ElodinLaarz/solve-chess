@@ -165,7 +165,8 @@ struct Board {
             destinations[bishop] = slide(enemy, all, 4, 8);
             destinations[rook] = slide(enemy, all, 0, 4);
             destinations[queen] = destinations[rook] | destinations[bishop];
-            destinations[king] = steps[enemy];
+            // A legal king move cannot give direct check. Discovered
+            // checks and castling bypass the destination filter.
             Mask candidates = (piece[queen] | piece[bishop] | piece[rook]) & side[turn] & aligned[enemy];
             while (candidates) {
                 Mask block = between[enemy][pop(candidates)] & all;
@@ -216,6 +217,7 @@ struct Board {
 // Same recurrence as Develop.rush. At depth one only mate
 // succeeds, so avoid generating quiet attacks at that depth.
 bool rush(const Board& board, int n, bool checks_only = false) {
+    if (n <= 0) return false;
     return board.any([&](Move, const Board& after) {
         bool replied = false;
         bool escapes = after.any([&](Move, const Board& child) {

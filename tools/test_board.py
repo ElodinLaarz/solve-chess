@@ -228,15 +228,13 @@ class Boards(unittest.TestCase):
             ("pawn-duel-reached", None, exchanges, None),
             ("duel-capture", None, capture, "Kxb2"),
             ("opening-start", None, [], None),
-            ("start-d-pawn", "4k3/8/8/8/8/8/3P4/4K3 w - - 0 1", [], None),
-            ("corner-draw", "k7/8/8/8/P7/8/8/4K3 b - - 0 1", [], "Kb8"),
-            ("pawn-duel", "4k3/3p4/8/8/8/8/3P4/4K3 w - - 0 1", [], None),
             ("pawn-adjacent", "4k3/4p3/8/8/8/8/3P4/4K3 w - - 0 1", [], None),
             ("pawn-two-one", "4k3/3p4/8/8/8/8/3PP3/4K3 w - - 0 1", [], None),
             ("pawn-four", "4k3/3pp3/8/8/8/8/3PP3/4K3 w - - 0 1", [], None),
             ("pawn-six", "4k3/2ppp3/8/8/8/8/2PPP3/4K3 w - - 0 1", [], None),
             ("pawn-start", pawns, [], None),
         ]:
+            self.assertNotIn(name, checked)
             checked.add(name)
             with self.subTest(name=name):
                 expected = (ROOT / path_for(name)).read_text(encoding="utf-8")
@@ -259,6 +257,7 @@ class Boards(unittest.TestCase):
         ]:
             path = path_for(name)
             if path.as_posix() in text or (ROOT / path).exists():
+                self.assertNotIn(name, checked)
                 checked.add(name)
                 with self.subTest(name=name):
                     expected = (ROOT / path).read_text(encoding="utf-8")

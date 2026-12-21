@@ -31,7 +31,7 @@ int block(const Board& b, int depth, int limit, std::string& trace) {
 }
 } // namespace
 
-int main() {
+int main() try {
     init();
     std::string row;
     while (std::getline(std::cin, row)) {
@@ -53,4 +53,10 @@ int main() {
         if (best == missing) throw std::runtime_error("No refutation found");
         std::cout << proof << '\n';
     }
+    if (std::cin.bad()) throw std::runtime_error("Cannot read input");
+    if (!std::cout.flush()) throw std::runtime_error("Cannot write output");
+    return 0;
+} catch (const std::exception &e) {
+    std::cerr << e.what() << '\n';
+    return 2;
 }

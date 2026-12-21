@@ -58,13 +58,13 @@ bool answer(const Board& b, int depth, const std::string& path) {
 }
 } // namespace
 
-int main(int argc, char** argv) {
+int main(int argc, char** argv) try {
     bool requests = argc == 4 && std::string(argv[3]) == "--requests";
     bool fifth = requests || (argc == 4 && std::string(argv[3]) == "--escapes");
     if (argc != 3 && !fifth) throw std::runtime_error("Usage: quiet DEPTH FILE [--escapes|--requests]");
     int depth = std::stoi(argv[1]);
     std::ifstream file(argv[2]);
-    if (depth < 1 || !file) throw std::runtime_error("Invalid depth or input file");
+    if (depth < 1 || std::to_string(depth) != argv[1] || !file) throw std::runtime_error("Invalid depth or input file");
     init();
     std::string row;
     int count = 0, wins = 0;
@@ -103,4 +103,9 @@ int main(int argc, char** argv) {
     if (!count || file.bad()) throw std::runtime_error("Missing exit rows");
     std::cerr << "Searched " << count << (fifth ? " attacks" : " exit pairs")
               << ", found " << wins << " candidates\n";
+    if (!std::cout.flush()) throw std::runtime_error("Cannot write output");
+    return 0;
+} catch (const std::exception &e) {
+    std::cerr << e.what() << '\n';
+    return 2;
 }

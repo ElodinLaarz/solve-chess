@@ -56,14 +56,16 @@ inline void load(const std::string &file) {
     std::string line, stage, who;
     int clock;
     while (std::getline(f, line)) {
-        std::istringstream in(line);
         if (!line.empty() && line.back() == '\r') line.pop_back();
+        std::istringstream in(line);
         if (!(in >> who >> stage >> clock) || who != "White" || clock < 0 ||
             (stage != "home" && stage != "exit" && stage != "guard") ||
             std::count(line.begin(), line.end(), '\t') != 3)
             throw std::runtime_error("Invalid input row " + line);
         std::string path = line.substr(line.rfind('\t') + 1);
         Row r{replay(in), clock, path};
+        if (stage == "home" && r.plies() != 2 && r.plies() != 4 && r.plies() != 6)
+            throw std::runtime_error("Invalid home stage " + line);
         if (stage == "home" && r.plies() <= 4) save(home, r);
         if (stage == "home" && r.plies() == 6) save(orig, r);
         if (stage == "guard") save(guard, r);
@@ -81,12 +83,16 @@ inline bool balanced(const Board &b) {
         net += price[i] *
                (std::popcount(b.piece[i] & b.side[black]) - std::popcount(b.piece[i] & b.side[white]));
     if (net < -1) return false;
-    if (net < 8 && b.any([&](Move m, const Board &q) {
+    // Capturing a queen and promoting to a queen gains at most 17.
+    if (net < 16 && b.any([&](Move m, const Board &q) {
             int cost = b.at(m.to);
             if (!cost && m.to == b.ep && b.at(m.from) == pawn) cost = pawn;
-            if (net - price[cost] >= -1) return false;
-            if (net - price[cost] + price[b.at(m.from)] < -1) return true;
-            return !q.any([&](Move n, const Board &) { return n.to == m.to; });
+            int after = net - price[cost] - (m.promote ? price[m.promote] - price[pawn] : 0);
+            if (after >= -1) return false;
+            return !q.any([&](Move n, const Board &) {
+                return n.to == m.to && after + price[q.at(m.to)] +
+                    (n.promote ? price[n.promote] - price[pawn] : 0) >= -1;
+            });
         }))
         return false;
     return !rush(b, 1);

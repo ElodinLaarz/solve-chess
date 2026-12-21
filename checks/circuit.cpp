@@ -12,12 +12,12 @@ bool repeated(const Board &b) {
 // A positive result either closes a circuit or covers all legal escapes.
 bool holds(const Board &b, int n, bool quiet = false) {
     if (repeated(b)) return true;
-    if (n == 0) return mate(b);
+    if (n == 0) return !b.any([](Move, const Board &) { return true; });
     past.push_back(key(b));
     bool escaped = b.any([&](Move, const Board &s) {
         return !s.any([&](Move, const Board &t) {
             return holds(t, n - 1, quiet && t.check());
-        }, !quiet || n == 1);
+        }, !quiet);
     });
     past.pop_back();
     // A stalemate also suffices when a non-check is allowed.
@@ -43,7 +43,7 @@ void collect(const Board &p, int n, bool quiet, const std::string &path) {
                 });
                 past.pop_back();
                 return true;
-            }, !allow || i == 1)) return;
+            }, !allow)) return;
         }
     }
     throw std::runtime_error("No defense after " + path);

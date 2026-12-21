@@ -21,8 +21,8 @@ bool sustain(const Board &b, int n) {
     bool hit = b.any([&](Move, const Board &q) {
         return !q.any([&](Move, const Board &p) { return !sustain(p, n - 1); });
     }, true);
-    if (hit) d.yes = n;
-    else d.no = n;
+    if (hit) d.yes = std::max(d.yes, n);
+    else d.no = std::min(d.no, n);
     return hit;
 }
 

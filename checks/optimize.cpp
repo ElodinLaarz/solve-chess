@@ -214,6 +214,7 @@ void finish() {
         bool back = r.b.any([&](Move m, const Board &q) {
             Row row = r.next(m, q);
             if (hit(home, row) || hit(exits, row)) return true;
+            if (home.contains(key(q)) || exits.contains(key(q))) return false;
             int cost = old.contains(key(q)) ? 0 : 100 + eval(m, q);
             if (cost < best && balanced(q)) {
                 best = cost;

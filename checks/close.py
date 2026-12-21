@@ -5,6 +5,7 @@
 """Rebuild an opening after closing some attacks with full-game defenses."""
 
 import csv
+import re
 from collections import Counter
 from pathlib import Path
 import sys
@@ -53,7 +54,18 @@ def replay(tree, pad):
 
 
 def export(certificates, path, namespace="Guard", generator="close.py"):
-    text = f"""import SolveChess.Reflect.FinishProof
+    # Reuse a proof only when all five generated fields match. Preserve
+    # the row order because the player uses it to break ties.
+    shared = {}
+    if namespace == "Guard":
+        data = Path(__file__).resolve().parents[1] / "SolveChess/Reflect/FinishData.lean"
+        for j, case in re.findall(r"def exit(\d+) : Case where\n(.*?)\n\n",
+                                  data.read_text(encoding="utf-8"), re.S):
+            fields = re.split(r"\n(?=  \w+ := )", case)
+            key = ",".join(x.split(" := ", 1)[1] for x in fields)
+            shared["".join(key.split())] = int(j)
+    dep = "FinishProof" if shared else "Finish"
+    text = f"""import SolveChess.Reflect.{dep}
 
 /-! # Branches exported by checks/{generator} -/
 
@@ -67,23 +79,33 @@ set_option maxRecDepth 36000
 
 """
     batches = []
+    reused = {}
     for start in range(0, len(certificates), 12):
         end = min(start + 12, len(certificates))
         for i in range(start, end):
-            text += block(i, certificates[i]) + "\n"
+            item = block(i, certificates[i])
+            key = item.split("⟨", 1)[1].rstrip()[:-1]
+            j = shared.get("".join(key.split()))
+            if j is not None:
+                reused[i] = j
+                item = f"def plan{i} : Case := exit{j}\n"
+            text += item + "\n"
         name = f"group{len(batches)}"
         batches.append(name)
         text += f"def {name} := [" + ", ".join(f"plan{i}" for i in range(start, end)) + "]\n\n"
         text += f"private theorem {name}_ok : {name}.all Case.check = true := by\n"
         singles = 0
         for i in range(start, end + 1):
-            if i < end and sum(1 for _ in moves(certificates[i][2])) <= 8:
+            if i < end and i not in reused and sum(1 for _ in moves(certificates[i][2])) <= 8:
                 singles += 1
                 continue
             if singles:
                 text += f"  iterate {singles}\n    apply one\n    · as_aux_lemma => decide +kernel\n"
                 singles = 0
-            if i < end:
+            if i in reused:
+                text += ("  apply one (List.all_eq_true.mp Finish.passed _ "
+                         f"(List.getElem_mem (l := cases) (n := {reused[i]}) (by decide)))\n")
+            elif i < end:
                 text += "  apply one\n  · refine (Bool.and_eq_true _ _).mpr ⟨?_, ?_⟩\n"
                 text += "    · as_aux_lemma => decide +kernel\n"
                 text += replay(certificates[i][2], "    ")

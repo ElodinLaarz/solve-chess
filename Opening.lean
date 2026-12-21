@@ -1,4 +1,5 @@
 import SolveChess.Wall.Bound
+import SolveChess.Minor
 import SolveChess.Perpetual.Search
 
 /-! Run with `lake exe opening DEPTH NODES [UCI ...]`. The node budget
@@ -123,7 +124,8 @@ def main (args : List String) : IO Unit := do
   let mut s := initialState
   let mut moves := []
   for u in path do
-    if s.halfMoveClock ≥ 150 || repetitionCount s ≥ 5 || Wall.region.contains s.position then
+    if s.halfMoveClock ≥ 150 || repetitionCount s ≥ 5 || Wall.region.contains s.position ||
+        decide (MinorMaterial s.position.board) then
       throw (IO.userError "The game has already ended.")
     let some m := (fastLegalMoves s.position).find? (fun m => uci m == u) |
       throw (IO.userError s!"Illegal move {u}")
@@ -131,8 +133,6 @@ def main (args : List String) : IO Unit := do
     moves := m :: moves
   if d == "--perpetual" then return ← emitPerpetual s moves.reverse budget
   let some depth := d.toNat? | throw usage
-  unless OpeningCertificate.once s do
-    throw (IO.userError "A repeated key requires a separate history check for a win.")
   let locked := Wall.region.contains s.position
   IO.println (if locked then "import SolveChess.Wall.Bound" else "import SolveChess.Forward")
   IO.println "open SolveChess SolveChess.Forward SolveChess.Square"
@@ -148,10 +148,11 @@ def main (args : List String) : IO Unit := do
     IO.println "#print axioms value"
     return
   let run := attempt s depth budget
-  if (← run .win .white "whiteWin").isSome then
-    return ← emitSolution .whiteWins path.isEmpty
-  if (← run .win .black "blackWin").isSome then
-    return ← emitSolution .blackWins path.isEmpty
+  if OpeningCertificate.once s then
+    if (← run .win .white "whiteWin").isSome then
+      return ← emitSolution .whiteWins path.isEmpty
+    if (← run .win .black "blackWin").isSome then
+      return ← emitSolution .blackWins path.isEmpty
   let w ← run .hold .white "againstWhite"
   let b ← run .hold .black "againstBlack"
   if let (some tw, some tb) := (w, b) then

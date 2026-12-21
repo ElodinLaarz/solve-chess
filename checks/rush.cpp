@@ -11,6 +11,9 @@ void counters(const std::string& file, bool exits) {
     std::string row;
     int count = 0, hits = 0;
     while (std::getline(input, row)) {
+        if (!row.empty() && row.back() == '\r') row.pop_back();
+        if (std::count(row.begin(), row.end(), '\t') != 3)
+            throw std::runtime_error("Expected four tab-separated columns");
         std::istringstream line(row);
         std::string side, stage;
         int clock;
@@ -219,6 +222,9 @@ int main(int argc, char** argv) try {
     std::string row;
     int count = 0, hits = 0;
     while (std::getline(input, row)) {
+        if (!row.empty() && row.back() == '\r') row.pop_back();
+        if (std::count(row.begin(), row.end(), '\t') != 3)
+            throw std::runtime_error("Expected four tab-separated columns");
         std::istringstream line(row);
         std::string side, stage;
         int clock;

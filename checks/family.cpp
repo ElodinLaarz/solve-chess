@@ -9,7 +9,11 @@ struct Position {
     unsigned books = 0;
     bool active = true;
     std::vector<int> supports = {};
-    bool fourth() const { return row.plies() == 8; }
+    bool root = false;
+    // Keep a separate paired witness even when a shorter home path
+    // supplies the lowest clock for the same key.
+    Row exitRow = {};
+    bool fourth() const { return books != 0; }
 };
 
 // One requirement per (Black-to-move key, actual clock). Each active
@@ -36,7 +40,8 @@ std::vector<Position> rows;
 std::vector<Requirement> needs;
 std::vector<Request> requests;
 std::unordered_map<Key, int, Hash> indexWhite, indexBlack;
-std::set<Key> safe, checking;
+std::map<Key, int> safe;
+std::set<Key> checking;
 
 void book(const std::string &path, unsigned source) {
     std::ifstream file(path);
@@ -60,7 +65,11 @@ void book(const std::string &path, unsigned source) {
         if (fresh) rows.push_back({r});
         auto &x = rows[it->second];
         if (r.tick < x.row.tick) x.row = r;
-        x.books |= source;
+        x.root |= r.plies() == 2;
+        if (stage == "exit") {
+            if (!x.fourth() || r.tick < x.exitRow.tick) x.exitRow = r;
+            x.books |= source;
+        }
     }
     if (!file.eof() || rows.empty()) throw std::runtime_error("Missing book " + path);
 }
@@ -86,19 +95,22 @@ void solvedCircuits(const std::string &path) {
     int n;
     while (std::getline(file, line)) {
         std::istringstream in(line);
-        if (!(in >> side >> kind >> n) || side != "White" || kind != "exit")
+        if (!(in >> side >> kind >> n) || side != "White" || kind != "exit" || n < 0 || n >= 150)
             throw std::runtime_error("Invalid circuit entry");
-        safe.insert(key(replay(in)));
+        auto b = replay(in);
+        if (b.turn != white) throw std::runtime_error("Wrong circuit turn");
+        auto [it, fresh] = safe.emplace(key(b), n);
+        if (!fresh) it->second = std::min(it->second, n);
     }
     if (!file.eof()) throw std::runtime_error("Missing circuits " + path);
 }
 
 void collect() {
-    for (auto &[k, r] : guard) safe.insert(k);
+    for (auto &[k, r] : guard) safe[k] = 0;
     for (int i = 0; i < int(rows.size()); ++i) {
         auto &x = rows[i];
         auto &r = x.row;
-        if (safe.contains(key(r.b))) {
+        if (auto it = safe.find(key(r.b)); it != safe.end() && it->second <= r.tick) {
             x.active = false;
             continue;
         }
@@ -109,8 +121,9 @@ void collect() {
             if (fresh) requests.push_back({p});
             auto &f = requests[it->second];
             if (x.fourth()) {
-                if (n < f.earliest) {
-                    f.earliest = n;
+                int witnessed = tick(x.exitRow.b, m, x.exitRow.tick);
+                if (witnessed < f.earliest) {
+                    f.earliest = witnessed;
                     f.parent = i;
                     f.move = m;
                 }
@@ -131,7 +144,12 @@ void collect() {
         f.open = f.parent >= 0;
         bool covered = checking.contains(key(f.board)) || f.board.any([&](Move m, const Board &q) {
             auto k = key(q);
-            if (safe.contains(k) || mate(q)) return true;
+            if (mate(q)) return true;
+            if (auto it = safe.find(k); it != safe.end()) {
+                if (!it->second) return true;
+                for (int j : f.times)
+                    if (it->second <= tick(f.board, m, needs[j].clock)) ++needs[j].ways;
+            }
             auto it = indexWhite.find(k);
             if (it == indexWhite.end()) return false;
             auto &x = rows[it->second];
@@ -159,7 +177,7 @@ bool removeUsers(int j) {
     for (auto [i, m] : needs[j].users) {
         auto &x = rows[i];
         if (!x.active) continue;
-        if (x.row.plies() == 2) return false;
+        if (x.root) return false;
         x.active = false;
         lost.push_back(i);
         for (int a : x.supports) --needs[a].ways;
@@ -187,7 +205,7 @@ bool drop(Request &f) {
 void write(const std::string &stem) {
     std::ofstream graph(stem + "-graph.tsv"), out(stem + "-open.tsv"), guards(stem + "-guard.txt");
     for (auto &x : rows)
-        if (x.active) graph << (x.fourth() ? "exit" : "home") << "\t" << x.row.tick << "\t" << x.row.path << "\n";
+        if (x.active) graph << (x.row.plies() == 8 ? "exit" : "home") << "\t" << x.row.tick << "\t" << x.row.path << "\n";
     for (auto &[k, r] : guard) guards << r.path << "\n";
     int other = 0, later = 0;
     for (auto &f : requests) {
@@ -207,7 +225,8 @@ void write(const std::string &stem) {
         for (int j : f.times)
             if (needs[j].clock == bound)
                 for (auto [i, m] : needs[j].users)
-                    if (rows[i].active && rows[i].fourth()) {
+                    if (rows[i].active && rows[i].fourth() &&
+                        tick(rows[i].exitRow.b, m, rows[i].exitRow.tick) == bound) {
                         parent = i;
                         move = m;
                     }
@@ -217,7 +236,7 @@ void write(const std::string &stem) {
             move = f.move;
             bound = f.earliest;
         } else if (bound > f.earliest) ++later;
-        out << bound << "\t" << rows[parent].row.path << " " << move.text() << "\n";
+        out << bound << "\t" << rows[parent].exitRow.path << " " << move.text() << "\n";
     }
     graph.close();
     out.close();

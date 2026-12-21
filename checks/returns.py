@@ -7,6 +7,8 @@
 from pathlib import Path
 import sys
 
+import chess
+
 from direct import key
 from lines import flip, split
 from overlap import after
@@ -26,11 +28,15 @@ def independent(file):
     rows, starts = {}, {}
     for path in file.read_text(encoding="utf-8-sig").splitlines():
         b = after(path)
+        if not b.move_stack or b.turn != chess.WHITE:
+            raise ValueError(f"Expected a defense with White to move at {path}")
         if len(b.move_stack) == 10:
             p = after(path.rsplit(" ", 1)[0])
             split(p)
             starts[key(p)] = p
         rows[key(b)] = b
+    if not rows or not starts:
+        raise ValueError("Missing independent defenses")
     table = dict.fromkeys(rows, 0)
     for b in rows.values():
         for move in b.generate_legal_moves():
@@ -57,22 +63,38 @@ def audit(folder, stem, solved):
     def source(suffix):
         return (folder / (stem + suffix)).read_text(encoding="utf-8-sig").splitlines()
 
-    table, proposed, helpers = {}, {}, []
-    for row in source("-revised.tsv") + source("-circuits.tsv") + source("-links.tsv"):
-        _, kind, clock, path = row.split("\t")
-        b = after(path)
-        if b.halfmove_clock != int(clock):
-            raise ValueError(f"Wrong clock at {path}")
-        if kind == "return":
-            proposed[key(b)] = b
-        else:
-            table[key(b)] = 0 if kind == "guard" else int(clock)
-            if kind == "helper":
-                helpers.append(b)
+    table, proposed, local = {}, {}, []
+    for suffix, allowed in (("-revised.tsv", {"exit"}), ("-circuits.tsv", {"exit"}),
+                            ("-links.tsv", {"local", "guard", "helper", "return"})):
+        for row in source(suffix):
+            side, kind, clock, path = row.split("\t")
+            b = after(path)
+            k = key(b)
+            if side != "White" or kind not in allowed or not path:
+                raise ValueError(f"Invalid row in {suffix} at {path}")
+            if b.turn != (kind != "return") or b.halfmove_clock != int(clock):
+                raise ValueError(f"Wrong turn or clock at {path}")
+            if k in table or k in proposed:
+                raise ValueError(f"Duplicate key at {path}")
+            if kind == "return":
+                proposed[k] = b
+            else:
+                table[k] = 0 if kind == "guard" else int(clock)
+                if kind != "exit":
+                    b.halfmove_clock = table[k]
+                    local.append((kind, b))
+
+    start = chess.Board()
+    for first in start.generate_legal_moves():
+        start.push(first)
+        start.push_uci("e7e5")
+        if table.get(key(start), 150) > start.halfmove_clock:
+            raise ValueError(f"Missing opening root after {first}")
+        start.pop()
+        start.pop()
     for b in proposed.values():
         if not reply(b, table):
             raise ValueError(f"Missing return at {b.fen()}")
-
     positions, left, original = {}, {}, {}
     previous, overlap = 0, 0
     for row in source("-after-threats.tsv"):
@@ -83,7 +105,7 @@ def audit(folder, stem, solved):
         a, b = positions[prefix]
         move = a.push_uci(last)
         k, n = key(a), a.halfmove_clock
-        if k in original or n != int(clock):
+        if a.turn != chess.BLACK or k in original or n != int(clock):
             raise ValueError(f"Duplicate key or changed clock at {path}")
         original[k] = n
         if k in proposed:
@@ -101,11 +123,12 @@ def audit(folder, stem, solved):
         a.pop()
     if proposed.keys() - original.keys():
         raise ValueError("Return outside the book")
-    for b in helpers:
+    for kind, b in local:
         for m in b.generate_legal_moves():
             b.push(m)
-            if original.get(key(b), 150) > b.halfmove_clock and not reply(b, table):
-                raise ValueError(f"Missing answer from a helper at {b.fen()}")
+            if b.is_checkmate() or (key(b) not in solved and
+                    original.get(key(b), 150) > b.halfmove_clock and not reply(b, table)):
+                raise ValueError(f"Missing answer from {kind} at {b.fen()}")
             b.pop()
     if previous:
         raise ValueError(f"{previous} repeated requests in {stem}")

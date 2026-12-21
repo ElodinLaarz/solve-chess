@@ -25,7 +25,7 @@ private def net (p : Position) : Int :=
 private def material (p : Position) : Bool :=
   decide (-1 ≤ net p) && (fastLegalMoves p).all fun m =>
     let q := applyMove p m
-    !Replay.mateB .white q && (!isCapture p m || decide (-1 ≤ net q) ||
+    !Replay.mateB .white q && ((!isCapture p m && m.promotion.isNone) || decide (-1 ≤ net q) ||
       (fastLegalMoves q).any fun d =>
         d.toSq == m.toSq && isCapture q d && decide (-1 ≤ net (applyMove q d)))
 

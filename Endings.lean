@@ -1620,7 +1620,7 @@ def main (args : List String) : IO Unit := do
   if let ["verify-duel", file] := args then return ← Endings.replayDuel file
   if let ["shrink-duel", file] := args then return ← Endings.replayDuel file true
   if args.isEmpty then
-    Endings.fail "Usage: lake exe endings Q [R ...] [--start \"4k3/8/8/8/8/8/3P4/4K3 w\"], or lake exe endings --from \"4k3/3p4/8/8/8/8/3P4/4K3 w\" [--limit N] [--win-for white | --hold-for black [--lazy]]. Upper case is White, lower case Black. Use duel for the pawn pair or --rows for a row dump. Add --export DIR to write the certificate of one start as Lean modules."
+    Endings.fail "Usage: lake exe endings Q [R ...] [--start \"4k3/8/8/8/8/8/3P4/4K3 w\"], or lake exe endings --from \"4k3/3p4/8/8/8/8/3P4/4K3 w\" [--limit N] [--win-for white | --hold-for black [--lazy]]. Upper case is White, lower case Black. Use duel or duel-full for the pawn pair and --rows for a row dump. Also accepts check-duel [--rows], verify-duel FILE and shrink-duel FILE. Add --export DIR to write the certificate of one start as Lean modules."
   let options ← match Endings.takeOptions args with
     | .ok found => pure found
     | .error message => throw (IO.userError message)

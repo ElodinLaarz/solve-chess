@@ -11,7 +11,7 @@ import sys
 
 import chess
 
-from develop import material
+from develop import material, recovers
 
 
 def exits(rows):
@@ -27,19 +27,6 @@ def exits(rows):
             yield board
 
 
-def recovers(board, square):
-    """Recount material after each legal recapture, including any promotion."""
-    if material(board) >= -1:
-        return True
-    for reply in board.generate_legal_captures(to_mask=chess.BB_SQUARES[square]):
-        board.push(reply)
-        ok = material(board) >= -1
-        board.pop()
-        if ok:
-            return True
-    return False
-
-
 def compare(rows, audit, require_material=True):
     count = moves = replies = 0
     for board, record in zip_longest(exits(rows), audit):
@@ -49,14 +36,14 @@ def compare(rows, audit, require_material=True):
             raise ValueError(f"Material deficit at {board.fen()}")
         expected = []
         for move in board.generate_legal_moves():
-            capture = board.is_capture(move)
+            capture = board.is_capture(move) or move.promotion is not None
             board.push(move)
             check = "+" if board.is_check() else ""
             n = board.legal_moves.count()
             if check and not n:
                 raise ValueError(f"Immediate mate at {board.fen()}")
             if require_material and capture and not recovers(board, move.to_square):
-                raise ValueError(f"Unanswered capture at {board.fen()}")
+                raise ValueError(f"Unanswered capture or promotion at {board.fen()}")
             expected.append(f"{move}{check}={n}")
             moves += 1
             replies += n

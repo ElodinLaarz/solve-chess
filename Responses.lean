@@ -27,7 +27,7 @@ private structure Branch where
 
 private def parseTree (paths : Array (List Move)) (line : List Move) (start : Nat) :
     Nat → IO Branch
-  | 0 => pure ⟨.mate, 0, [], start⟩
+  | 0 => throw (IO.userError "Tree exceeded its input length")
   | n+1 => do
     let mut i := start
     let mut edges := #[]
@@ -52,7 +52,8 @@ private def readPlans (file : String) : IO (List Finish.Case) := do
     let line := paths[i]
     let a :: jumpMove :: tail := line | throw (IO.userError "Short line")
     unless jumpMove == jump 4 && tail.length == 8 do throw (IO.userError "Invalid fifth reply")
-    let node ← parseTree paths line (i + 1) 5
+    -- Every recursive call consumes at least one further path.
+    let node ← parseTree paths line (i + 1) (paths.size - i)
     plans := plans.push (⟨a, tail, node.depth, node.hints, node.tree⟩ : Finish.Case)
     i := node.next
   if plans.isEmpty then throw (IO.userError "No plans")
@@ -332,6 +333,7 @@ def main (args : List String) : IO Unit := do
       repeat
         let line ← input.getLine
         if line.isEmpty then break
+        if line.trimAscii.isEmpty then continue
         play plans (line.trimAscii.toString.splitOn " ")
         output.flush
       return

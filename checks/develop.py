@@ -27,22 +27,30 @@ def material(board):
                * VALUE[kind] for kind in range(1, 6))
 
 
-def balanced(board):
-    """Allow a deficit of one pawn, including a capture and immediate recapture."""
-    net = material(board)
-    if net < -1:
-        return False
-    for attack in board.generate_legal_captures():
-        loss = VALUE[board.piece_type_at(attack.to_square) or 1]
-        if net - loss >= -1:
-            continue
-        cost = VALUE[board.piece_type_at(attack.from_square)]
-        if net - loss + cost < -1:
-            return False
-        board.push(attack)
-        recapture = any(board.generate_legal_captures(to_mask=chess.BB_SQUARES[attack.to_square]))
+def recovers(board, square):
+    """Recount material after each legal recapture, including any promotion."""
+    if material(board) >= -1:
+        return True
+    for reply in board.generate_legal_captures(to_mask=chess.BB_SQUARES[square]):
+        board.push(reply)
+        ok = material(board) >= -1
         board.pop()
-        if not recapture:
+        if ok:
+            return True
+    return False
+
+
+def balanced(board):
+    """Allow a one-pawn deficit after each capture or promotion and recapture."""
+    if material(board) < -1:
+        return False
+    for attack in board.generate_legal_moves():
+        if not attack.promotion and not board.is_capture(attack):
+            continue
+        board.push(attack)
+        ok = recovers(board, attack.to_square)
+        board.pop()
+        if not ok:
             return False
     return True
 

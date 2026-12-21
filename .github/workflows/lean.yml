@@ -198,6 +198,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/finish-tests"
           py="$RUNNER_TEMP/finish-tests/bin/python"
           "$py" -m pip install "chess==1.11.2"
+          "$py" checks/test_opening.py
           "$py" checks/develop.py > .lake/develop.tsv
           g++ -std=c++20 -O3 -Wall -Wextra -Werror checks/rush.cpp -o .lake/rush
           .lake/rush --solve-exits .lake/develop.tsv > .lake/solved.tsv
@@ -394,6 +395,7 @@ jobs:
           test "$(wc -l < .lake/shared-moves.tsv)" = 2838
       - name: Check and play the fifth-move counterattacks
         run: |
+          set -o pipefail
           py="$RUNNER_TEMP/finish-tests/bin/python"
           g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS checks/escape.cpp -o .lake/escape
           sort -u .lake/queen-revised.tsv .lake/queen-material-revised.tsv > .lake/pending-union.tsv

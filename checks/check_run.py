@@ -6,9 +6,9 @@
 
 from collections import Counter
 from pathlib import Path
+import re
 import sys
 
-import chess
 
 from circuit import exported, moves, render, replay
 from close import export, replay as split_proof
@@ -87,6 +87,9 @@ set_option maxRecDepth 60000
 
 def generate(source, dest):
     dest.mkdir(exist_ok=True)
+    for shard in dest.glob("*.lean"):
+        if re.fullmatch(r"(?:Run|Threat)[0-9]+\.lean", shard.name):
+            shard.unlink()
     stats, mirrored = Counter(), Counter()
     direct, reverse = {}, {}
     roots = set()
@@ -205,6 +208,9 @@ if __name__ == "__main__":
     if sys.argv[1] == "--deep":
         output = Path(sys.argv[2])
         output.mkdir(exist_ok=True)
+        for shard in output.glob("*.lean"):
+            if re.fullmatch(r"(?:Deep)[0-9]+\.lean", shard.name):
+                shard.unlink()
         deep_mates(output.parent, output)
     else:
         plans, output = map(Path, sys.argv[1:])

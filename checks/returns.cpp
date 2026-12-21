@@ -38,7 +38,8 @@ void prepare(const std::string &stem) {
         if (action == "use") continue;
         if (action == "add") {
             int n;
-            if (!(in >> n)) throw std::runtime_error("Expected clock");
+            if (!(in >> n) || std::count(line.begin(), line.end(), '\t') != 2)
+                throw std::runtime_error("Expected a timed addition");
             save(earlier, {replay(in), n, line.substr(line.rfind('\t') + 1)});
             continue;
         }
@@ -82,7 +83,8 @@ std::vector<Row> read(const std::string &fileName) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
         std::istringstream in(line);
         int n;
-        if (!(in >> n)) throw std::runtime_error("Missing clock");
+        if (!(in >> n) || n < 0 || n >= 150 || std::count(line.begin(), line.end(), '\t') != 1)
+            throw std::runtime_error("Expected clock and path separated by a tab");
         auto b = replay(in);
         if (b.turn != black || !requests.emplace(key(b), n).second)
             throw std::runtime_error("Bad request");

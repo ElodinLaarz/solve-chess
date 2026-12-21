@@ -83,6 +83,10 @@ struct Option {
     Mask covers;
     int index;
 };
+// The default reproduces the published minimum-key experiment.
+// Price every legal attack on a proposed target in branching mode.
+// Each retained source costs one outstanding defense request.
+bool branching = false;
 struct Choice {
     int count, score;
     Option pick;
@@ -101,7 +105,7 @@ struct Component {
         int i = std::countr_zero(mask);
         auto best = solve(mask & (mask - 1));
         ++best.count;
-        best.score += 25;
+        best.score += branching ? 1 : 25;
         best.pick = {bit(i), -1};
         for (auto op : byRow[i]) {
             if (std::popcount(mask & op.covers) < 2) continue;
@@ -109,7 +113,9 @@ struct Component {
             ++trial.count;
             trial.score += targets[op.index].score;
             trial.pick = op;
-            if (std::tie(trial.count, trial.score) < std::tie(best.count, best.score)) best = trial;
+            if (branching ? std::tie(trial.score, trial.count) < std::tie(best.score, best.count)
+                          : std::tie(trial.count, trial.score) < std::tie(best.count, best.score))
+                best = trial;
         }
         memo.emplace(mask, best);
         return best;
@@ -248,9 +254,10 @@ void relay() {
 } // namespace
 
 int main(int argc, char **argv) try {
+    branching = argc == 3 && std::string(argv[2]) == "--branching";
     bool full = argc == 3 && std::string(argv[2]) == "--all";
     bool mixed = argc == 3 && std::string(argv[2]) == "--relay";
-    if (argc != 2 && !full && !mixed) throw std::runtime_error("Usage: fold REQUESTS.tsv [--all|--relay]");
+    if (argc != 2 && !full && !mixed && !branching) throw std::runtime_error("Usage: fold REQUESTS.tsv [--all|--relay|--branching]");
     init();
     loadRequests(argv[1], mixed);
     if (mixed) relay();
@@ -258,6 +265,7 @@ int main(int argc, char **argv) try {
         collect(!full);
         components();
     }
+    if (!std::cout.flush()) throw std::runtime_error("Cannot write output");
 } catch (const std::exception &e) {
     std::cerr << e.what() << "\n";
     return 1;

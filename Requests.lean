@@ -1,6 +1,6 @@
 import SolveChess.Horizon.Requests
 import SolveChess.Horizon.Packing
-import SolveChess.Reflect.OpeningIO
+import SolveChess.Reflect.ContinuationIO
 import SolveChess.Reflect.FinishData
 import SolveChess.Reflect.FinishZone
 
@@ -159,19 +159,17 @@ private def protect (file : String) (attacker : Color) (tokens : List String) : 
       active := true
       continue
     let moves := fastLegalMoves s.position
-    let m ← if !active || s.position.sideToMove == attacker then do
+    if let some reason := ended s moves then return ← reportEnd played reason
+    let action ← if !active || s.position.sideToMove == attacker then do
         let some m := moves.find? (fun m => uci m == token) |
           throw (IO.userError s!"Illegal move {token}")
-        pure m
-      else do
-        let .move m := Protected.play g attacker s |
-          throw (IO.userError "The defense claims a draw")
-        unless moves.contains m do throw (IO.userError "Illegal protected reply")
-        unless token == "?" || token == uci m do
-          throw (IO.userError s!"Defense chose {uci m}, received {token}")
-        pure m
-    played := played.push (uci m)
-    s := stepState s m
+        pure (Action.move m)
+      else pure (Protected.play g attacker s)
+    match ← readAction s moves token action with
+    | .claimed reason => return ← reportEnd played reason
+    | .played m =>
+      played := played.push (uci m)
+      s := stepState s m
   unless active do throw (IO.userError "Mark the start of the defense with --")
   IO.println (String.intercalate " " played.toList)
 
