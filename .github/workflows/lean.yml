@@ -208,6 +208,10 @@ jobs:
         run: |
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then export KERNEL_JOBS=2; fi
           bash checks/threats.sh "$RUNNER_TEMP/continuation-tests/bin/python"
+      - name: Verify longer mates and conditional returns across several moves
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then export KERNEL_JOBS=2; fi
+          bash checks/bridges.sh "$RUNNER_TEMP/continuation-tests/bin/python"
 
   cage:
     runs-on: ubuntu-latest
@@ -503,6 +507,7 @@ jobs:
           .lake/build/bin/cage --scan .lake/loops/remaining.tsv | grep -Fx 'Matched 0 of 156806 requests'
           .lake/build/bin/cage --scan .lake/reuse/remaining.tsv | grep -Fx 'Matched 0 of 966811 requests'
           bash checks/threats.sh "$py" .lake/reuse/remaining.tsv
+          bash checks/bridges.sh "$py" .lake/threats/full/remaining.tsv
       - name: Publish the outstanding paired requests and their clocks
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -537,6 +542,13 @@ jobs:
         with:
           name: threat-requests
           path: .lake/threats/full/remaining.tsv
+          if-no-files-found: error
+      - name: Publish the remaining requests after longer mates and returns
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bridge-requests
+          path: .lake/bridges/full/remaining.tsv
           if-no-files-found: error
       - name: Replay all fifth-move proofs in the kernel
         if: github.event_name == 'workflow_dispatch'

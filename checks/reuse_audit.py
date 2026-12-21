@@ -67,12 +67,25 @@ def closed(table):
 
 def audit(source, plan, remaining):
     rows = source.read_text(encoding="utf-8-sig").splitlines()
-    kept, grants, holds, replies, known = {}, {}, {}, {}, {}
+    kept, grants, holds, known = {}, {}, {}, {}
+    replies, intermediate = [], {}
     seen, removed = set(), set()
     stats = Counter()
-    root = None
+    root = branch = None
     for hint in plan.read_text(encoding="utf-8-sig").splitlines():
         kind, token, *tail = hint.split()
+        if kind == "via":
+            steps = [token, *tail]
+            if branch is None or len(steps) % 2:
+                raise ValueError("Expected a continuation in move pairs after a reply")
+            q = branch
+            for a, d in zip(steps[::2], steps[1::2]):
+                p = move(q, a)
+                store(intermediate, p)
+                q = move(p, d)
+                replies.append(q)
+            continue
+        branch = None
         if kind == "line":
             if root is None:
                 raise ValueError("Missing start")
@@ -93,8 +106,10 @@ def audit(source, plan, remaining):
         other = split(b)
         if b.turn or b.halfmove_clock != int(clock) or key(b) in known:
             raise ValueError(f"Invalid row {i}")
-        known[key(b)] = b
         stats["repeated"] += b.is_repetition(2) or other.is_repetition(2)
+        # Keep only the endpoint after both histories and clocks were checked.
+        b = b.copy(stack=False)
+        known[key(b)] = b
         if kind == "keep" and not tail:
             store(kept, b)
             continue
@@ -111,7 +126,8 @@ def audit(source, plan, remaining):
         elif kind == "grant" and not tail:
             store(grants, b)
         elif kind == "reply" and len(tail) == 1:
-            replies[i] = move(b, tail[0])
+            branch = move(b, tail[0])
+            replies.append(branch)
         else:
             raise ValueError(f"Bad hint {hint}")
 
@@ -121,13 +137,13 @@ def audit(source, plan, remaining):
         rights = provider.castling_rights != b.castling_rights
         ep = key(b)[-1] != key(provider)[-1]
         stats["both" if rights and ep else "rights" if rights else "ep"] += 1
-    for q in replies.values():
+    for q in replies:
         for a in q.legal_moves:
             stats["attacks"] += 1
             p = move(q, a.uci())
             if p.is_checkmate():
                 raise ValueError("Allowed mate")
-            if key(p) not in holds and not meets(known, p):
+            if key(p) not in holds and not meets(known, p) and not meets(intermediate, p):
                 borrow(kept, p)
                 stats["indirect"] += 1
     expected = [line for i, line in enumerate(rows) if i not in removed]

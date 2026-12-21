@@ -1612,6 +1612,22 @@ further, look for attacks that can end in another checked tree
 instead of requiring a fresh mate proof in every branch. Test the
 opponent's full reply list and the clock before any reset.
 
+#### Can a longer line reach another defense?
+
+**Yes. The [longer search](checks/bridges.md) leaves 959,683
+requests.** It first settles 12 more pairs by forcing mate within
+21 plies, including the first move. That leaves 966,759. The
+next step derives 7,076 answers from retained requests. A single
+return can run through several intermediate positions or join a
+second return. Every opposing move at every intermediate position
+needs a continuation.
+
+These reductions keep every opening choice fixed. A useful next
+test is to search for forced losses among the retained requests.
+Even one such proof would rule out defending this entire list.
+It would identify an earlier choice to reconsider while leaving
+the value of the initial position open.
+
 #### Can we switch between opening books?
 
 **Yes. Combining the books and checking returns left 212,664 requests before sharing fifth replies.**

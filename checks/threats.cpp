@@ -126,7 +126,50 @@ std::string search(size_t i, const Board &b) {
     throw std::runtime_error("Unable to record proof for row " + std::to_string(i));
 }
 
-void run() {
+// Shorten every continuation independently. Playing the first move of
+// a longer proof at every visit could let the opponent claim a draw.
+void force(const Board &b, int depth, Path &path, std::vector<Path> &lines) {
+    for (int n = 1; n <= depth; ++n) {
+        Move chosen{};
+        int best = -1;
+        b.any([&](Move d, const Board &q) {
+            int count = 0;
+            bool escaped = q.any([&](Move, const Board &p) {
+                ++count;
+                return (best >= 0 && count >= best) || n == 1 || !rush(p,n-1,true);
+            });
+            if (!escaped && (count || q.check())) {
+                best = count;
+                chosen = d;
+            }
+            return best == 0;
+        },true);
+        if (best < 0) continue;
+        Board q = b;
+        q.apply(chosen);
+        path.push_back(chosen);
+        if (!best) lines.push_back(path);
+        q.any([&](Move a, const Board &r) {
+            path.push_back(a);
+            force(r,n-1,path,lines);
+            path.pop_back();
+            return false;
+        });
+        path.pop_back();
+        return;
+    }
+    throw std::runtime_error("Missing mating line");
+}
+
+std::string checkingMate(size_t i, const Board &b) {
+    if (!rush(b,11,true)) return {};
+    Path path;
+    std::vector<Path> lines;
+    force(b,11,path,lines);
+    return proof(i,b,lines);
+}
+
+void run(bool deep) {
     for (;;) {
         size_t i = cursor++;
         if (i >= rows.size()) return;
@@ -135,14 +178,15 @@ void run() {
         if (!(in >> clock) || clock < 0) throw std::runtime_error("Invalid clock");
         Board b = replay(in);
         if (b.turn != black) throw std::runtime_error("Expected Black to move");
-        plans[i] = search(i,b);
+        plans[i] = deep ? checkingMate(i,b) : search(i,b);
         if (!plans[i].empty()) ++hits;
     }
 }
 }
 
 int main(int argc, char **argv) try {
-    if (argc != 3) throw std::runtime_error("Usage: threats INPUT JOBS");
+    if (argc != 3 && !(argc == 4 && std::string(argv[3]) == "--checks"))
+        throw std::runtime_error("Usage: threats INPUT JOBS [--checks]");
     init();
     std::ifstream file(argv[1]);
     std::string row;
@@ -152,7 +196,7 @@ int main(int argc, char **argv) try {
     if (n < 1 || n > 64 || std::to_string(n) != argv[2]) throw std::runtime_error("Invalid worker count");
     plans.resize(rows.size());
     std::vector<std::future<void>> workers;
-    for (int i = 0; i < n; ++i) workers.push_back(std::async(std::launch::async,run));
+    for (int i = 0; i < n; ++i) workers.push_back(std::async(std::launch::async,run,argc == 4));
     for (auto &t : workers) t.get();
     for (const auto &s : plans) std::cout << s;
     if (!std::cout) throw std::runtime_error("Incomplete plans");

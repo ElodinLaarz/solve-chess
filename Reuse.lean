@@ -38,10 +38,21 @@ def main (args : List String) : IO Unit := do
   let mut holds : Index := {}
   let mut replies := #[]
   let mut root : Option Entry := none
+  let mut branch : Option Entry := none
   let mut independent := 0
   let mut transfers := 0
   for line in ← IO.FS.lines plan do
     let kind :: index :: tail := line.splitOn " " | throw (IO.userError "Expected hint")
+    if kind == "via" then
+      let some q := branch | throw (IO.userError "Missing reply")
+      let mut e := q
+      for word in index :: tail do
+        let child ← play e word
+        if e.position.sideToMove == .black then replies := replies.push (e,child)
+        e := child
+      unless e.position.sideToMove == .white do throw (IO.userError "Unpaired continuation")
+      continue
+    branch := none
     if kind == "line" then
       let some r := root | throw (IO.userError "Missing hold")
       let mut e := r
@@ -76,7 +87,10 @@ def main (args : List String) : IO Unit := do
     | "grant", [] =>
       grants := add grants e
       transfers := transfers + 1
-    | "reply", [word] => replies := replies.push (e, ← play e word)
+    | "reply", [word] =>
+      let q ← play e word
+      branch := some q
+      replies := replies.push (e,q)
     | _, _ => throw (IO.userError s!"Invalid hint {line}")
     removed := removed.insert i
     changed := changed.push e

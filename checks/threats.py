@@ -38,11 +38,12 @@ def attack{i} : Attack :=
     return "\n".join(chunks)
 
 
-def build(source, plan, folder):
-    n, m = export(source, plan, folder, quiet=4)
+def build(source, plan, folder, checks=False):
+    n, m = export(source, plan, folder, quiet=0 if checks else 4)
+    sample = collection([0, 2], [0, 2]) if checks else collection([0, 9, 21], [0, 4])
     (folder / "All.lean").write_text(collection(range(n), range(m)), encoding="utf-8", newline="\n")
-    (folder / "Sample.lean").write_text(collection([0, 9, 21], [0, 4]), encoding="utf-8", newline="\n")
+    (folder / "Sample.lean").write_text(sample, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":
-    build(*map(Path, sys.argv[1:]))
+    build(*map(Path, sys.argv[1:4]), checks=sys.argv[4:] == ["--checks"])

@@ -58,6 +58,13 @@ orders, leaving **966,771**. A shared strategy for each color forces
 mate within 13 plies on 29 pairs. The other 11 have full-game
 defenses that can revisit earlier positions.
 
+**[Can a longer line reach another defense?](checks/bridges.md)**
+We proved 12 more forced wins in both opening orders, with deadlines
+of up to 21 plies. Another 7,076 requests can use defenses for
+retained positions after one or more replies. That leaves **959,683**
+requests for the fixed opening. Whether all of them can be defended
+is unknown.
+
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the
 opening fixed, we found ten forced mates, 22 more independent defenses and

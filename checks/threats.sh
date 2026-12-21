@@ -53,9 +53,4 @@ else
     sources=("$src"/Pair{0,9,21}.lean "$src"/Win{0,4}.lean)
     cp "$src/Sample.lean" "$src/Collection.lean"
 fi
-printf '%s\n' "${sources[@]}" | xargs -P "${KERNEL_JOBS:-1}" -n 1 bash -c '
-    lake env lean -j1 -M2450 -DwarningAsError=true -R "$(dirname "$1")" -o "${1%.lean}.olean" "$1"
-' _
-export LEAN_PATH="$src${LEAN_PATH:+:$LEAN_PATH}"
-lake env lean -j1 -M2450 -DwarningAsError=true -R "$src" -o "$src/Collection.olean" "$src/Collection.lean"
-lake env lean -j1 -M2450 -DwarningAsError=true checks/Threats.lean
+bash checks/players.sh "$src" "${sources[@]}"

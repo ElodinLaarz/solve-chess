@@ -98,6 +98,8 @@ class Boards(unittest.TestCase):
             ("threat-quiet-split", None, "e2e3 e7e5 e3e4 e8e7 b1c3 f7f5 f1b5 e7f7 d1h5 f7f6 b5c4 d8e8".split(), "h5e8"),
             ("threat-loop", None, "e2e3 e7e5 d1g4 b8c6 e1e2 d8f6 g4g7 f8b4 g7f7 f6f7 d2d4".split(), "f7c4"),
             ("threat-loop-split", None, "e2e3 e7e6 e3e4 d8g5 b1c3 e8e7 d1f3 g5g2 f1b5 g2f2 f3f2 d7d5".split(), "f2c5"),
+            ("long-check", None, "e2e3 e7e5 d1g4 b8c6 e1e2 d8f6 g4b4 f8b4 e2d3 f6d8 f1e2".split(), "e5e4"),
+            ("long-check-split", None, "e2e3 e7e6 e3e4 d8g5 b1c3 e8e7 d1f3 g5b5 f1b5 e7d6 f3d1 f8e7".split(), "e4e5"),
             ("loop-direct", None, loop, "Qc1+"),
             ("loop-split", None, "e3 c6 e4 Qa5 Nc3 d6 Bc4 Bg4 Qxg4 c5".split(), "Qc8+"),
             ("loop-first", None, first, "Qd1"),
