@@ -68,6 +68,13 @@ fi
 printf '%s\n' "${sources[@]}" | xargs -P "${KERNEL_JOBS:-1}" -n 1 bash -c '
     lake env lean -j1 -M2450 -DwarningAsError=true -R "$(dirname "$1")" -o "${1%.lean}.olean" "$1"
 ' _
-export LEAN_PATH="$src${LEAN_PATH:+:$LEAN_PATH}"
-lake env lean -j1 -M2450 -DwarningAsError=true -R "$src" -o "$src/Combined.olean" "$src/Combined.lean"
-lake env lean -j1 -M2450 -DwarningAsError=true checks/Converge.lean
+(
+    export LEAN_PATH="$src${LEAN_PATH:+:$LEAN_PATH}"
+    lake env lean -j1 -M2450 -DwarningAsError=true -R "$src" -o "$src/Combined.olean" "$src/Combined.lean"
+    lake env lean -j1 -M2450 -DwarningAsError=true checks/Converge.lean
+)
+if [[ $# == 2 ]]; then
+    bash checks/choices.sh "$py" "$src" "$dir/full/remaining.tsv"
+else
+    bash checks/choices.sh "$py" "$src"
+fi

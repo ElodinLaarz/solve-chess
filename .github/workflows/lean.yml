@@ -234,7 +234,7 @@ jobs:
           "$py" -m pip install "chess==1.11.2"
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then export KERNEL_JOBS=2; fi
           bash checks/guided.sh "$py"
-      - name: Check the repeated defense and the fifteen routes to a common target
+      - name: Check repetition and shared targets with up to three surviving replies
         run: KERNEL_JOBS=2 bash checks/converge.sh "$RUNNER_TEMP/guided-tests/bin/python"
 
   cage:
@@ -533,7 +533,7 @@ jobs:
           bash checks/threats.sh "$py" .lake/reuse/remaining.tsv
           bash checks/bridges.sh "$py" .lake/threats/full/remaining.tsv
           bash checks/guided.sh "$py" .lake/bridges/full/remaining.tsv
-      - name: Verify all groups against their individual targets in the kernel
+      - name: Verify all groups against their shared targets in the kernel
         if: github.event_name == 'workflow_dispatch'
         run: KERNEL_JOBS=2 bash checks/converge.sh "$RUNNER_TEMP/finish-tests/bin/python" .lake/guided/full/remaining.tsv
       - name: Publish the outstanding paired requests and their clocks
@@ -591,6 +591,13 @@ jobs:
         with:
           name: converged-requests
           path: .lake/converge/full/remaining.tsv
+          if-no-files-found: error
+      - name: Publish requests after checks with several surviving replies
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: choice-requests
+          path: .lake/choices/full/remaining.tsv
           if-no-files-found: error
       - name: Replay all fifth-move proofs in the kernel
         if: github.event_name == 'workflow_dispatch'

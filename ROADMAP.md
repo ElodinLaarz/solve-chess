@@ -1653,7 +1653,7 @@ avoided by that change separately from the ones proved here.
 #### Can checks force different lines back together?
 
 **Yes. The [shared continuations](checks/converge.md) leave
-958,907 requests.** Two pairs have wins within 23 plies. In a
+958,862 requests.** Two pairs have wins within 23 plies. In a
 third pair, a defender can repeat checks or mate if the opposing
 king deviates. All three defenses work independently.
 
@@ -1665,11 +1665,15 @@ group has 15 pairs reaching one key at two different clocks.
 The earlier clock covers both. Within the group the opponent can
 preserve the game value by interposing a queen at the final check.
 
-A useful next test is to let the check have two surviving replies.
-Count both destinations against the starts they replace. If one
-of the new positions is lost, the proposed reduction may have
-committed the defender to a bad check. Try a different check or
-retain the original request.
+Allowing up to three surviving replies reduces a further 128 pairs
+to 83 targets. A check with two replies can save work even if
+no other check has exactly those two replies. Each destination
+can be shared with a different group of starts.
+
+We still need full-game defenses at all 673 targets. A useful
+next test is to search the most shared targets for a forced win
+by the opponent. A loss there would refute the proposed route.
+Try a different check or retain the original request in that case.
 
 #### Can we switch between opening books?
 

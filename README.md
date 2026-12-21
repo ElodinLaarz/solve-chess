@@ -73,9 +73,9 @@ and keep the original queen. Whether that wins is open.
 
 **[Can checks force different lines back together?](checks/converge.md)**
 Two more forced wins and a repeating defense settle three pairs.
-Another 1,316 requests reduce to 590 new ones, leaving **958,907**.
-In the largest group, one defense at clock one would cover 15
-opening pairs.
+Grouping checks with up to three surviving replies reduces another
+1,444 requests to 673 new ones, leaving **958,862**. In one group,
+a single defense at clock one would cover 15 opening pairs.
 
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the

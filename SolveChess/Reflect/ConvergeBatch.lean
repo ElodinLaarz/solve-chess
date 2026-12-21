@@ -1,9 +1,9 @@
 import SolveChess.Reflect.Sixth
 
-/-! # Checking several forced lines against a single new request
+/-! # Checking several forced lines against shared requests
 
 A request gives both move orders. Every branch contains a local table
-with one permitted external key. A solution for all the targets can be
+with its group's permitted external keys. A defense for the targets can be
 merged with every checked table, giving one defense for the whole batch.
 -/
 
@@ -41,16 +41,16 @@ def Branch.rows (b : Branch) : Table :=
 
 def blank : Defense := ⟨fun _ => 150, fun _ _ _ => rfl, fun _ => .inl (Nat.le_refl _)⟩
 
-def Branch.check (x : Request) (b : Branch) : Bool :=
+def Branch.check (xs : List Request) (b : Branch) : Bool :=
   b.root.check && okMove b.root.entry.position b.reply &&
     okMove (endOf b.root.other).position (move b.reply) &&
-    Responses.check blank b.rows (Table.ofList [x.entry])
+    Responses.check blank b.rows (Table.ofList (xs.map Request.entry))
 
 structure Group where
-  target : Request
+  goals : List Request
   branches : List Branch
 
-def Group.check (g : Group) := g.target.check && g.branches.all (Branch.check g.target)
+def Group.check (g : Group) := g.goals.all Request.check && g.branches.all (Branch.check g.goals)
 
 structure Verified where
   group : Group

@@ -27,14 +27,16 @@ theorem both {d : Defense} (paid : answers d.bound (targets verified) = true)
 #guard_msgs in #print axioms QueenBlock.sufficient
 
 def sameExample : Bool :=
-  let req := group0.target
   let rs := group0.branches
   let xs := QueenBlock.lines
-  req.clock == 1 && req.direct == (QueenBlock.queenCheck Square.f3).direct.start ++
-    [(QueenBlock.queenCheck Square.f3).checkMove, (QueenBlock.queenCheck Square.f3).block] &&
-    rs.length == 15 && xs.length == 15 && (rs.zip xs).all fun (b, r) =>
-      b.root.direct == r.direct.start && b.root.other == r.other.start &&
-        b.reply == r.checkMove
+  match group0.goals with
+  | [req] =>
+    req.clock == 1 && req.direct == (QueenBlock.queenCheck Square.f3).direct.start ++
+      [(QueenBlock.queenCheck Square.f3).checkMove, (QueenBlock.queenCheck Square.f3).block] &&
+      rs.length == 15 && xs.length == 15 && (rs.zip xs).all fun (b, r) =>
+        b.root.direct == r.direct.start && b.root.other == r.other.start &&
+          b.reply == r.checkMove
+  | _ => false
 
 /-- info: true -/
 #guard_msgs in #eval sameExample

@@ -3,17 +3,17 @@
 The [previous search](guided.md) left 959,636 Black turns in the
 direct opening, each paired with a White turn in the other opening.
 We kept the opening moves fixed and looked for checks that leave
-only one reply without a known mate.
+few replies without a known mate.
 
 | Step | Old requests removed | New requests added | Outstanding |
 | --- | ---: | ---: | ---: |
 | Two wins and a repeating defense | 3 | 0 | 959,633 |
-| Several lines reach the same position | 1,316 | 590 | **958,907** |
+| One surviving reply per check | 1,316 | 590 | 958,907 |
+| Up to three surviving replies | 128 | 83 | **958,862** |
 
-The first three defenses are playable now. The other **726** net
-removals are conditional. Each of the 590 new positions still needs
-a full-game defense. We do not know whether all these positions are
-defensible. None of the 590 keys was on the input list.
+The first three defenses are playable now. The other **771** net
+removals are conditional. Each of the 673 new positions still needs
+a full-game defense. We do not know whether all are defensible.
 
 ## Fifteen routes to one position
 
@@ -129,11 +129,58 @@ opposing moves, including visits to shared prefixes. The full
 file comparison and counts are executable checks. The individual
 certificates and their composition are separate Lean proofs.
 
+## When the opponent has several replies
+
+Two checks can share one destination even when their other replies
+differ. We count a destination once at the earliest clock for any
+route reaching it. A group saves work only if it replaces more
+starts than it adds destinations.
+
+The exploratory search considered checks with up to four remaining
+replies. It discarded positions with poor material or short tactical
+threats, then repeatedly removed checks that needed a destination
+no other start could reach. For groups with at most 16 destinations
+it tried subsets, counting each start once if a check could cover
+all its replies within the subset. This was a heuristic search.
+Larger groups and other defensive moves may also save work.
+
+The [saved hints](choices.tsv) give only each clock, starting history
+and proposed checking move. To verify the result, the [replay](choices.py)
+generates every legal response. Four allow mate in one. Of the 128
+checks, 24 leave one reply, 89 leave two and 15 leave three. Together
+they give 247 visits to 83 distinct destinations. Their clocks are
+zero (23), one (49), two (9) and four (2). Even the checks with one
+reply can help when that reply is also available after another check.
+
+The [assembly test](Choices.lean) joins the 32 new groups to the
+earlier 590. Lean checks the branches and combines both players
+under the assumption of a defense at the shared targets. A separate
+count checks that the 1,444 source keys and 673 target keys are all
+distinct. The two replays check the unchanged rows of the large file.
+
+### Can people work on the targets independently?
+
+Yes. [Converge.individual](../SolveChess/Reflect/ConvergePlay.lean)
+proves that a common defense bound exists exactly when each target
+admits a non-losing strategy in **either** recorded move order.
+One target can use Black in the direct line, another White in the
+reflected line. The strategies can depend on the actual histories.
+The test replays both prefixes for each target, checks that no key
+repeats within either history and excludes a target already lost
+by checkmate.
+
+The reverse implication uses the exact winning clock threshold.
+If it exceeded the requested clock, the attacker would win at both
+histories, contradicting that target's defense. The threshold is
+defined by an exhaustive search. This establishes existence and
+leaves the task of finding efficient players open.
+
 ## Reproduce
 
 The small run checks the three independent pairs and the 15 routes
-above. It tests two damaged plans, one missing a mating reply and
-one with a genuine but too-late arrival. To repeat the search on the
+above, plus all 32 groups with multiple targets. Three damaged plans
+omit a mating reply, use a genuine but too-late arrival or omit one
+of three required targets. To repeat the search on the
 [previous output](guided.md#reproduce), pass its file as a second
 argument. With `KERNEL_JOBS` set the full run also compiles all 59
 modules for the 590 groups and checks their [assembly](Converge.lean).
@@ -143,6 +190,7 @@ uv run --with chess==1.11.2 bash checks/converge.sh python
 KERNEL_JOBS=2 uv run --with chess==1.11.2 bash checks/converge.sh python .lake/guided/full/remaining.tsv
 ```
 
-The manual workflow publishes `.lake/converge/full/remaining.tsv` as
-`converged-requests`. Each row gives the halfmove clock and direct
+The manual workflow publishes the intermediate file as
+`converged-requests` and `.lake/choices/full/remaining.tsv` as
+`choice-requests`. Each row gives the halfmove clock and direct
 opening history.

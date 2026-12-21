@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["chess==1.11.2"]
 # ///
-"""Export a separate checked table for each route to a common target."""
+"""Export one checked table per route with only its group's targets."""
 
 from pathlib import Path
 import sys
@@ -64,29 +64,35 @@ def proof(name, sizes):
             continue
         code += ["  · unfold Branch.check", "    apply (Bool.and_eq_true _ _).mpr",
                  "    refine ⟨by decide +kernel, ?_⟩", "    unfold Responses.check"]
-        for _ in range(n // 6):
-            code += ["    apply splitRows 6", "    · as_aux_lemma => decide +kernel"]
+        # Large tables cost more per lookup, even when few moves are legal.
+        batch = 3 if n >= 42 else 6
+        for _ in range(n // batch):
+            code += [f"    apply splitRows {batch}", "    · as_aux_lemma => decide +kernel"]
         code.append("    as_aux_lemma => decide +kernel")
     return "\n".join(code)
 
 
-def export(folder):
+def export(folder, multiple=False):
     rows = (folder / "ext.tsv").read_text(encoding="utf-8-sig").splitlines()
-    groups = {}
+    groups = []
+    retained = set()
     routes = {}
     for hint in (folder / "plan.txt").read_text(encoding="utf-8-sig").splitlines():
         tag, arg, *tail = hint.split()
         if tag == "keep":
             goal = int(arg)
-            if goal in groups:
+            if goal in retained:
                 raise ValueError("Duplicate target")
-            groups[goal] = []
+            retained.add(goal)
+            if not groups or groups[-1][1]:
+                groups.append(([], []))
+            groups[-1][0].append(goal)
         elif tag == "reply":
             i = int(arg)
             reply, = tail
             if i in routes:
                 raise ValueError("Repeated source")
-            groups[goal].append(i)
+            groups[-1][1].append(i)
             paths = {(reply,)}
             routes[i] = reply, paths
         elif tag == "via":
@@ -97,10 +103,10 @@ def export(folder):
             raise ValueError("Unexpected hint")
 
     chunks, names = [], []
-    ns = "SolveChess.Reflect.Split.Develop.Converge.Batch"
-    for j, (goal, sources) in enumerate(groups.items()):
-        if len(sources) < 2:
-            raise ValueError("Expected multiple routes to a target")
+    ns = "SolveChess.Reflect.Split.Develop.Converge." + ("Choices" if multiple else "Batch")
+    for j, (goals, sources) in enumerate(groups):
+        if len(sources) <= len(goals) or (not multiple and len(goals) != 1):
+            raise ValueError("Expected more sources than targets")
         if j % 10 == 0:
             chunks.append(["import SolveChess.Reflect.ConvergeBatch", f"namespace {ns}",
                            "open Square", "set_option Elab.async false",
@@ -109,26 +115,30 @@ def export(folder):
         names.append(name)
         clean = [(rows[i], routes[i][0], unique_paths(rows[i], routes[i][1])) for i in sources]
         body = ",\n   ".join(branch(*args) for args in clean)
+        targets = ",\n    ".join(request(rows[i]) for i in goals)
         test = proof(name, [len(paths) for _, _, paths in clean])
         if "splitRows" in test and SPLIT not in chunks[-1]:
             chunks[-1].append(SPLIT)
         chunks[-1].append(f"""
 def {name} : Group :=
-  ⟨{request(rows[goal])},
+  ⟨[{targets}],
   [{body}]⟩
 
 theorem pass{j} : {name}.check = true := {test}""")
     imports = []
     for j, chunk in enumerate(chunks):
-        name = f"Routes{j}"
+        name = f"Choices{j}" if multiple else f"Routes{j}"
         imports.append(f"import {name}")
         (folder / f"{name}.lean").write_text("\n".join([*chunk, f"\nend {ns}\n"]),
                                               encoding="utf-8", newline="\n")
     members = ",\n  ".join(f"⟨{name}, pass{j}⟩" for j, name in enumerate(names))
     data = "\n".join([*imports, f"\nnamespace {ns}", f"def verified : List Verified :=\n  [{members}]",
                         f"end {ns}\n"])
-    (folder / "Combined.lean").write_text(data, encoding="utf-8", newline="\n")
-    (folder / "Collection.lean").write_text(collection(range(3), range(2)), encoding="utf-8", newline="\n")
+    if multiple:
+        (folder / "Multiple.lean").write_text(data, encoding="utf-8", newline="\n")
+    else:
+        (folder / "Combined.lean").write_text(data, encoding="utf-8", newline="\n")
+        (folder / "Collection.lean").write_text(collection(range(3), range(2)), encoding="utf-8", newline="\n")
     group = "group" if len(groups) == 1 else "groups"
     module = "module" if len(chunks) == 1 else "modules"
     print(f"Exported {len(routes)} sources in {len(groups)} {group} across {len(chunks)} {module}")
