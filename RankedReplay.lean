@@ -1,5 +1,5 @@
 import SolveChess.Reflect.CheckIO
-import SolveChess.Reflect.Guided
+import SolveChess.Reflect.EntryClock
 
 /-! Reconstruct mating plans directly from the leaves used by the defense
     checker. Recheck the stronger conditions for winning and play the first
@@ -59,7 +59,9 @@ private def play (c : Color) (r : Bounds.Lower) (line : List Move) (n : Nat) : B
   | _, _ => false
 
 def main (args : List String) : IO Unit := do
-  let [file, input] := args | throw (IO.userError "Usage: rankedReplay TURNS_CLOCK_LINE PATHS")
+  let clocks := args.head? == some "--entry-clocks"
+  let [file, input] := (if clocks then args.drop 1 else args) |
+    throw (IO.userError "Usage: rankedReplay [--entry-clocks] TURNS_CLOCK_LINE PATHS")
   let starts ← IO.FS.lines file
   let mut paths : Array (List (List Move)) := Array.replicate starts.size []
   let mut current := starts.size
@@ -80,8 +82,16 @@ def main (args : List String) : IO Unit := do
   for row in starts, leaves in paths do
     xs := (← replay row leaves) :: xs
   let book := Threats.prepare xs
+  let mut reset := 0
   for x in xs do
     let n := 2*x.plan.depth + 1
     unless play .black book.score x.plan.direct n && play .white (book.score ∘ pos) x.plan.split n do
       throw (IO.userError "Player failed at start")
+    if clocks then
+      if EntryClock.resets x.plan.direct && EntryClock.resets x.plan.split then
+        reset := reset + 1
+      else unless EntryClock.claimable x.plan.direct && EntryClock.claimable x.plan.split do
+        throw (IO.userError "Could not classify both entry moves")
+  if clocks then
+    IO.println s!"Reset in both orders at {reset} pairs, claim from clock 98 at {xs.length-reset}"
   IO.println s!"Played {xs.length} pairs with {book.byKey.size} ranked keys"

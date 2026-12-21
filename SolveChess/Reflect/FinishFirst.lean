@@ -78,18 +78,26 @@ private theorem flipTurn {p q : Position} (side : p.sideToMove = .white)
   have h : q.sideToMove.opponent = .white := (congrArg PositionKey.sideToMove eq).trans side
   simpa using congrArg Color.opponent h
 
+/-- Both histories are legal through the move entering the attack. -/
+theorem entryFacts {x : Case} {g : Strategy .black} {h : Strategy .white}
+    (ok : x.check = true) (win : ForcesBy .black g (endOf x.direct) n)
+    (mirror : ForcesBy .white h (endOf x.split) n) :
+    LegalLine initialState x.direct ∧ (endOf x.direct).position.sideToMove = .white ∧
+    LegalLine initialState x.split ∧ (endOf x.split).position.sideToMove = .black := by
+  simp only [Case.check, Case.paths, Bool.and_eq_true, sameKey_iff, beq_iff_eq] at ok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨a, b⟩, sa⟩, sb⟩, _⟩, _⟩, eq⟩, turn⟩, _⟩ := ok
+  exact ⟨path (Queen.fast_prefix a) sa win, turn, path (Queen.fast_prefix b) sb mirror,
+    flipTurn turn eq⟩
+
 /-- Every checked attack gives a playable win before the defender has
     picked a response. The first move counts toward the deadline. -/
 theorem enterChecked {x : Case} {g : Strategy .black} {h : Strategy .white}
     (ok : x.check = true) (win : ForcesBy .black g (endOf x.direct) n)
     (mirror : ForcesBy .white h (endOf x.split) n) :
     Starts x.direct .black g n ∧ Starts x.split .white h n := by
-  simp only [Case.check, Case.paths, Bool.and_eq_true, sameKey_iff, beq_iff_eq] at ok
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨a, b⟩, sa⟩, sb⟩, _⟩, _⟩, eq⟩, turn⟩, _⟩ := ok
-  exact ⟨earlier (by simp [Case.direct, directLine, before]) (path (Queen.fast_prefix a) sa win)
-      turn win,
-    earlier (by simp [Case.split, splitLine, after]) (path (Queen.fast_prefix b) sb mirror)
-      (flipTurn turn eq) mirror⟩
+  obtain ⟨left, first, right, second⟩ := entryFacts ok win mirror
+  exact ⟨earlier (by simp [Case.direct, directLine, before]) left first win,
+    earlier (by simp [Case.split, splitLine, after]) right second mirror⟩
 
 theorem attack {x : Case} (mem : x ∈ plans) :
     Starts x.direct .black x.black (2*x.depth) ∧ Starts x.split .white x.white (2*x.depth) :=

@@ -38,7 +38,8 @@ import SolveChess.Horizon.CounterPlay
 import SolveChess.Horizon.Packing
 import SolveChess.Perpetual
 import SolveChess.Perpetual.Search
-import SolveChess.Contact.Criterion
+import SolveChess.Contact.Window
+import SolveChess.Reflect.EntryClock
 import SolveChess.Contact.Refute
 import SolveChess.Contact.Fallback
 import SolveChess.Contact.MateTwo
@@ -170,6 +171,8 @@ tournament procedures):
 - `SolveChess.Shelter.Cuts` checks continuations after changing defenses.
 - `SolveChess.Shelter.Result` verifies both fourth-move bounds in a separate build.
 - `SolveChess.Contact.Necessary` forces any opening win to survive a capture.
+- `SolveChess.Contact.Window` proves how much history to keep after any pawn move or capture.
+- `SolveChess.Reflect.EntryClock` transfers mate deadlines across clock resets.
 - `SolveChess.Contact.Criterion` characterizes when the defense has a non-losing continuation.
 - `SolveChess.Contact.Refute` checks attacks against whole families of defenses.
 - `SolveChess.Contact.Choice` and `Counter` test the knight defense in separate builds.
