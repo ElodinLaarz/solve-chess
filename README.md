@@ -103,6 +103,13 @@ promotion at a cost of 39 more pairs. The revised book leaves
 **939,683**. Every pair admits a move that prevents promotion
 on the next turn. Whether each admits a full defense is open.
 
+**[How many moves without check can a win require?](checks/nets.md)**
+With that book fixed, we found wins in both move orders for 16
+pairs. The mate deadlines range from 15 to 31 plies. This leaves
+**939,667** pairs. On one pair,
+every winning strategy has a line with at least four moves without
+check, even if we remove the mate deadline.
+
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the
 opening fixed, we found ten forced mates, 22 more independent defenses and

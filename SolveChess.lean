@@ -152,6 +152,7 @@ tournament procedures):
 - `SolveChess.Reflect.ConvergeData` finds a value-preserving queen block in fifteen pairs.
 - `SolveChess.Reflect.ConvergePlay` combines defenses when several routes reach one position.
 - `SolveChess.Reflect.Allowance` rules out short wins with a limited number of non-checks.
+- `SolveChess.Reflect.AllowanceLoop` uses repeated positions to rule out restricted wins at any deadline.
 - `SolveChess.Reflect.Rejoin` uses a defense in either opening order at each request.
 - `SolveChess.Reflect.Compel` forces non-checks even against a player seeking a draw.
 - `SolveChess.Reflect.InterceptPlay` characterizes when a chosen reply works in both games.

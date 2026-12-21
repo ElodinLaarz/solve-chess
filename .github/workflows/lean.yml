@@ -236,6 +236,8 @@ jobs:
           bash checks/guided.sh "$py"
       - name: Check repetition and shared targets with up to three surviving replies
         run: KERNEL_JOBS=2 bash checks/converge.sh "$RUNNER_TEMP/guided-tests/bin/python"
+      - name: Replay the longer mates and check the cyclic defenses against restricted wins
+        run: KERNEL_JOBS=2 bash checks/nets.sh "$RUNNER_TEMP/guided-tests/bin/python"
 
   allowance:
     runs-on: ubuntu-latest
@@ -574,6 +576,9 @@ jobs:
       - name: Verify the fixed opening first and then intercept the promotion
         if: github.event_name == 'workflow_dispatch'
         run: bash checks/intercept.sh "$RUNNER_TEMP/finish-tests/bin/python" .lake/compel/full
+      - name: Match the longer mates to the intercepted book
+        if: github.event_name == 'workflow_dispatch'
+        run: bash checks/nets.sh "$RUNNER_TEMP/finish-tests/bin/python" .lake/intercept/final.tsv .lake/compel/full/pool.txt
       - name: Publish the outstanding paired requests and their clocks
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -676,6 +681,15 @@ jobs:
             .lake/intercept/book.plan
             .lake/intercept/final.tsv
             .lake/intercept/impact.tsv
+          if-no-files-found: error
+      - name: Publish the longer mating paths and the remaining requests
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: net-requests
+          path: |
+            .lake/nets/full/paths.txt
+            .lake/nets/full/remaining.tsv
           if-no-files-found: error
       - name: Replay all fifth-move proofs in the kernel
         if: github.event_name == 'workflow_dispatch'
