@@ -149,6 +149,8 @@ tournament procedures):
 - `SolveChess.Reflect.SixthData` proves exact choices at two pairs in a separate build.
 - `SolveChess.Reflect.Guided` turns shared mating scores into full-game defenses at every clock.
 - `SolveChess.Reflect.PromotionPair` proves that a remaining opening pair permits promotion after every reply.
+- `SolveChess.Reflect.ConvergeData` finds a value-preserving queen block in fifteen pairs.
+- `SolveChess.Reflect.ConvergePlay` combines defenses when several routes reach one position.
 - `SolveChess.Perpetual` proves draws where leaving a region allows immediate mate.
 - `SolveChess.Perpetual.Search` discovers forced cycles and checks the recorded moves.
 - `SolveChess.Perpetual.Knights` solves a live 32-piece position in a separate build.

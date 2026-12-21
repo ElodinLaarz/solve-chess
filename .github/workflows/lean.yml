@@ -215,7 +215,7 @@ jobs:
 
   guided:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 240 || 45 }}
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 240 || 65 }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -234,6 +234,8 @@ jobs:
           "$py" -m pip install "chess==1.11.2"
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then export KERNEL_JOBS=2; fi
           bash checks/guided.sh "$py"
+      - name: Check the repeated defense and the fifteen routes to a common target
+        run: KERNEL_JOBS=2 bash checks/converge.sh "$RUNNER_TEMP/guided-tests/bin/python"
 
   cage:
     runs-on: ubuntu-latest
@@ -258,7 +260,7 @@ jobs:
 
   finish:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 240 || 120 }}
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 360 || 120 }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -531,6 +533,9 @@ jobs:
           bash checks/threats.sh "$py" .lake/reuse/remaining.tsv
           bash checks/bridges.sh "$py" .lake/threats/full/remaining.tsv
           bash checks/guided.sh "$py" .lake/bridges/full/remaining.tsv
+      - name: Verify all groups against their individual targets in the kernel
+        if: github.event_name == 'workflow_dispatch'
+        run: KERNEL_JOBS=2 bash checks/converge.sh "$RUNNER_TEMP/finish-tests/bin/python" .lake/guided/full/remaining.tsv
       - name: Publish the outstanding paired requests and their clocks
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -579,6 +584,13 @@ jobs:
         with:
           name: guided-requests
           path: .lake/guided/full/remaining.tsv
+          if-no-files-found: error
+      - name: Publish requests after the shared continuations
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: converged-requests
+          path: .lake/converge/full/remaining.tsv
           if-no-files-found: error
       - name: Replay all fifth-move proofs in the kernel
         if: github.event_name == 'workflow_dispatch'
