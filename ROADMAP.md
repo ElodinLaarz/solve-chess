@@ -33,7 +33,7 @@ Keep testing those same rules against replies from the real opening.
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
 | Perpetual check | Keep a live game drawn against all replies | [A 32-piece draw with two forced checks](#can-a-perpetual-force-a-draw-with-all-32-pieces). The route to it requires cooperation |
-| Opening replay | Cover all 20 first moves with shared defenses | [937,175 pairs still need a full-game defense](#can-checks-bring-play-back-into-the-book). Either move order suffices for each pair |
+| Opening replay | Cover all 20 first moves with shared defenses | [927,653 pairs still need a full-game defense](#what-if-several-routes-reach-the-same-position). Either move order suffices for each pair |
 | Coverage | Exhibit a compact proof that includes the opening and survives every required reply | **Open. This is the main gap.** |
 | Delivery | Name the result, run the strategies and independently check their guarantees | Open |
 
@@ -1862,6 +1862,27 @@ force this within 17 plies on some line. Start with the shared
 request, where a single defense would cover both pawn orders.
 Check every reply to any proposed moves, looking for a return
 to the book or a verified perpetual.
+
+#### What if several routes reach the same position?
+
+**[Changing whole groups of replies and proving 56 more wins left
+927,653 pairs](checks/redirect.md).** A position can remain reachable
+even if we change one of the moves leading to it. In a small example,
+changing one move adds three requests. Changing both saves 35.
+
+In the full opening, changing fifth replies avoids 15,840 old
+requests and introduces 6,374 new ones. We replayed every attack,
+then held the opening fixed and proved 56 wins among the new
+requests in both orders. Six use the same three-ply plan. Lean
+proves it works on any reachable arrival at the same key with
+clock zero, even though the first move does not reset the clock.
+
+**Next, look for groups that share a defense after the first
+check.** Group the remaining requests by the legal replies to
+the check. Test whether a single continuation works across
+different boards at their actual clocks. Count any uncovered
+replies as new requests and compare the total against keeping
+the original group.
 
 #### Can we switch between opening books?
 

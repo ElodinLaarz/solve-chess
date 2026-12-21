@@ -263,6 +263,8 @@ jobs:
         run: bash checks/chains.sh "$RUNNER_TEMP/branch-tests/bin/python"
       - name: Check both prescribed moves and 66 wins with eight scripts in both histories
         run: bash checks/follow_up.sh "$RUNNER_TEMP/branch-tests/bin/python"
+      - name: Check two routes to a shared position and replay 56 more opening wins
+        run: bash checks/redirect.sh "$RUNNER_TEMP/branch-tests/bin/python"
 
   allowance:
     runs-on: ubuntu-latest

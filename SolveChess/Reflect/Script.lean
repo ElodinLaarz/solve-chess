@@ -197,6 +197,59 @@ private theorem copy (ok : check c n s x = true)
         exact pass.1.2
     exact ih pass low clock (u.pos ▸ move) (u.step move)
 
+/-- A verified script can start after a different sequence of moves.
+    Only counts since the last clock reset matter. The first move
+    of the script may leave the clock running. -/
+theorem atWindow (ok : check c n s x = true) (side : s.position.sideToMove = c)
+    (old : ReachableState s) (reach : ReachableState t)
+    (key : positionKey s.position = positionKey t.position)
+    (clock : s.halfMoveClock = t.halfMoveClock)
+    (counts : ∀ k, (Contact.window s).history.count k = (Contact.window t).history.count k) :
+    Ongoing t ∧ ForcesBy c (player c x t.history.length) t (2*n-1) := by
+  have live := (sound ok side).1
+  have before : IsLegalMove s.position x.choice := by
+    cases n with
+    | zero => contradiction
+    | succ =>
+      simp only [check, Bool.and_eq_true, move_ok] at ok
+      exact ok.1.2
+  have after := (isLegalMove_iff_of_positionKey_eq key _).mp before
+  have left := Contact.window_same old
+  have right := Contact.window_same reach
+  have reps : repetitionCount s = repetitionCount t := by
+    rw [left.reps, right.reps]
+    change (Contact.window s).history.count (positionKey s.position) =
+      (Contact.window t).history.count (positionKey t.position)
+    rw [key, counts]
+  have middle : Contact.SameGame (stepState (Contact.window s) x.choice)
+      (stepState (Contact.window t) x.choice) := by
+    have board : s.position.board = t.position.board := congrArg PositionKey.board key
+    refine ⟨applyMove_eq_of_positionKey_eq key _, ?_, ?_⟩
+    · simp only [stepState, Contact.window, Frozen.reset_eq, isPawnMove, board, clock]
+    · intro k _
+      have equal : applyMove (Contact.window s).position x.choice =
+          applyMove (Contact.window t).position x.choice := applyMove_eq_of_positionKey_eq key _
+      simp only [stepState, List.count_cons, equal, counts]
+  have same := ((left.step before).trans middle).trans (right.step after).symm
+  exact sound (copy ok (reps ▸ live.repetitionCount_lt) (clock ▸ live.halfMoveClock_lt)
+    after same) ((congrArg PositionKey.sideToMove key).symm.trans side)
+
+private theorem singleton (reach : ReachableState s) (zero : s.halfMoveClock = 0) :
+    (Contact.window s).history = [positionKey s.position] := by
+  unfold Contact.window
+  rw [zero]
+  cases reach <;> rfl
+
+/-- At clock zero the position key alone fixes the relevant history. -/
+theorem atZero (ok : check c n s x = true) (side : s.position.sideToMove = c)
+    (old : ReachableState s) (zero : s.halfMoveClock = 0)
+    (reach : ReachableState t) (now : t.halfMoveClock = 0)
+    (key : positionKey s.position = positionKey t.position) :
+    Ongoing t ∧ ForcesBy c (player c x t.history.length) t (2*n-1) := by
+  apply atWindow ok side old reach key (zero.trans now.symm)
+  intro k
+  rw [singleton old zero, singleton reach now, key]
+
 /-- The first reset lets the same script start at any live arrival.
     This applies even when the full history and move number change. -/
 theorem reuse (ok : check c n s x = true) (side : s.position.sideToMove = c)
