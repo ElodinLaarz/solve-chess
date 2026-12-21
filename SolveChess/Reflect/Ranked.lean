@@ -23,7 +23,7 @@ def rows : Nat → Position → Tree → List (Position × Nat)
       let q := applyMove p a
       (q, 100 - (2*n+1)) :: rows n (applyMove q d) child
 
-private theorem rootRow (n : Nat) (p : Position) (t : Tree) :
+theorem rootRow (n : Nat) (p : Position) (t : Tree) :
     ∃ v, (p, v) ∈ rows n p t ∧ 100 - 2*n ≤ v := by
   cases n <;> cases t <;> simp [rows]
   left
@@ -50,7 +50,7 @@ theorem stored (mem : (p, v) ∈ xs) : v ≤ score xs p := by
       simp [score, lookup, Nat.le_max_left]
     exact Nat.le_trans (ih hit) (Nat.le_max_right _ _)
 
-private theorem found (yes : 0 < score xs p) :
+theorem found (yes : 0 < score xs p) :
     ∃ q, (q, score xs p) ∈ xs ∧ positionKey q = positionKey p := by
   induction xs with
   | nil => exact (Nat.lt_irrefl 0 yes).elim

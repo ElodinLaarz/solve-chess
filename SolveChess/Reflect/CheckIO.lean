@@ -1,3 +1,4 @@
+import SolveChess.Reflect.MoveIO
 import SolveChess.Reflect.CheckRun
 import SolveChess.Reflect.CircuitResult
 import SolveChess.Reflect.OpeningIO
@@ -13,22 +14,24 @@ namespace SolveChess.Reflect.Split.Develop.CheckIO
 
 open Bounds Horizon OpeningIO
 
-/-- Decode UCI notation. Legality is checked against the actual position. -/
-def readMove (s : String) : IO Move := do
-  let a :: b :: c :: d :: rest := s.toList | throw (IO.userError "Short move")
-  let coord (base ch : Char) : IO (Fin 8) := do
-    if h : base ≤ ch ∧ ch.toNat - base.toNat < 8 then return ⟨_, h.2⟩
-    throw (IO.userError s!"Bad coordinate in {s}")
-  let promotion ← match rest with
-    | [] => pure none
-    | ['q'] => pure (some PromotionPiece.queen)
-    | ['r'] => pure (some PromotionPiece.rook)
-    | ['b'] => pure (some PromotionPiece.bishop)
-    | ['n'] => pure (some PromotionPiece.knight)
-    | _ => throw (IO.userError s!"Bad promotion in {s}")
-  return ⟨⟨← coord 'a' a, ← coord '1' b⟩, ⟨← coord 'a' c, ← coord '1' d⟩, promotion⟩
+/-- Replay both opening orders at the requested clock. A bound that
+    covers all histories also works after a repeated position. This
+    check alone gives no freshness or reachability guarantee. -/
+def pairedRequest (clock path : String) : IO Entry := do
+  let words := path.splitOn " "
+  let first :: jumpMove :: tail ← words.mapM CheckIO.readMove | throw (IO.userError "Short line")
+  let direct := directLine 4 first tail
+  let other := splitLine 4 first tail
+  let s := endOf direct
+  let t := endOf other
+  unless jumpMove == jump 4 && Queen.legalFast initialState direct &&
+      Queen.legalFast initialState other && clock.toNat? == some s.halfMoveClock &&
+      t.halfMoveClock == s.halfMoveClock &&
+      sameKey (positionKey (Reflect.pos t.position)) (positionKey s.position) do
+    throw (IO.userError s!"Unpaired request at {path}")
+  return ⟨{s.position with board := s.position.board.pack}, s.halfMoveClock⟩
 
-private def parse {α : Type} (fork : List (Move × Move × α) → α)
+def parse {α : Type} (fork : List (Move × Move × α) → α)
     (tip : String → Option α) : Nat → List String → IO (α × List String)
   | 0, _ => throw (IO.userError "Tree too deep")
   | _+1, [] => throw (IO.userError "Missing branch")

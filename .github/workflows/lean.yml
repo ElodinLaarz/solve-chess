@@ -181,9 +181,110 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         run: .lake/rush 10 .lake/develop.tsv --sustain 2
 
+  continuations:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 180 || 45 }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: false
+          build: true
+          build-args: sixth reuse SolveChess.Examples SolveChess.Reflect.QuietSixth SolveChess.Reflect.Cage --wfail
+      - name: Check cyclic defenses and ranked counterattacks
+        run: |
+          python3 -m venv "$RUNNER_TEMP/continuation-tests"
+          py="$RUNNER_TEMP/continuation-tests/bin/python"
+          "$py" -m pip install "chess==1.11.2"
+          bash checks/loops.sh "$py"
+          bash checks/sixth.sh "$py"
+      - name: Check transfers and replay the independent defenses in both move orders
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then export KERNEL_JOBS=2; fi
+          bash checks/reuse.sh "$RUNNER_TEMP/continuation-tests/bin/python"
+      - name: Assemble full-game defenses and mating strategies from threats
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then export KERNEL_JOBS=2; fi
+          bash checks/threats.sh "$RUNNER_TEMP/continuation-tests/bin/python"
+      - name: Verify longer mates and conditional returns across several moves
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then export KERNEL_JOBS=2; fi
+          bash checks/bridges.sh "$RUNNER_TEMP/continuation-tests/bin/python"
+
+  guided:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 240 || 65 }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: false
+          build: true
+          build-args: reuse SolveChess.Reflect.Guided SolveChess.Reflect.PromotionPair --wfail
+      - name: Check every promotion after every legal defense
+        run: lake env lean -DwarningAsError=true checks/Promotion.lean
+      - name: Reconstruct the guided mating trees and test both pairs of players
+        run: |
+          python3 -m venv "$RUNNER_TEMP/guided-tests"
+          py="$RUNNER_TEMP/guided-tests/bin/python"
+          "$py" -m pip install "chess==1.11.2"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then export KERNEL_JOBS=2; fi
+          bash checks/guided.sh "$py"
+      - name: Check repetition and shared targets with up to three surviving replies
+        run: KERNEL_JOBS=2 bash checks/converge.sh "$RUNNER_TEMP/guided-tests/bin/python"
+
+  allowance:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 200 || 60 }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: false
+          build: true
+          build-args: allowance reuse SolveChess.Reflect.Marked SolveChess.Reflect.Guided --wfail
+      - name: Check wins and defensive replies under different limits on non-checks
+        run: |
+          python3 -m venv "$RUNNER_TEMP/allowance-tests"
+          py="$RUNNER_TEMP/allowance-tests/bin/python"
+          "$py" -m pip install "chess==1.11.2"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then export FULL_ALLOWANCE=1; fi
+          KERNEL_JOBS=2 bash checks/allowance.sh "$py"
+      - name: Check two returns, a perpetual and all twenty first moves
+        run: bash checks/rejoin.sh "$RUNNER_TEMP/allowance-tests/bin/python"
+      - name: Check the forced non-checks and replay an expanded book
+        run: bash checks/compel.sh "$RUNNER_TEMP/allowance-tests/bin/python"
+
+  cage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: false
+          build: true
+          build-args: cage SolveChess.Perpetual.Search --wfail
+      - name: Verify queen defenses in both opening orders
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cage-tests"
+          py="$RUNNER_TEMP/cage-tests/bin/python"
+          "$py" -m pip install "chess==1.11.2"
+          depth=sample
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then depth=full; fi
+          bash checks/cage.sh "$py" "$depth"
+
   finish:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 240 || 120 }}
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 360 || 120 }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -445,12 +546,121 @@ jobs:
       - name: Combine opening replies and replay the remaining histories
         if: github.event_name == 'workflow_dispatch'
         run: bash checks/family.sh "$RUNNER_TEMP/finish-tests/bin/python"
+      - name: Replay each reduction on the complete request list
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          py="$RUNNER_TEMP/finish-tests/bin/python"
+          bash checks/loops.sh "$py" .lake/fold-final.tsv
+          bash checks/sixth.sh "$py" .lake/loops/remaining.tsv
+          bash checks/reuse.sh "$py" .lake/sixth/remaining.tsv
+          lake build cage --wfail
+          .lake/build/bin/cage --scan .lake/loops/remaining.tsv | grep -Fx 'Matched 0 of 156806 requests'
+          .lake/build/bin/cage --scan .lake/reuse/remaining.tsv | grep -Fx 'Matched 0 of 966811 requests'
+          bash checks/threats.sh "$py" .lake/reuse/remaining.tsv
+          bash checks/bridges.sh "$py" .lake/threats/full/remaining.tsv
+          bash checks/guided.sh "$py" .lake/bridges/full/remaining.tsv
+      - name: Verify all groups against their shared targets in the kernel
+        if: github.event_name == 'workflow_dispatch'
+        run: KERNEL_JOBS=2 bash checks/converge.sh "$RUNNER_TEMP/finish-tests/bin/python" .lake/guided/full/remaining.tsv
+      - name: Match the five wins to the remaining requests
+        if: github.event_name == 'workflow_dispatch'
+        run: KERNEL_JOBS=2 bash checks/allowance.sh "$RUNNER_TEMP/finish-tests/bin/python" .lake/choices/full/remaining.tsv
+      - name: Replay returns and check one book directly from the opening
+        if: github.event_name == 'workflow_dispatch'
+        run: bash checks/rejoin.sh "$RUNNER_TEMP/finish-tests/bin/python" .lake
+      - name: Check the shared target and all first moves with the expanded book
+        if: github.event_name == 'workflow_dispatch'
+        run: bash checks/compel.sh "$RUNNER_TEMP/finish-tests/bin/python" .lake/rejoin/full
       - name: Publish the outstanding paired requests and their clocks
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: paired-requests
           path: .lake/fold-final.tsv
+          if-no-files-found: error
+      - name: Publish the requests left after the four independent defenses
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: remaining-requests
+          path: .lake/loops/remaining.tsv
+          if-no-files-found: error
+      - name: Publish the remaining positions with Black to move in the direct opening
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sixth-requests
+          path: .lake/sixth/remaining.tsv
+          if-no-files-found: error
+      - name: Publish the requests still needed after transfers
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: reuse-requests
+          path: .lake/reuse/remaining.tsv
+          if-no-files-found: error
+      - name: Publish the requests left after checking mating threats
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: threat-requests
+          path: .lake/threats/full/remaining.tsv
+          if-no-files-found: error
+      - name: Publish the remaining requests after longer mates and returns
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bridge-requests
+          path: .lake/bridges/full/remaining.tsv
+          if-no-files-found: error
+      - name: Publish the remaining requests after the guided mates
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: guided-requests
+          path: .lake/guided/full/remaining.tsv
+          if-no-files-found: error
+      - name: Publish requests after the shared continuations
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: converged-requests
+          path: .lake/converge/full/remaining.tsv
+          if-no-files-found: error
+      - name: Publish requests after checks with several surviving replies
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: choice-requests
+          path: .lake/choices/full/remaining.tsv
+          if-no-files-found: error
+      - name: Publish requests after the five wins with one non-check
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: allowance-requests
+          path: .lake/allowance/full/once.tsv
+          if-no-files-found: error
+      - name: Publish the conditional returns and the direct opening certificate
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: rejoined-requests
+          path: |
+            .lake/rejoin/full/plan.txt
+            .lake/rejoin/full/remaining.tsv
+            .lake/rejoin/full/one.plan
+            .lake/rejoin/full/one.tsv
+          if-no-files-found: error
+      - name: Publish the expanded opening plan and its requests
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: expanded-requests
+          path: |
+            .lake/compel/full/book.plan
+            .lake/compel/full/remaining.tsv
+            .lake/compel/full/impact.tsv
           if-no-files-found: error
       - name: Replay all fifth-move proofs in the kernel
         if: github.event_name == 'workflow_dispatch'

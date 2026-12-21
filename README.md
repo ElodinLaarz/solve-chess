@@ -28,9 +28,73 @@ for the whole game remains open.
 
 **[Can fifth replies share a continuation?](ROADMAP.md#can-fifth-replies-share-a-continuation)**
 The combined book leaves 212,664 requests for a defense. Sharing
-replies and reusing answers leaves **156,810**. Some now require
-covering every opposing move. Finding a full-game defense for all
-of them would settle the opening as a draw.
+replies and reusing answers leaves 156,810. [Four new defenses](checks/loops.md)
+bring that to **156,806** without changing the book. Some requests require
+covering every opposing move. Finding a full-game defense for all of
+them would settle the opening as a draw.
+
+**[What is left after every sixth attack?](checks/sixth.md)**
+Expanding the 46,340 White turns and retaining the Black turns gives
+985,227 distinct requests with Black to move. A compiled Lean check
+verifies 4,961 forced mates and 3,029 returns, leaving **977,237**.
+For two pairs the kernel also proves that one move preserves the exact
+game value and every alternative loses.
+
+**[Which defenses can we reuse?](checks/reuse.md)**
+We found 151 more independent defenses, including 11 forced wins.
+The kernel checks both move orders. Another 9,385 requests can borrow
+a retained answer and 890 can return after a reply. That leaves
+**966,811** requests for full-game defenses in the fixed opening.
+
+**[Can one defense cover many boards?](checks/cage.md)**
+One proof of repeated queen checks applies to **585,349** distinct
+placements of all 32 pieces replayed in both opening orders. It covers
+13 of the 151 known defenses. Neither this rule nor a second rule with
+two king escapes covers a remaining request.
+
+**[Can a move without check force a win?](checks/threats.md)**
+Searching for mating threats settled 40 more requests in both opening
+orders, leaving **966,771**. A shared strategy for each color forces
+mate within 13 plies on 29 pairs. The other 11 have full-game
+defenses that can revisit earlier positions.
+
+**[Can a longer line reach another defense?](checks/bridges.md)**
+We proved 12 more forced wins in both opening orders, with deadlines
+of up to 21 plies. Another 7,076 requests can use defenses for
+retained positions after one or more replies. That leaves **959,683**
+requests for the fixed opening. Whether all of them can be defended
+is unknown.
+
+**[Can one mating plan work on several boards?](checks/guided.md)**
+Another 47 pairs have forced wins within 25 plies. Seven reuse a
+plan from a different starting position. **959,636** requests
+remain. On one pair, every defense allows the opponent to promote
+and keep the original queen. Whether that wins is open.
+
+**[Can checks force different lines back together?](checks/converge.md)**
+Two more forced wins and a repeating defense settle three pairs.
+Grouping checks with up to three surviving replies reduces another
+1,444 requests to 673 new ones, leaving **958,862**. In one group,
+a single defense at clock one would cover 15 opening pairs.
+
+**[When must a winning player stop checking?](checks/allowance.md)**
+Five more pairs have forced wins within 17 plies, leaving
+**958,857** requests. On one pair, a player allowed one move
+without check needs exactly 17 plies to force mate. Allowing
+three such moves gives a win within 15.
+
+**[Can we check one book from the first move?](checks/rejoin.md)**
+We can return from 17,536 more starts to requests already on the
+list. Choosing replies again avoids another 1,240. One replay
+covers all 20 first moves and leaves **940,081 pairs**. A defense
+in either move order would suffice for each pair. We can choose
+the order separately for each one.
+
+**[Can a player keep checking to secure a draw?](checks/compel.md)**
+At the shared target that affects 13 first moves, any strategy
+that guarantees a draw or better has a line where the player must
+make three moves without check in 11 plies. Changing opening
+replies avoids 138 other pairs, leaving **939,943** unresolved.
 
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the

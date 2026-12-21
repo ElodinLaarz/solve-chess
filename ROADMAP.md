@@ -28,7 +28,7 @@ Keep testing those same rules against replies from the real opening.
 | Small games | Extract and independently certify the proof for one start | [Kernel replay](#what-the-kernel-replayed) of six starts, up to two pawns on each side. Three pawns on each side remains open |
 | Opening | Cover every opposing move up to a specified turn | [Neither side can force mate by its fifth move](#how-soon-could-a-forced-win-end). A [computational check reaches turn nine](#how-far-does-the-e-file-defense-hold) |
 | Symmetry | Reuse one defense to play both colors | [One fixed pawn file would suffice](#can-one-defense-cover-both-colors). It remains open whether any file works |
-| Counterattack | Close branches with threats or repeated checks | [289 pairs on the d-file](#can-the-defender-finish-the-game-instead) and [343 e-file counterattacks](#which-exits-can-we-close-for-the-whole-game) proved in both colors. [Checking defenses](#can-repeated-checks-close-an-opening-exit) leave 19,792 open pairs. [Sharing replies](#can-two-exits-share-a-defense-after-the-attack) reduces this to 19,089 independent requests. [Fifth-move refutations](#can-we-rule-out-attacks-before-solving-an-exit) preserve the exact value with one choice in 18 pairs. [Returns](#can-a-fifth-reply-return-to-the-book) reduce the earlier book to 290,170 fifth-move requests. [Switching books](#can-we-switch-between-opening-books) and verifying additional replies leave 212,664. [Sharing fifth replies](#can-fifth-replies-share-a-continuation) reduces this to 156,810 |
+| Counterattack | Close branches with threats or repeated checks | [289 pairs on the d-file](#can-the-defender-finish-the-game-instead) and [343 e-file counterattacks](#which-exits-can-we-close-for-the-whole-game) proved in both colors. [Checking defenses](#can-repeated-checks-close-an-opening-exit) leave 19,792 open pairs. [Sharing replies](#can-two-exits-share-a-defense-after-the-attack) reduces this to 19,089 independent requests. [Fifth-move refutations](#can-we-rule-out-attacks-before-solving-an-exit) preserve the exact value with one choice in 18 pairs. [Returns](#can-a-fifth-reply-return-to-the-book) reduce the earlier book to 290,170 fifth-move requests. [Switching books](#can-we-switch-between-opening-books) and verifying additional replies leave 212,664. [Sharing fifth replies](#can-fifth-replies-share-a-continuation) leaves 156,810. [Four more defenses](checks/loops.md) leave 156,806 |
 | Capture | Survive until the number of pieces falls | [Proved from move one for both colors](#can-the-defense-last-until-a-capture). The continuation can use a fresh history |
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
@@ -1491,7 +1491,7 @@ answers to those requests.
 
 #### Can fifth replies share a continuation?
 
-**Yes. There are 156,810 requests left in this plan.** Start with the
+**Yes. There are 156,806 requests left in this plan.** Start with the
 [combined book](#can-we-switch-between-opening-books) and keep the
 earlier moves fixed. Some attacks allow different replies that reach
 the same position. A single defense there can answer all of them if
@@ -1501,7 +1501,8 @@ it works at the earliest required clock.
 | --- | ---: | ---: | ---: |
 | Combined book with returns | 212,664 | 0 | 212,664 |
 | Share the destinations of 101,552 replies | 111,112 | 46,343 | 157,455 |
-| Reuse answers from the retained positions | 110,470 | 46,340 | **156,810** |
+| Reuse answers from the retained positions | 110,470 | 46,340 | 156,810 |
+| [Prove four more defenses](checks/loops.md) | 110,466 | 46,340 | **156,806** |
 
 The columns use the direct move order. The [Lean replay](Family.lean)
 checks both move orders. The [search](checks/fold.cpp) compares full
@@ -1521,6 +1522,13 @@ Lean checks all 1,121 local rows and 1,225 borrowed keys. Each borrowed
 answer must follow from a retained request at a sufficient clock.
 This rules out circular borrowing among the removed requests.
 
+The last four defenses work on their own. The [kernel replay](checks/Loop.lean)
+checks every opposing move and allows a reply to lead back to a position
+already covered by the same strategy. It gives a non-losing player for
+both move orders at every clock and history. The [final check](checks/loops.sh)
+removes the four matching requests and leaves every other line intact.
+The manual workflow publishes the result as `remaining-requests`.
+
 [Responses.closeAfter](SolveChess/Reflect/Responses.lean) turns a
 full-game defense for the final list into a weak solution, given the
 checked opening and reductions. The list still needs that defense.
@@ -1528,6 +1536,213 @@ In particular, a White turn can require many more branches than a
 Black turn. The change in count measures shared work and says nothing
 about how hard the remaining continuations are. Run the final steps of
 [the family check](checks/family.sh) to reproduce both reductions.
+
+#### What is left after every sixth attack?
+
+We can now [ask for a defense at Black turns only](checks/sixth.md).
+Keep the 110,466 Black turns and play all 1,301,268 legal attacks at
+the 46,340 White turns. When positions coincide, use the earliest
+required clock. Ten keys occur after both nine and eleven plies.
+
+| Stage | Distinct requests, Black to move |
+| --- | ---: |
+| Expand the mixed list, including the original Black turns | 985,227 |
+| Remove 4,961 independent mating continuations | 980,266 |
+| Check 3,029 replies that return to the retained White turns | **977,237** |
+
+The [reduction](SolveChess/Reflect/Sixth.lean) recovers a defense of
+the mixed list given a defense of these requests. It permits returns
+only after a simultaneous check of every attack. The full count comes
+from [compiled Lean](Sixth.lean) and an [independent replay](checks/sixth_audit.py).
+The kernel separately checks [two pairs](SolveChess/Reflect/SixthData.lean)
+where we can preserve the exact value with a single move.
+
+One quiet reply [forces mate in two](checks/sixth.md#why-the-pawn-moves-first)
+where seven checks fail to do so. Searching for checks alone misses
+that defense. The larger open issue is the number of positions still
+requiring an answer even after these wins and transpositions.
+
+#### Which defenses can we reuse?
+
+Keep the replies fixed and [compare the rights on each board](checks/reuse.md).
+An answer against extra White castling rights also works when those
+rights are lost. Black may ignore an en passant option if the other
+position supplies a real reply and every possible reply transfers.
+These implications require a full-game defense at a sufficient clock.
+
+| Further reduction | Distinct requests left |
+| --- | ---: |
+| Starting list after the sixth attack | 977,237 |
+| Remove 151 independent defenses, including 11 forced wins | 977,086 |
+| Transfer 9,385 requests to retained positions | 967,701 |
+| Check all 9,058 attacks after 890 more replies | **966,811** |
+
+The [kernel proofs](checks/reuse_proof.py) cover the 151 pairs and
+the [general reduction](SolveChess/Reflect/Reuse.lean) separates the
+remaining assumptions. The other 10,275 cases depend on answers
+still outstanding. The list is much larger than the
+156,806 mixed requests before expansion. We need a defense that
+applies to many distinct boards before expanding another whole turn.
+
+#### Can one defense cover many boards?
+
+**Yes, when we can prove the other pieces cannot interrupt a sequence
+of checks.** The [queen and bishop example](checks/cage.md) covers
+585,349 distinct placements of all 32 pieces, each replayed in both
+opening orders. The kernel checks one rule for the whole family.
+A second rule allows two king escapes and gives a different answer
+to each.
+
+These rules recover 13 of the 151 independent defenses above. They
+miss all 966,811 requests left after transfers. A useful next test
+for these rules is to group the misses by which piece interferes
+and look for a reply that works for a whole group.
+
+#### Can a move without check force a win?
+
+[Searching the remaining list for mating threats](checks/threats.md)
+settled 40 requests while keeping the opening replies fixed.
+Each has an independent full-game defense in both move orders.
+On 29 pairs a common player for each color can also force mate.
+The proofs include the move entering the attack.
+
+| Result | Pairs | Remaining requests |
+| --- | ---: | ---: |
+| After transfers | | 966,811 |
+| Force mate within 9, 11 or 13 plies | 29 | 966,782 |
+| Cover every reply with a defense that can return to an earlier key | 11 | **966,771** |
+
+The [score extension](SolveChess/Reflect/Advance.lean) lets a player
+use the strongest available continuation one move earlier. To go
+further, look for attacks that can end in another checked tree
+instead of requiring a fresh mate proof in every branch. Test the
+opponent's full reply list and the clock before any reset.
+
+#### Can a longer line reach another defense?
+
+**Yes. The [longer search](checks/bridges.md) leaves 959,683
+requests.** It first settles 12 more pairs by forcing mate within
+21 plies, including the first move. That leaves 966,759. The
+next step derives 7,076 answers from retained requests. A single
+return can run through several intermediate positions or join a
+second return. Every opposing move at every intermediate position
+needs a continuation.
+
+These reductions keep every opening choice fixed. A useful next
+test is to search for forced losses among the retained requests.
+Even one such proof would rule out defending this entire list.
+It would identify an earlier choice to reconsider while leaving
+the value of the initial position open.
+
+#### Can one mating plan work on several boards?
+
+**Yes. [Rechecking the same ideas](checks/guided.md) gives 47
+more forced wins and leaves 959,636 requests.** Forty starts
+supplied hints. Seven others could reuse those hints after
+recomputing the legal moves. The longest deadline is 25 plies,
+including the first move. The same scores give a full-game
+defense at arbitrary clocks and histories.
+
+We also looked for a forced loss. On [one remaining pair](checks/guided.md#a-remaining-line-that-permits-promotion),
+the opponent can promote while keeping the original queen after
+every one of 30 legal defenses. The strategy that chose the
+opening moves must still meet its guarantee after any of the four
+promotions. A second queen alone does not settle the result.
+
+A narrower test is to examine the 30 choices individually. One
+non-losing defense must cover every opposing move, including all
+four promotions. To rule out this opening line it would suffice to
+prove a win for the opponent after one promotion per choice. If
+that succeeds, change an earlier reply and count the requests
+avoided by that change separately from the ones proved here.
+
+#### Can checks force different lines back together?
+
+**Yes. The [shared continuations](checks/converge.md) leave
+958,862 requests.** Two pairs have wins within 23 plies. In a
+third pair, a defender can repeat checks or mate if the opposing
+king deviates. All three defenses work independently.
+
+For 1,316 other starts, the defender can give a sequence of checks
+with one remaining route. The proof covers every other reply with
+a forced mate. Grouping the routes by their destination yields
+590 new requests, all still asking for a defense. The largest
+group has 15 pairs reaching one key at two different clocks.
+The earlier clock covers both. Within the group the opponent can
+preserve the game value by interposing a queen at the final check.
+
+Allowing up to three surviving replies reduces a further 128 pairs
+to 83 targets. A check with two replies can save work even if
+no other check has exactly those two replies. Each destination
+can be shared with a different group of starts.
+
+At this stage all 673 targets require full-game defenses. A useful
+test is to search the most shared targets for a forced win
+by the opponent. A loss there would refute the proposed route.
+Try a different check or retain the original request in that case.
+
+#### When must a winning player stop checking?
+
+**[Five more paired wins](checks/allowance.md) leave 958,857 requests.**
+They come from outside the 673 shared targets. Each has a win in
+at most 17 plies in both opening orders. We can also defend each
+start at any clock and history, where an earlier draw may prevent
+the win.
+
+One pair shows why a search that only adds more checks can miss
+a short win. Checks alone cannot force a win at any depth. Allow one
+non-check on each line and the best guaranteed deadline is exactly
+17 plies. A strategy with up to three non-checks wins within 15.
+These deadlines count moves by both sides, starting with the
+attacker. Only the attacker's moves spend the allowance.
+
+For future searches, keep the mating deadline and the number of
+non-checks separate. The defensive trees give concrete replies to
+every affordable attack. Try adding a non-check where those replies
+stop the attack, then check every continuation of the new move.
+Surviving a limited attack gives no full-game defense by itself.
+
+#### Can we check one book from the first move?
+
+**[One replay covers all 20 first moves](checks/rejoin.md) and
+leaves 940,081 pairs.** The first step kept the book fixed. We
+searched earlier lines for ways to respond to every attack and
+return to the list at a sufficient clock. That removes 17,536
+conditional requests, including 15 of the 673 shared targets.
+Only 452 of the first replies give check.
+
+The second step chose replies afresh, including moves inside
+previously checked cycles. This avoids 1,240 more requests,
+including two shared targets. The new plan and the list of
+candidate defenses are enough to check the opening directly.
+There is no need to reconstruct each intermediate reduction.
+
+Each retained pair passes both history checks. The [conditional
+theorem](SolveChess/Reflect/Rejoin.lean) lets us solve one pair at
+a time. For each one, a full-game defense in either move order
+would suffice. A loss on one route would give us a reason to
+change the book. It would leave the value of the opening open.
+
+Withholding all 656 remaining shared targets from the search costs
+coverage of all 20 first moves. Withholding [just one of them](checks/rejoin.md#which-shared-defense-should-we-try-first)
+costs 13. That makes this pair a good first test for a full-game
+defense. The dependency count applies only to the pool of moves
+we searched. A new continuation could bypass the pair.
+
+#### Can a player keep checking to secure a draw?
+
+**[The opponent can force three moves without check in 11 plies](checks/compel.md)**
+in either order at that shared target. This applies even to a
+strategy that aims only to avoid losing. The kernel checks the
+general implication and the first forced non-check. Compiled Lean
+and python-chess check the two larger trees as well.
+
+Adding 107,911 candidate replies and choosing the book again avoids
+17 shared targets and 121 other pairs. The replay leaves **939,943
+pairs**. We still need the target that affects 13 first moves.
+Try the central pawn push there and classify every reply. Look
+for returns to the book, perpetual checks and mating threats. Any
+remaining escapes need a full-game defense or a change of plan.
 
 #### Can we switch between opening books?
 

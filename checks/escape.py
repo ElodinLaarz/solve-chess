@@ -22,13 +22,13 @@ def reflected(tree):
     return {flip(a): (flip(d), reflected(child)) for a, (d, child) in tree.items()}
 
 
-def sole(singles, path):
-    export([case for _, _, xs in singles for case in xs], path, namespace="Sole", generator="escape.py")
+def sole(singles, path, family="Sole", scope="", generator="escape.py"):
+    export([case for _, _, xs in singles for case in xs], path, namespace=family, generator=generator)
     text = "import SolveChess.Reflect.Escape\n" + path.read_text(encoding="utf-8")
-    text += """
-namespace SolveChess.Reflect.Split.Develop.Escape
+    text += f"""
+namespace SolveChess.Reflect.Split.Develop.Escape{scope}
 
-open Square Finish.Sole
+open Square Finish.{family}
 
 set_option Elab.async false
 set_option maxHeartbeats 100000000
@@ -56,12 +56,12 @@ theorem both {{x : Choice}} (mem : x ∈ choices) :
   refine pair (List.all_eq_true.mp checked x mem) ?_
   apply List.all_eq_true.mpr
   intro y h
-  have all : choices.flatMap Choice.answers = Finish.Sole.plans := rfl
-  apply List.all_eq_true.mp Finish.Sole.passed
+  have all : choices.flatMap Choice.answers = Finish.{family}.plans := rfl
+  apply List.all_eq_true.mp Finish.{family}.passed
   rw [← all]
   exact List.mem_flatMap.mpr ⟨x, mem, h⟩
 
-end SolveChess.Reflect.Split.Develop.Escape
+end SolveChess.Reflect.Split.Develop.Escape{scope}
 """
     path.write_text(text, encoding="utf-8", newline="\n")
 

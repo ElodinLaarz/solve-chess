@@ -68,6 +68,8 @@ import SolveChess.SparseBands
 import SolveChess.Duel
 import SolveChess.Duel.Route
 import SolveChess.Replay
+import SolveChess.ReplayParts
+import SolveChess.Reflect.ReplayParts
 import SolveChess.ReplayExamples
 
 /-!
@@ -157,6 +159,16 @@ tournament procedures):
 - `SolveChess.Reflect.FinishResult` solves 14 pairs of exits in a separate build.
 - `SolveChess.Reflect.GuardResult` proves the revised e-file counterattacks in a separate build.
 - `SolveChess.Reflect.LineResult` solves 149 pairs of e-file positions in a separate build.
+- `SolveChess.Reflect.Sixth` checks a shared table of mating deadlines and returns to the book.
+- `SolveChess.Reflect.SixthData` proves exact choices at two pairs in a separate build.
+- `SolveChess.Reflect.Guided` turns shared mating scores into full-game defenses at every clock.
+- `SolveChess.Reflect.PromotionPair` proves that a remaining opening pair permits promotion after every reply.
+- `SolveChess.Reflect.ConvergeData` finds a value-preserving queen block in fifteen pairs.
+- `SolveChess.Reflect.ConvergePlay` combines defenses when several routes reach one position.
+- `SolveChess.Reflect.Allowance` rules out short wins with a limited number of non-checks.
+- `SolveChess.Reflect.Rejoin` uses a defense in either opening order at each request.
+- `SolveChess.Reflect.Compel` forces non-checks even against a player seeking a draw.
+- `SolveChess.Reflect.Marked` bounds non-checks on every line of a ranked winning strategy.
 - `SolveChess.Perpetual` proves draws where leaving a region allows immediate mate.
 - `SolveChess.Perpetual.Search` discovers forced cycles and checks the recorded moves.
 - `SolveChess.Perpetual.Knights` solves a live 32-piece position in a separate build.
@@ -196,6 +208,8 @@ tournament procedures):
 - `SolveChess.Duel.Proof` checks both defenses in a separate build.
 - `SolveChess.Replay` stores a certificate as a search tree of position codes that the
   kernel can check entry by entry.
+- `SolveChess.ReplayParts` links separately checked defenses, including circular dependencies.
+- `SolveChess.Reflect.ReplayParts` applies the linked strategies at both opening histories.
 - `SolveChess.ReplayExamples` replays the queen ending from trees and rejects damaged copies.
 - `SolveChess.Examples`: Executable strategies with proofs for a mate in one and a draw,
   plus checks for special moves, automatic endings, and draw claims.

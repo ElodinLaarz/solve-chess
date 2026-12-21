@@ -92,21 +92,27 @@ def prefixOK : GameState → List Move → Bool
       prefixOK (stepState s m) ms
 
 private theorem back {s : GameState} {ms : List Move} (ok : prefixOK s ms = true)
-    (unique : ∀ x, (ms.foldl stepState s).history.count x < 2)
+    (few : ∀ x, (ms.foldl stepState s).history.count x < 5)
     (live : ¬ IsDeadPosition (ms.foldl stepState s).position) :
-    LegalLine s ms ∧ ¬ IsDeadPosition s.position ∧ ∀ x, s.history.count x < 2 := by
+    LegalLine s ms ∧ ¬ IsDeadPosition s.position ∧ ∀ x, s.history.count x < 5 := by
   induction ms generalizing s with
-  | nil => exact ⟨trivial, live, unique⟩
+  | nil => exact ⟨trivial, live, few⟩
   | cons m ms ih =>
     simp only [prefixOK, Bool.and_eq_true, decide_eq_true_eq] at ok
-    obtain ⟨line, alive, counts⟩ := ih ok.2 unique live
-    have prev (x) : s.history.count x < 2 := by
+    obtain ⟨line, alive, counts⟩ := ih ok.2 few live
+    have prev (x) : s.history.count x < 5 := by
       have h := counts x
       simp only [stepState, List.count_cons] at h
       omega
-    have reps : repetitionCount s < 2 := prev _
-    have ongoing := Ongoing.of_legalMove (s := s) (m := m) ok.1.2 alive (by omega) ok.1.1
+    have ongoing := Ongoing.of_legalMove (s := s) (m := m) ok.1.2 alive (prev _) ok.1.1
     exact ⟨⟨⟨ongoing, ok.1.2⟩, line⟩, ongoing.not_deadPosition, prev⟩
+
+/-- Reachability allows earlier repetitions below the automatic limit.
+    A separate win certificate may need to exclude earlier draw claims. -/
+theorem legal_before_five {s : GameState} {ms : List Move} (path : prefixOK s ms = true)
+    (few : ∀ x, (ms.foldl stepState s).history.count x < 5)
+    (live : ¬ IsDeadPosition (ms.foldl stepState s).position) : LegalLine s ms :=
+  (back path few live).1
 
 /-- A draw certificate alone does not show that a game was still live
     before reaching the target. Any continuation to checkmate suffices,
@@ -128,14 +134,14 @@ theorem live_of_path {p : Position} {ms : List Move} (h : matePath p ms = true) 
 theorem legal_to_live {s : GameState} {ms : List Move} (path : prefixOK s ms = true)
     (unique : once (ms.foldl stepState s) = true)
     (live : ¬ IsDeadPosition (ms.foldl stepState s).position) : LegalLine s ms :=
-  (back path (count_lt unique) live).1
+  legal_before_five path (fun x => Nat.lt_trans (count_lt unique x) (by decide)) live
 
 theorem legal {ms : List Move} {c : Color} {t : Table}
     (path : prefixOK initialState ms = true)
     (ok : check (ms.foldl stepState initialState) (.win c t) = true) :
     LegalLine initialState ms := by
   simp only [check, Bool.and_eq_true, decide_eq_true_eq] at ok
-  exact (back path (count_lt ok.1.2) (not_dead (Table.lower_wins ok.2 ok.1.1))).1
+  exact legal_to_live path ok.1.2 (not_dead (Table.lower_wins ok.2 ok.1.1))
 
 /-- A proposed strategy permits a line when the moves on its own turns
     are exactly the moves the strategy prescribes. -/
