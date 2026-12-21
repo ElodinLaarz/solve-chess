@@ -33,7 +33,7 @@ Keep testing those same rules against replies from the real opening.
 | Material | Force the attacker to give up a piece | [By the defender's third move](#how-soon-can-the-defender-take-a-piece). The opponent can [force a costly exchange](#can-a-player-force-a-clean-capture-that-quickly) if the defender insists on this deadline |
 | Closed regions | Prove a whole family safe for the rest of the game | [Interlocked pawns can make mate impossible](#when-does-a-pawn-wall-end-the-game), even with 20 pieces left |
 | Perpetual check | Keep a live game drawn against all replies | [A 32-piece draw with two forced checks](#can-a-perpetual-force-a-draw-with-all-32-pieces). The route to it requires cooperation |
-| Opening replay | Cover all 20 first moves with shared defenses | [937,277 pairs still need a full-game defense](#which-wins-survive-a-different-history). Either move order suffices for each pair |
+| Opening replay | Cover all 20 first moves with shared defenses | [937,240 pairs still need a full-game defense](#can-one-script-win-on-different-boards). Either move order suffices for each pair |
 | Coverage | Exhibit a compact proof that includes the opening and survives every required reply | **Open. This is the main gap.** |
 | Delivery | Name the result, run the strategies and independently check their guarantees | Open |
 
@@ -1811,12 +1811,27 @@ none entered a known defense immediately or covered every opposing
 response using at least one of those keys and the remaining book.
 Even ignoring castling and en passant rights gave no candidates.
 
-**Next, look beyond exact positions.** For a group of related mating
-trees, identify which pieces can affect the legal checks and escapes
-before mate. Try to certify a single continuation for the whole group.
-The test is whether it covers requests outside the trees used to build
-it. Check every escape, including interpositions and captures from
-outside the proposed region.
+#### Can one script win on different boards?
+
+**[Two scripts win from nine pairs of starting positions](checks/scripts.md).**
+After entry, the opponent's moves alone determine the next move.
+One script covers five pairs within 15 plies. A second covers four
+within 19. They work even when the opponent has different legal
+replies on different boards. Both start with a pawn move, so every
+reachable ongoing visit to each key keeps its mate deadline.
+
+With 28 more individual wins, the unchanged book now needs **937,240**
+defenses. To reproduce all 37 recorded plans takes exactly 30 scripts.
+We found 30 plans that disagree pairwise after some common sequence
+of opponent moves. Choosing other winning moves could reduce that number.
+
+**Next, fill the missing branches.** In the direct order, White's
+king had reached at least the fourth rank in 321 requests. We closed
+36 of them. [Neither script worked unchanged on the other 285](checks/scripts.md#do-these-scripts-work-on-new-boards).
+For 114, at least one script still works up to the first missing
+instruction on each branch. Start with the seven pairs that have
+only two gaps. Search for a move that wins on every board still
+possible after the observed replies. A gap can require a whole tree.
 
 #### Can we switch between opening books?
 

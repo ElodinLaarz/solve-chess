@@ -257,6 +257,8 @@ jobs:
           py="$RUNNER_TEMP/branch-tests/bin/python"
           "$py" -m pip install "chess==1.11.2"
           bash checks/branches.sh "$py"
+      - name: Verify shared mating scripts that see only the opponent's moves
+        run: bash checks/scripts.sh "$RUNNER_TEMP/branch-tests/bin/python"
 
   allowance:
     runs-on: ubuntu-latest

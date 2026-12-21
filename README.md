@@ -148,8 +148,13 @@ pairs passes the three-turn promotion test in both opening orders.
 With the opening fixed, we proved 31 more wins in both orders. In 26,
 the first move resets the clock, so the mate deadline holds on every
 reachable, ongoing visit to that position key. In five, the opponent
-can claim a draw after the same check from clock 98. **937,277 pairs**
-still need a full-game defense.
+can claim a draw after the same check from clock 98. This left 937,277 pairs.
+
+**[Can one script win on different boards?](checks/scripts.md)**
+We found 37 more forced mates in both orders. Two scripts cover nine
+of these pairs. Once a script starts, only the opponent's moves
+determine its choices. We checked every legal reply on each board.
+**937,240 pairs** still need a full-game defense.
 
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the

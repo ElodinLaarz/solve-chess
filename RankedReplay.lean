@@ -1,4 +1,5 @@
 import SolveChess.Reflect.CheckIO
+import SolveChess.Reflect.Script
 import SolveChess.Reflect.ForcedReset
 
 /-! Reconstruct mating plans directly from the leaves used by the defense
@@ -58,10 +59,55 @@ private def play (c : Color) (r : Bounds.Lower) (line : List Move) (n : Nat) : B
       Sixth.hold t (applyMove s.position d) == 0
   | _, _ => false
 
+/-- Combine instructions by the observed opponent moves. A leaf that
+    already mates on one board contributes no edges on that board. -/
+private def combine (xs : List (Move × Tree)) : Nat → IO Script.Plan
+  | 0 => throw (IO.userError "Exceeded script deadline")
+  | n+1 => do
+    let (d,_) :: _ := xs | throw (IO.userError "Empty group")
+    let mut groups : List (Move × List (Move × Tree)) := []
+    for (m,t) in xs do
+      unless m == d do throw (IO.userError "Conflicting script moves")
+      if let .fork edges := t then
+        for (a,rest) in edges do
+          groups := (a,rest :: (groups.lookup a).getD []) :: groups.filter (·.1 != a)
+    let mut edges := []
+    for (a,ps) in groups do
+      edges := (a, ← combine ps n) :: edges
+    return .play d edges
+
+private def scripts (sizes : String) (xs : List Threats.Attack) : IO Unit := do
+  let mut rest := xs
+  for word in sizes.splitOn "," do
+    let some k := word.toNat? | throw (IO.userError "Bad group size")
+    unless 2 ≤ k && k ≤ rest.length do throw (IO.userError "Wrong group size")
+    let members := rest.take k
+    let trees ← members.mapM fun x => do
+      let some d := x.plan.direct.getLast? | throw (IO.userError "Missing first move")
+      return (d, x.plan.tree)
+    let n := Script.budget members
+    let p ← combine trees n
+    unless Script.batch members p do throw (IO.userError "Unverified shared script")
+    IO.println s!"One script for {k} pairs in both orders within {2*n-1} plies"
+    rest := rest.drop k
+  for x in rest do
+    let n := x.plan.depth + 1
+    let some d := x.plan.direct.getLast? | throw (IO.userError "Missing first move")
+    let p ← combine [(d,x.plan.tree)] n
+    let s := endOf x.plan.direct.dropLast
+    let t := endOf x.plan.split.dropLast
+    unless s.position.sideToMove == .black && Script.check .black n s p &&
+        t.position.sideToMove == .white && Script.check .white n t (Script.mirror n p) do
+      throw (IO.userError "Unverified individual script")
+  IO.println s!"Verified {rest.length} individual scripts in both orders"
+
 def main (args : List String) : IO Unit := do
   let clocks := args.head? == some "--entry-clocks"
-  let [file, input] := (if clocks then args.drop 1 else args) |
-    throw (IO.userError "Usage: rankedReplay [--entry-clocks] TURNS_CLOCK_LINE PATHS")
+  let (groups, files) := match (if clocks then args.drop 1 else args) with
+    | "--scripts" :: sizes :: files => (some sizes, files)
+    | files => (none, files)
+  let [file, input] := files |
+    throw (IO.userError "Usage: rankedReplay [--entry-clocks] [--scripts SIZES] TURNS_CLOCK_LINE PATHS")
   let starts ← IO.FS.lines file
   let mut paths : Array (List (List Move)) := Array.replicate starts.size []
   let mut current := starts.size
@@ -81,6 +127,7 @@ def main (args : List String) : IO Unit := do
   let mut xs : List Threats.Attack := []
   for row in starts, leaves in paths do
     xs := (← replay row leaves) :: xs
+  if let some sizes := groups then scripts sizes xs.reverse
   let book := Threats.prepare xs
   let mut reset := 0
   let mut claim := 0
