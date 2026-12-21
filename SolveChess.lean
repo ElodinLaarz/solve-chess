@@ -152,8 +152,15 @@ tournament procedures):
 - `SolveChess.Reflect.ConvergeData` finds a value-preserving queen block in fifteen pairs.
 - `SolveChess.Reflect.ConvergePlay` combines defenses when several routes reach one position.
 - `SolveChess.Reflect.Allowance` rules out short wins with a limited number of non-checks.
+- `SolveChess.Reflect.AllowanceLoop` uses repeated positions to rule out restricted wins at any deadline.
 - `SolveChess.Reflect.Rejoin` uses a defense in either opening order at each request.
 - `SolveChess.Reflect.Compel` forces non-checks even against a player seeking a draw.
+- `SolveChess.Reflect.InterceptPlay` characterizes when a chosen reply works in both games.
+- `SolveChess.Reflect.AdvanceBook` removes verified wins and shared attacks from those conditions.
+- `SolveChess.Reflect.Exchange` checks whether a reply can preserve material through one exchange.
+- `SolveChess.Reflect.Delay` proves a single check can delay a forced promotion by one turn.
+- `SolveChess.Reflect.Twice` tests whether a defense can stop promotion for two or three opposing turns.
+- `SolveChess.Reflect.Third` combines two check orders to prove a sharp promotion deadline.
 - `SolveChess.Reflect.Marked` bounds non-checks on every line of a ranked winning strategy.
 - `SolveChess.Perpetual` proves draws where leaving a region allows immediate mate.
 - `SolveChess.Perpetual.Search` discovers forced cycles and checks the recorded moves.

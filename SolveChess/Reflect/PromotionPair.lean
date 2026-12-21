@@ -1,4 +1,4 @@
-import SolveChess.Reflect.Promotion
+import SolveChess.Reflect.Delay
 
 /-! # A promotion no defense of this opening can prevent -/
 
@@ -32,9 +32,9 @@ def witnesses : List (List Move) :=
    [⟨g1,f3,none⟩, ⟨d8,e8,none⟩, ⟨g7,h8,some .queen⟩, ⟨e7,e6,none⟩, ⟨h8,e5,none⟩]]
 
 theorem black : Required .black ⟨g7,h8,d1⟩ direct :=
-  required (paths := witnesses) (by decide +kernel)
+  required (paths := witnesses) (fast_ok (by checkPromotion))
 
 theorem white : Required .white ⟨g2,h1,d8⟩ other :=
-  required (paths := witnesses.map (List.map move)) (by decide +kernel)
+  required (paths := witnesses.map (List.map move)) (fast_ok (by checkPromotion))
 
 end SolveChess.Reflect.Split.Promotion

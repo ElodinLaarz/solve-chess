@@ -67,6 +67,16 @@ echo 'Rejected a missing first move and a repeated history'
 grep -Fx 'Withholding 267 together loses 20 first moves' "$sample/impact.log"
 test "$(awk '$1 >= 3 {print $1}' "$sample/impact.tsv")" = 4
 
+# A direct request costs no extra ply. Swapping two White moves
+# reaches the same key at clock one, too late for the pawn-last order.
+grep -F 'g1f3 e7e5 g2g3' "$sample/first.tsv" > "$sample/direct.tsv"
+sed 's/^0\tg1f3 e7e5 g2g3/1\tg2g3 e7e5 g1f3/' "$sample/first.tsv" > "$sample/later.tsv"
+"$dir/search" --probe "$sample/first.tsv" checks/rejoin_paths.txt "$sample/direct.tsv" |
+    tr -d '\r' | grep -Fx $'2\t0\tg1f3 e7e5 g2g3'
+if "$dir/search" --probe "$sample/later.tsv" checks/rejoin_paths.txt "$sample/direct.tsv" \
+    > "$sample/bad.log" 2>&1; then exit 1; fi
+grep -Fq 'Incomplete starting book' "$sample/bad.log"
+
 if [[ $# == 2 ]]; then
     out=$dir/full
     mkdir -p "$out"

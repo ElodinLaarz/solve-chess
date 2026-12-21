@@ -83,7 +83,12 @@ int before(int n, bool reset) {
 }
 struct Option {
     int id;
-    bool reset;
+    enum { direct, quiet, reset } kind;
+
+    int cost() const {
+        int n = pool[id].clock;
+        return kind == direct ? n : before(n, kind == reset);
+    }
 };
 struct Attack {
     int external;
@@ -100,7 +105,7 @@ int required(const Test &test) {
     for (const auto &a : test.attacks) {
         int cost = a.external;
         for (const auto &d : a.replies)
-            cost = std::min(cost, before(pool[d.id].clock, d.reset));
+            cost = std::min(cost, d.cost());
         need = std::max(need, before(cost, a.reset));
         if (need == unavailable) break;
     }
@@ -123,12 +128,71 @@ void readProbes(const std::string &file) {
     if (!in.eof() || probes.empty()) throw std::runtime_error("No probes");
 }
 
-void measure(const std::vector<Test> &tests, const std::map<int,int> &slots) {
+// A matching certifies a minimum only within this fixed clock graph.
+// lost(ids) tests simultaneous omissions with all other sources available.
+template<class Lost>
+void minimize(Lost lost) {
+    // Test every source alone against the full graph. A failed test
+    // remains a failure after deleting other sources.
+    std::vector<int> optional;
+    for (int j = int(roots.size()) - 1; j >= 0; --j)
+        if (!lost({j})) optional.push_back(j);
+
+    // Greedy deletion gives a feasible upper bound. It need not give
+    // a minimum. Keep it only if disjoint conflicts certify the cost.
+    std::vector<int> dropped, kept;
+    for (int j : optional) {
+        dropped.push_back(j);
+        if (lost(dropped)) {
+            dropped.pop_back();
+            kept.push_back(j);
+        }
+    }
+    std::vector<int> partners = dropped, matched;
+    for (int j : kept) {
+        auto it = std::find_if(partners.begin(), partners.end(), [&](int k) {
+            return lost({j, k}) != 0;
+        });
+        if (it == partners.end())
+            throw std::runtime_error("No matching lower bound for this deletion order");
+        std::cout << "pair " << j << ' ' << *it << '\n';
+        matched.push_back(*it);
+        partners.erase(it);
+    }
+    // Every minimum must choose exactly one member of each disjoint
+    // pair. It cannot afford any optional request outside these pairs.
+    // Test each partial choice against that relaxed condition.
+    std::vector<int> chosen;
+    auto enumerate = [&](auto &self, size_t i) -> void {
+        if (lost(partners)) return;
+        if (i == kept.size()) {
+            std::cout << "choice";
+            for (int j : chosen) std::cout << ' ' << j;
+            std::cout << '\n';
+            return;
+        }
+        for (auto [use, omit] : {std::pair{kept[i], matched[i]}, std::pair{matched[i], kept[i]}}) {
+            partners.push_back(omit);
+            chosen.push_back(use);
+            self(self, i + 1);
+            chosen.pop_back();
+            partners.pop_back();
+        }
+    };
+    enumerate(enumerate, 0);
+    for (int j : dropped) std::cout << "omit " << j << '\n';
+    std::cerr << roots.size() - optional.size() << " individually required, "
+              << kept.size() << " disjoint pairs, " << dropped.size() << " omitted\n";
+}
+
+void measure(const std::vector<Test> &tests, const std::vector<int> &slots, bool minimum) {
     std::vector<std::vector<int>> parents(pool.size());
-    for (int i = 0; i < int(tests.size()); ++i)
+    for (int i = 0; i < int(tests.size()); ++i) {
+        if (pool[tests[i].slot].clock == unavailable) continue;
         for (const auto &a : tests[i].attacks)
             for (const auto &d : a.replies)
                 parents[d.id].push_back(i);
+    }
     std::vector<int> starts;
     Board::initial().any([&](Move, const Board &p) {
         if (!p.any([&](Move d, const Board &q) {
@@ -141,30 +205,43 @@ void measure(const std::vector<Test> &tests, const std::map<int,int> &slots) {
         return false;
     });
     if (starts.size() != 20) throw std::runtime_error("Missing first move");
-    // Raising one requirement can only affect ancestors. Restore just
+    // Raising requirements can only affect ancestors. Restore just
     // the changed clocks before testing the next independent removal.
+    std::vector<std::pair<int,int>> history;
+    std::deque<int> pending;
+    std::vector<bool> queued(tests.size());
     auto lost = [&](const std::vector<int> &targets) {
-        std::vector<std::pair<int,int>> history;
-        std::deque<int> pending;
         auto raise = [&](int id, int n) {
             if (pool[id].clock >= n) return;
             history.emplace_back(id, pool[id].clock);
             pool[id].clock = n;
-            for (int parent : parents[id]) pending.push_back(parent);
+            for (int parent : parents[id]) {
+                if (queued[parent]) continue;
+                queued[parent] = true;
+                pending.push_back(parent);
+            }
         };
         for (int id : targets) raise(slots.at(id), unavailable);
         while (!pending.empty()) {
             const auto &t = tests[pending.front()];
+            queued[pending.front()] = false;
             pending.pop_front();
             if (pool[t.slot].clock != unavailable) raise(t.slot, required(t));
+            if (minimum && std::any_of(starts.begin(), starts.end(), [](int i) {
+                return pool[i].clock != 0;
+            })) break;
         }
+        for (int i : pending) queued[i] = false;
+        pending.clear();
         int count = std::count_if(starts.begin(), starts.end(), [](int i) {
             return pool[i].clock != 0;
         });
         for (auto it = history.rbegin(); it != history.rend(); ++it)
             pool[it->first].clock = it->second;
+        history.clear();
         return count;
     };
+    if (minimum) return minimize(lost);
     std::vector<int> all, redundant;
     for (auto &p : probes) all.push_back(p.first);
     std::cerr << "Withholding " << probes.size() << " together loses " << lost(all)
@@ -182,14 +259,18 @@ void measure(const std::vector<Test> &tests, const std::map<int,int> &slots) {
               << lost(redundant) << " first moves\n";
 }
 
-void solveClocks() {
+void solveClocks(bool minimum = false) {
     std::vector<Test> tests;
     int local = int(pool.size());
     // Treat each probe as a leaf whose clock we can change independently.
-    std::map<int,int> slots;
-    for (auto &p : probes) {
-        slots[p.first] = int(pool.size());
-        pool.push_back(roots[p.first]);
+    std::vector<int> slots(roots.size(), -1);
+    if (minimum || !probes.empty()) {
+        pool.reserve(local + (minimum ? roots.size() : probes.size()));
+        for (int j = 0; j < int(roots.size()); ++j) {
+            if (!minimum && !probes.contains(j)) continue;
+            slots[j] = int(pool.size());
+            pool.push_back(roots[j]);
+        }
     }
     for (int i = 0; i < local; ++i) {
         auto &s = pool[i];
@@ -198,8 +279,9 @@ void solveClocks() {
             if (mate(b)) return true;
             Attack attack{unavailable, tick(s.board, a, 0) == 0, {}};
             matches(b, sources, [&](int j) {
-                if (!slots.empty() && slots.contains(j)) {
-                    attack.replies.push_back({slots.at(j), false});
+                if (slots[j] >= 0) {
+                    // Direct reliance on a request spends no extra move.
+                    attack.replies.push_back({slots[j], Option::direct});
                     return false;
                 }
                 attack.external = std::min(attack.external, roots[j].clock);
@@ -209,7 +291,7 @@ void solveClocks() {
             bool won = b.any([&](Move d, const Board &q) {
                 if (mate(q)) return true;
                 matches(q, candidates, [&](int id) {
-                    attack.replies.push_back({id, tick(b, d, 0) == 0});
+                    attack.replies.push_back({id, tick(b, d, 0) == 0 ? Option::reset : Option::quiet});
                     return false;
                 });
                 return false;
@@ -238,7 +320,7 @@ void solveClocks() {
             }
         }
     } while (changed);
-    if (!slots.empty()) measure(tests, slots);
+    if (minimum || !probes.empty()) measure(tests, slots, minimum);
     pool.resize(local);
     std::cerr << std::count_if(pool.begin(), pool.end(), [](auto &s) {
         return s.clock != unavailable;
@@ -412,12 +494,13 @@ void expand(const std::string &file, int jobs) {
 
 int main(int argc, char **argv) try {
     bool opening = argc > 1 && std::string(argv[1]) == "--opening";
+    bool minimum = argc > 1 && std::string(argv[1]) == "--minimum";
     bool probe = argc > 1 && std::string(argv[1]) == "--probe";
     bool widen = argc > 1 && std::string(argv[1]) == "--expand";
-    int first = opening || probe || widen ? 2 : 1;
+    int first = opening || probe || widen || minimum ? 2 : 1;
     if (argc != first + 2 + int(probe || widen) && !(opening && argc == 5))
         throw std::runtime_error("Usage: rejoin REQUESTS PATHS | --opening REQUESTS PATHS [OMIT] | "
-                                 "--probe REQUESTS PATHS SUBSET | --expand REQUESTS PATHS JOBS");
+                                 "--probe REQUESTS PATHS SUBSET | --minimum REQUESTS PATHS | --expand REQUESTS PATHS JOBS");
     init();
     loadLines(argv[first], true);
     loadLines(argv[first + 1], false);
@@ -427,12 +510,12 @@ int main(int argc, char **argv) try {
         for (const auto &p : probes) sources.erase(key(roots[p.first].board));
         probes.clear();
     }
-    solveClocks();
+    solveClocks(minimum);
     if (widen) {
         int jobs = std::stoi(argv[4]);
         if (jobs < 1 || jobs > 32) throw std::runtime_error("Expected 1 to 32 jobs");
         expand(argv[2], jobs);
-    } else if (!probe) writePlan(opening);
+    } else if (!probe && !minimum) writePlan(opening);
     if (!std::cout) throw std::runtime_error("Incomplete output");
     return 0;
 } catch (const std::exception &e) {

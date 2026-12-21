@@ -71,6 +71,7 @@ def build(source, guides, plan, folder, *, offset=0, allowance=None):
 if __name__ == "__main__":
     source, guides, plan, folder = map(Path, sys.argv[1:])
     count = build(source, guides, plan, folder)
-    for name, indices in [("All", range(count)), ("Sample", [0, 45])]:
+    sample = [0, 45] if count > 45 else range(min(count, 2))
+    for name, indices in [("All", range(count)), ("Sample", sample)]:
         text = collection([], indices)
         (folder / f"{name}.lean").write_text(text, encoding="utf-8", newline="\n")

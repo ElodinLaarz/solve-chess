@@ -96,6 +96,55 @@ that guarantees a draw or better has a line where the player must
 make three moves without check in 11 plies. Changing opening
 replies avoids 138 other pairs, leaving **939,943** unresolved.
 
+**[Can we avoid the forced promotion?](checks/intercept.md)**
+Using 280 shared targets in place of 579 requests leaves 939,644
+pairs. Two earlier knight captures avoid the only immediate forced
+promotion at a cost of 39 more pairs. The revised book leaves
+**939,683**. Every pair admits a move that prevents promotion
+on the next turn. Whether each admits a full defense is open.
+
+**[How many moves without check can a win require?](checks/nets.md)**
+With that book fixed, we found wins in both move orders for 16
+pairs. The mate deadlines range from 15 to 31 plies. This leaves
+**939,667** pairs. On one pair,
+every winning strategy has a line with at least four moves without
+check, even if we remove the mate deadline.
+
+**[How many requests can this search avoid?](checks/minimum.md)**
+Rebuilding the opening avoids another 2,779 pairs. The search finds
+two minimum lists of **936,888** requests for the current pool of
+positions. They use identical replies. One list asks for a defense
+against kingside castling where the other asks for a defense against
+queenside castling. Other continuations could lower the count further.
+
+**[Which requests affect the most first moves?](checks/shared.md)**
+Withholding just two requests together leaves the search unable to
+cover any first move. At one of these requests, any strategy that
+guarantees at least a draw allows the opponent to force four moves
+without check within nine plies. Both game values remain open.
+
+**[What happens one move deeper?](checks/advance.md)**
+We chose replies at all 12 requests tied for the greatest effect on
+first moves. Of 387 possible attacks, four repeat other requests and
+26 allow forced mate. The remaining 357 still need defenses. Replacing
+the 12 requests with these 357 raises the total to **937,233** in
+either opening list.
+
+**[Can a checking move really stop promotion?](checks/delay.md)**
+At eleven requests there is only one way to delay promotion.
+After a recapture, the pawn can still take a rook and promote
+to any piece. Changing earlier replies avoids all eleven and
+leaves **937,305** requests with the twelve deeper replies.
+Every remaining pair permits a way to prevent promotion for
+two opposing turns. The full-game defenses remain open.
+
+**[What if the defender has two checks?](checks/third.md)**
+One remaining pair lets the defender hold off promotion for exactly
+two turns. Lean checks both orders of the checks. Capturing the pawn
+earlier adds three requests overall. Each of the **937,308** remaining
+pairs passes the three-turn promotion test in both opening orders.
+All still need a full-game defense.
+
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the
 opening fixed, we found ten forced mates, 22 more independent defenses and
