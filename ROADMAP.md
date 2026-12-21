@@ -1578,6 +1578,21 @@ still outstanding. The list is much larger than the
 156,806 mixed requests before expansion. We need a defense that
 applies to many distinct boards before expanding another whole turn.
 
+#### Can one defense cover many boards?
+
+**Yes, when we can prove the other pieces cannot interrupt a sequence
+of checks.** The [queen and bishop example](checks/cage.md) covers
+585,349 distinct placements of all 32 pieces, each replayed in both
+opening orders. The kernel checks one rule for the whole family.
+A second rule allows two king escapes and gives a different answer
+to each.
+
+These rules recover 13 of the 151 independent defenses above. They
+miss all 966,811 outstanding requests. The next test should start
+with the outstanding list. Group positions by which pieces interfere
+with a candidate defense and try to prove a reply for each group.
+Measure how many requests disappear with the book held fixed.
+
 #### Can we switch between opening books?
 
 **Yes. Combining the books and checking returns left 212,664 requests before sharing fifth replies.**

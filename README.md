@@ -46,6 +46,12 @@ The kernel checks both move orders. Another 9,385 requests can borrow
 a retained answer and 890 can return after a reply. That leaves
 **966,811** requests for full-game defenses in the fixed opening.
 
+**[Can one defense cover many boards?](checks/cage.md)**
+One proof of repeated queen checks applies to **585,349** distinct
+placements of all 32 pieces replayed in both opening orders. It covers
+13 of the 151 known defenses. Neither this rule nor a second rule with
+two king escapes covers a remaining request.
+
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the
 opening fixed, we found ten forced mates, 22 more independent defenses and
