@@ -1588,10 +1588,29 @@ A second rule allows two king escapes and gives a different answer
 to each.
 
 These rules recover 13 of the 151 independent defenses above. They
-miss all 966,811 outstanding requests. The next test should start
-with the outstanding list. Group positions by which pieces interfere
-with a candidate defense and try to prove a reply for each group.
-Measure how many requests disappear with the book held fixed.
+miss all 966,811 requests left after transfers. A useful next test
+for these rules is to group the misses by which piece interferes
+and look for a reply that works for a whole group.
+
+#### Can a move without check force a win?
+
+[Searching the remaining list for mating threats](checks/threats.md)
+settled 40 requests while keeping the opening replies fixed.
+Each has an independent full-game defense in both move orders.
+On 29 pairs a common player for each color can also force mate.
+The proofs include the move entering the attack.
+
+| Result | Pairs | Remaining requests |
+| --- | ---: | ---: |
+| After transfers | | 966,811 |
+| Force mate within 9, 11 or 13 plies | 29 | 966,782 |
+| Cover every reply with a defense that can return to an earlier key | 11 | **966,771** |
+
+The [score extension](SolveChess/Reflect/Advance.lean) lets a player
+use the strongest available continuation one move earlier. To go
+further, look for attacks that can end in another checked tree
+instead of requiring a fresh mate proof in every branch. Test the
+opponent's full reply list and the clock before any reset.
 
 #### Can we switch between opening books?
 

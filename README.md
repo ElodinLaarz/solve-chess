@@ -52,6 +52,12 @@ placements of all 32 pieces replayed in both opening orders. It covers
 13 of the 151 known defenses. Neither this rule nor a second rule with
 two king escapes covers a remaining request.
 
+**[Can a move without check force a win?](checks/threats.md)**
+Searching for mating threats settled 40 more requests in both opening
+orders, leaving **966,771**. A shared strategy for each color forces
+mate within 13 plies on 29 pairs. The other 11 have full-game
+defenses that can revisit earlier positions.
+
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the
 opening fixed, we found ten forced mates, 22 more independent defenses and

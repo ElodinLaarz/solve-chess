@@ -67,7 +67,7 @@ end SolveChess.ReuseProof.Case{case}
 """
 
 
-def win(folder, index, path, branches):
+def win(folder, index, path, branches, quiet=1):
     """If no branch returns to an ancestor, try to certify a forced win."""
     tree = {}
     first = branches[0][0]
@@ -88,8 +88,8 @@ def win(folder, index, path, branches):
             return None
 
     other = split(root)
-    depth = verify(root, tree, 1)
-    if verify(other, reflected(tree), 1) != depth:
+    depth = verify(root, tree, quiet)
+    if verify(other, reflected(tree), quiet) != depth:
         raise ValueError("Different deadlines")
     name = f"ReuseWin{index}"
     file = folder / f"Win{index}.lean"
@@ -111,7 +111,7 @@ end {ns}
     return 2*depth + 1
 
 
-def export(source, plan, folder):
+def export(source, plan, folder, quiet=1):
     folder.mkdir(exist_ok=True, parents=True)
     rows = source.read_text(encoding="utf-8-sig").splitlines()
     starts = {}
@@ -128,12 +128,13 @@ def export(source, plan, folder):
         clock, path = row.split("\t")
         n, text = emit(i, clock, path, *starts[row])
         sizes.append(n)
-        limit = win(folder, sum(wins.values()), path, starts[row][1])
+        limit = win(folder, sum(wins.values()), path, starts[row][1], quiet)
         if limit is not None:
             wins[limit] += 1
         (folder / f"Pair{i}.lean").write_text(text, encoding="utf-8", newline="\n")
     print(f"Mate deadlines in plies {sorted(wins.items())}")
     print(f"Exported {len(starts)} pairs, largest graph {max(sizes)} keys")
+    return len(starts), sum(wins.values())
 
 
 if __name__ == "__main__":
