@@ -1675,6 +1675,27 @@ next test is to search the most shared targets for a forced win
 by the opponent. A loss there would refute the proposed route.
 Try a different check or retain the original request in that case.
 
+#### When must a winning player stop checking?
+
+**[Five more paired wins](checks/allowance.md) leave 958,857 requests.**
+They come from outside the 673 shared targets. Each has a win in
+at most 17 plies in both opening orders. We can also defend each
+start at any clock and history, where an earlier draw may prevent
+the win.
+
+One pair shows why a search that only adds more checks can miss
+a short win. Checks alone cannot force a win at any depth. Allow one
+non-check on each line and the best guaranteed deadline is exactly
+17 plies. A strategy with up to three non-checks wins within 15.
+These deadlines count moves by both sides, starting with the
+attacker. Only the attacker's moves spend the allowance.
+
+For future searches, keep the mating deadline and the number of
+non-checks separate. The defensive trees give concrete replies to
+every affordable attack. Try adding a non-check where those replies
+stop the attack, then check every continuation of the new move.
+Surviving a limited attack gives no full-game defense by itself.
+
 #### Can we switch between opening books?
 
 **Yes. Combining the books and checking returns left 212,664 requests before sharing fifth replies.**

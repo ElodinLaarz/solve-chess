@@ -8,11 +8,12 @@ from collections import Counter
 from pathlib import Path
 import sys
 
+from overlap import after
 from reuse_proof import win
 from threats import collection
 
 
-def build(source, guides, plan, folder):
+def build(source, guides, plan, folder, *, offset=0, allowance=None):
     rows = source.read_text(encoding="utf-8-sig").splitlines()
     cases = {}
     extra = {}
@@ -47,20 +48,29 @@ def build(source, guides, plan, folder):
 
     folder.mkdir(parents=True, exist_ok=True)
     depths = Counter()
-    for i, (row, (limit, paths)) in enumerate(cases.items()):
+    for i, (row, (limit, paths)) in enumerate(cases.items(), start=offset):
         _, path = row.split("\t")
         if not paths:
             raise ValueError("Missing branches")
-        n = win(folder, i, path, paths, quiet=limit)
+        # win verifies the tree after its entering move.
+        remaining = limit
+        if allowance is not None:
+            first = after(path + " " + paths[0][0])
+            remaining = allowance - int(not first.is_check())
+            if remaining < 0:
+                raise ValueError("First move exceeds the non-check limit")
+        n = win(folder, i, path, paths, quiet=remaining)
         if n is None or n > 2 * limit - 1:
             raise ValueError("Missing mate within the promised deadline")
         depths[n] += 1
     print(f"Mate deadlines in plies {sorted(depths.items())}")
     print(f"Exported {len(cases)} pairs from {sum(len(ps) for _, ps in cases.values())} paths")
-    for name, indices in [("All", range(len(cases))), ("Sample", [0, 45])]:
-        text = collection([], indices)
-        (folder / f"{name}.lean").write_text(text, encoding="utf-8", newline="\n")
+    return len(cases)
 
 
 if __name__ == "__main__":
-    build(*map(Path, sys.argv[1:]))
+    source, guides, plan, folder = map(Path, sys.argv[1:])
+    count = build(source, guides, plan, folder)
+    for name, indices in [("All", range(count)), ("Sample", [0, 45])]:
+        text = collection([], indices)
+        (folder / f"{name}.lean").write_text(text, encoding="utf-8", newline="\n")

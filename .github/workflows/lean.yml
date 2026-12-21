@@ -237,6 +237,26 @@ jobs:
       - name: Check repetition and shared targets with up to three surviving replies
         run: KERNEL_JOBS=2 bash checks/converge.sh "$RUNNER_TEMP/guided-tests/bin/python"
 
+  allowance:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 200 || 60 }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: false
+          build: true
+          build-args: allowance reuse SolveChess.Reflect.Marked SolveChess.Reflect.Guided --wfail
+      - name: Check wins and defensive replies under different limits on non-checks
+        run: |
+          python3 -m venv "$RUNNER_TEMP/allowance-tests"
+          py="$RUNNER_TEMP/allowance-tests/bin/python"
+          "$py" -m pip install "chess==1.11.2"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then export FULL_ALLOWANCE=1; fi
+          KERNEL_JOBS=2 bash checks/allowance.sh "$py"
+
   cage:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -536,6 +556,9 @@ jobs:
       - name: Verify all groups against their shared targets in the kernel
         if: github.event_name == 'workflow_dispatch'
         run: KERNEL_JOBS=2 bash checks/converge.sh "$RUNNER_TEMP/finish-tests/bin/python" .lake/guided/full/remaining.tsv
+      - name: Match the five wins to the remaining requests
+        if: github.event_name == 'workflow_dispatch'
+        run: KERNEL_JOBS=2 bash checks/allowance.sh "$RUNNER_TEMP/finish-tests/bin/python" .lake/choices/full/remaining.tsv
       - name: Publish the outstanding paired requests and their clocks
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -598,6 +621,13 @@ jobs:
         with:
           name: choice-requests
           path: .lake/choices/full/remaining.tsv
+          if-no-files-found: error
+      - name: Publish requests after the five wins with one non-check
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: allowance-requests
+          path: .lake/allowance/full/once.tsv
           if-no-files-found: error
       - name: Replay all fifth-move proofs in the kernel
         if: github.event_name == 'workflow_dispatch'

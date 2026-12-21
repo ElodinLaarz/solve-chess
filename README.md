@@ -77,6 +77,12 @@ Grouping checks with up to three surviving replies reduces another
 1,444 requests to 673 new ones, leaving **958,862**. In one group,
 a single defense at clock one would cover 15 opening pairs.
 
+**[When must a winning player stop checking?](checks/allowance.md)**
+Five more pairs have forced wins within 17 plies, leaving
+**958,857** requests. On one pair, a player allowed one move
+without check needs exactly 17 plies to force mate. Allowing
+three such moves gives a win within 15.
+
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the
 opening fixed, we found ten forced mates, 22 more independent defenses and

@@ -31,7 +31,7 @@ def pairedRequest (clock path : String) : IO Entry := do
     throw (IO.userError s!"Unpaired request at {path}")
   return ⟨{s.position with board := s.position.board.pack}, s.halfMoveClock⟩
 
-private def parse {α : Type} (fork : List (Move × Move × α) → α)
+def parse {α : Type} (fork : List (Move × Move × α) → α)
     (tip : String → Option α) : Nat → List String → IO (α × List String)
   | 0, _ => throw (IO.userError "Tree too deep")
   | _+1, [] => throw (IO.userError "Missing branch")

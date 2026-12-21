@@ -61,6 +61,10 @@ root = "Reuse"
 name = "cage"
 root = "CageReplay"
 
+[[lean_exe]]
+name = "allowance"
+root = "AllowanceReplay"
+
 # Certificates replayed by the kernel. `lake build Certs` checks the four
 # small ones. `lake build Certs.ThreePawn` and `lake build Certs.FourPawn`
 # check the two large ones. Allow about 1 GB of memory for each core.
