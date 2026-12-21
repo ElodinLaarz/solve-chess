@@ -130,6 +130,14 @@ first moves. Of 387 possible attacks, four repeat other requests and
 the 12 requests with these 357 raises the total to **937,233** in
 either opening list.
 
+**[Can a checking move really stop promotion?](checks/delay.md)**
+At eleven requests there is only one way to delay promotion.
+After a recapture, the pawn can still take a rook and promote
+to any piece. Changing earlier replies avoids all eleven and
+leaves **937,305** requests with the twelve deeper replies.
+Every remaining pair permits a way to prevent promotion for
+two opposing turns. The full-game defenses remain open.
+
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the
 opening fixed, we found ten forced mates, 22 more independent defenses and

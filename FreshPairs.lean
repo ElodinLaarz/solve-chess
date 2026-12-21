@@ -1,5 +1,5 @@
 import SolveChess.Reflect.CheckIO
-import SolveChess.Reflect.Intercept
+import SolveChess.Reflect.Twice
 
 /-! Replay both histories of every provider, checking for repeated keys. -/
 
@@ -8,8 +8,9 @@ open SolveChess.OpeningCertificate SolveChess.Reflect.Split.Develop
 
 def main (args : List String) : IO Unit := do
   let intercept := args.head? == some "--intercept"
-  let [file] := (if intercept then args.drop 1 else args) |
-    throw (IO.userError "Usage: freshPairs [--intercept] REQUESTS")
+  let twice := args.head? == some "--twice"
+  let [file] := (if intercept || twice then args.drop 1 else args) |
+    throw (IO.userError "Usage: freshPairs [--intercept|--twice] REQUESTS")
   let mut n := 0
   for row in ← IO.FS.lines file do
     let [clock, path] := row.splitOn "\t" | throw (IO.userError "Expected clock and moves")
@@ -21,7 +22,10 @@ def main (args : List String) : IO Unit := do
     if intercept then
       unless e.position.sideToMove == .black && Intercept.prevent e.position do
         throw (IO.userError s!"No reply prevents promotion at {row}")
+    if twice && !Intercept.twice e.position then
+      throw (IO.userError s!"No two-turn promotion defense at {row}")
     n := n + 1
   if n == 0 then throw (IO.userError "No pairs")
   IO.println s!"Checked {n} pairs with no repeated key in either history"
   if intercept then IO.println s!"Can prevent the next promotion at all {n} pairs"
+  if twice then IO.println s!"Can prevent promotion for two turns at all {n} pairs"

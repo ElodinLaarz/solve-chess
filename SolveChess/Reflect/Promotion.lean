@@ -32,12 +32,14 @@ def offers (c : Color) (t : Target) (paths : List (List Move)) (p : Position) : 
   (PromotionPiece.all.all fun k =>
     decide (IsLegalMove p (t.take k)) && decide (promoted c t (applyMove p (t.take k)) k))
 
-def check (c : Color) (t : Target) (ms : List Move) (paths : List (List Move)) : Bool :=
+def checkExcept (delay : Option Move) (c : Color) (t : Target) (ms : List Move) (paths : List (List Move)) : Bool :=
   let s := endOf ms
   let ds := fastLegalMoves s.position
   prefixOK initialState ms && once s && s.position.sideToMove == c &&
     decide (s.halfMoveClock < 99) && decide (t.queen ≠ t.rook) && !ds.isEmpty &&
-    ds.all fun d => offers c t paths (applyMove s.position d)
+    ds.all fun d => delay == some d || offers c t paths (applyMove s.position d)
+
+def check := checkExcept none
 
 def Continuations {c : Color} (t : Target) (s : GameState) (f : Strategy c)
     (P : Outcome → Prop) : Prop :=
@@ -74,10 +76,16 @@ private theorem alive {s : GameState} {paths : List (List Move)}
     obtain ⟨leg, path⟩ := (Bool.and_eq_true _ _).mp ((Bool.and_eq_true _ _).mp good).2
     exact Ongoing.of_legalMove (m := m) (of_decide_eq_true leg) (live_of_path path) few early
 
-theorem required {c : Color} {t : Target} {ms : List Move} {paths : List (List Move)}
-    (ok : check c t ms paths = true) : Required c t ms := by
+/-- A single reply can be deferred when its continuation is checked separately. -/
+theorem requiredExcept {delay : Option Move} {c : Color} {t : Target} {ms : List Move}
+    {paths : List (List Move)} (ok : checkExcept delay c t ms paths = true)
+    (waits : ∀ d, delay = some d → Ongoing (stepState (endOf ms) d)) :
+    LegalLine initialState ms ∧ ReachableState (endOf ms) ∧ Ongoing (endOf ms) ∧
+    t.queen ≠ t.rook ∧ ∀ (f : Strategy c) (P : Outcome → Prop),
+      Guarantees c f P (endOf ms) →
+      (∃ d, delay = some d ∧ f (endOf ms) = .move d) ∨ Continuations t (endOf ms) f P := by
   let s := endOf ms
-  simp only [check, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at ok
+  simp only [checkExcept, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at ok
   obtain ⟨⟨⟨⟨⟨⟨line, onceOnly⟩, side⟩, early⟩, diff⟩, someMove⟩, all⟩ := ok
   have few : repetitionCount s < 2 := count_lt onceOnly _
   have nextFew (d : Move) : repetitionCount (stepState s d) < 3 := by
@@ -89,11 +97,12 @@ theorem required {c : Color} {t : Target} {ms : List Move} {paths : List (List M
     simp only [stepState]
     split <;> omega
   have offered (d : Move) (leg : IsLegalMove s.position d) :=
-    List.all_eq_true.mp all d ((mem_fastLegalMoves_iff _ _).mpr leg)
+    (Bool.or_eq_true _ _).mp (List.all_eq_true.mp all d ((mem_fastLegalMoves_iff _ _).mpr leg))
   have live (d : Move) (leg : IsLegalMove s.position d) : Ongoing (stepState s d) := by
+    obtain h | h := offered d leg
+    · exact waits d (beq_iff_eq.mp h)
     apply alive (paths := paths) (Nat.lt_trans (time _) (by decide))
       (Nat.lt_trans (nextFew _) (by decide))
-    have h := offered d leg
     simp only [offers, Bool.and_eq_true] at h
     exact h.1.1.1
   have ongoing : Ongoing s := by
@@ -119,7 +128,9 @@ theorem required {c : Color} {t : Target} {ms : List Move} {paths : List (List M
   | ownDrawWithMove _ _ _ _ claim =>
     exact (claim.elim (Nat.not_le_of_gt (nextFew _)) (Nat.not_le_of_gt (time _))).elim
   | @ownMove _ d _ _ chose leg after =>
-    have a := offered d leg
+    obtain skip | a := offered d leg
+    · exact .inl ⟨d, beq_iff_eq.mp skip, chose⟩
+    right
     simp only [offers, Bool.and_eq_true, decide_eq_true_eq] at a
     refine ⟨d, chose, ⟨ongoing,leg⟩, a.1.1.2, a.1.2, ?_⟩
     intro k
@@ -132,5 +143,11 @@ theorem required {c : Color} {t : Target} {ms : List Move} {paths : List (List M
     refine ⟨fun turn => ?_, trivial⟩
     change (endOf ms).position.sideToMove.opponent = c at turn
     exact (Color.self_ne_opponent c (side ▸ turn.symm)).elim
+
+theorem required {c : Color} {t : Target} {ms : List Move} {paths : List (List Move)}
+    (ok : check c t ms paths = true) : Required c t ms := by
+  obtain ⟨line,reach,live,diff,all⟩ := requiredExcept (delay := none) ok (by simp)
+  refine ⟨line,reach,live,diff,fun f P g => ?_⟩
+  exact (all f P g).resolve_left (by simp)
 
 end SolveChess.Reflect.Split.Promotion

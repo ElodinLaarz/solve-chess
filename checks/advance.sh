@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Replay all twelve replies. Optional arguments are the two remaining
-# lists from minimum.sh. Either one can use this same reduction.
+# Replay the twelve replies on one or more remaining lists produced
+# by minimum.sh or delay.sh.
 set -euo pipefail
 py=$1
 shift
@@ -45,7 +45,12 @@ for input in "$@"; do
     mkdir -p "$out"
     cp "$src"/{next.tsv,tree.txt} "$out/"
     verify "$out" "$input"
-    grep -Fx 'Verified 38 removed, 937233 remain' "$out/audit.log"
+    case $(wc -l < "$input") in
+        936888) grep -Fx 'Verified 38 removed, 937233 remain' "$out/audit.log" ;;
+        936960) grep -Fx 'Verified 38 removed, 937305 remain' "$out/audit.log"
+                .lake/build/bin/freshPairs --twice "$out/next.tsv" ;;
+        *) echo 'Unexpected opening list size' >&2; exit 1 ;;
+    esac
     cmp "$src/Book.lean" "$out/Book.lean"
     i=$((i+1))
 done

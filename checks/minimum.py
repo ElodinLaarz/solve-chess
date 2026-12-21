@@ -84,7 +84,7 @@ def rebuild(rows, folder, omitted, swap):
     print("Rebuilt all single removals and every candidate minimum from scratch")
 
 
-def variants(source, folder, full):
+def variants(source, folder, mode):
     """Check the witness format, identify the swap and materialize both omissions."""
     rows = source.read_text(encoding="utf-8-sig").splitlines()
     pairs, choices, dropped = [], [], []
@@ -101,7 +101,9 @@ def variants(source, folder, full):
             dropped.extend(ids)
         else:
             raise ValueError(line)
-    expected = (939667, 12, 2779) if full else (414, 1, 6)
+    full = mode != "sample"
+    expected = {"sample": (414, 1, 6), "full": (939667, 12, 2779),
+                "delay": (939952, 12, 2992)}[mode]
     if (len(rows), len(pairs), len(set(dropped))) != expected or len(dropped) != expected[2]:
         raise ValueError("Unexpected reduction")
     if len({i for pair in pairs for i in pair}) != 2 * len(pairs) or len(choices) != 2:
@@ -136,4 +138,4 @@ if __name__ == "__main__":
     if len(sys.argv) == 2:
         small(folder)
     else:
-        variants(Path(sys.argv[2]), folder, sys.argv[3] == "full")
+        variants(Path(sys.argv[2]), folder, sys.argv[3])
