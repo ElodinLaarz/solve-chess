@@ -264,6 +264,8 @@ jobs:
         run: bash checks/intercept.sh "$RUNNER_TEMP/allowance-tests/bin/python"
       - name: Check the forced non-checks and replay an expanded book
         run: bash checks/compel.sh "$RUNNER_TEMP/allowance-tests/bin/python"
+      - name: Check the minimum request sets on a small book and replay both castling alternatives
+        run: bash checks/minimum.sh "$RUNNER_TEMP/allowance-tests/bin/python"
 
   cage:
     runs-on: ubuntu-latest

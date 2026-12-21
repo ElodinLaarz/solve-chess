@@ -44,6 +44,19 @@ theorem paired {e : Entry} {m : Move} {ms : List Move} (ok : pair e m ms = true)
   exact ⟨⟨⟨⟨⟨⟨⟨Queen.fast_prefix pa, once_of_unique sa⟩, ca⟩, ka⟩,
     Queen.fast_prefix pb⟩, once_of_unique sb⟩, cb⟩, kb⟩
 
+/-- Either real opening history suffices for the exact bound at this request. -/
+theorem paidAtPair {e : Entry} {a : Move} {ms : List Move} (ok : pair e a ms = true)
+    (either : (∃ g, ForcesAtLeastDraw .black g (endOf (directLine 4 a ms))) ∨
+      (∃ g, ForcesAtLeastDraw .white g (endOf (splitLine 4 a ms)))) :
+    cutoff .white e.position ≤ e.bound := by
+  apply Nat.le_of_not_gt
+  intro lt
+  have small := Nat.lt_of_lt_of_le lt (cutoff_le .white e.position)
+  obtain ⟨_, directWin, _, splitWin⟩ := pair_wins (paired ok) ((cutoff_iff small).mpr lt)
+  rcases either with ⟨_, hold⟩ | ⟨_, hold⟩
+  · exact cannot_win (c := .white) hold (Frozen.test_iff.mpr directWin)
+  · exact cannot_win (c := .black) hold (Frozen.test_iff.mpr splitWin)
+
 /-- Compose the opening with any sequence of checked reductions.
     At its last table, each defense can use either actual history. -/
 def afterReduction {rows grants dst : Table} {prior : Defense}
@@ -58,14 +71,8 @@ def afterReduction {rows grants dst : Table} {prior : Defense}
   apply List.all_eq_true.mpr
   intro e mem
   apply decide_eq_true
-  apply Nat.le_of_not_gt
-  intro lt
   obtain ⟨a, ms, ok, either⟩ := safe e (Array.mem_toList_iff.mp mem)
-  have small := Nat.lt_of_lt_of_le lt (cutoff_le .white e.position)
-  obtain ⟨_, directWin, _, splitWin⟩ := pair_wins (paired ok) ((cutoff_iff small).mpr lt)
-  rcases either with ⟨_, hold⟩ | ⟨_, hold⟩
-  · exact cannot_win (c := .white) hold (Frozen.test_iff.mpr directWin)
-  · exact cannot_win (c := .black) hold (Frozen.test_iff.mpr splitWin)
+  exact paidAtPair ok either
 
 /-- The provider can choose a different strategy and a different move
     order for every request. Local continuations can contain cycles.

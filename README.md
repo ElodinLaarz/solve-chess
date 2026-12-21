@@ -110,6 +110,13 @@ pairs. The mate deadlines range from 15 to 31 plies. This leaves
 every winning strategy has a line with at least four moves without
 check, even if we remove the mate deadline.
 
+**[How many requests can this search avoid?](checks/minimum.md)**
+Rebuilding the opening avoids another 2,779 pairs. The search finds
+two minimum lists of **936,888** requests for the current pool of
+positions. They use identical replies. One list asks for a defense
+against kingside castling where the other asks for a defense against
+queenside castling. Other continuations could lower the count further.
+
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the
 opening fixed, we found ten forced mates, 22 more independent defenses and
