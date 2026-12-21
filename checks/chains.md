@@ -173,6 +173,9 @@ endpoints are live. This rules out a defense relying entirely on
 checks. A single move without check is also insufficient. These
 finite tests give no game value.
 
+The [next experiment](follow_up.md) tests the same queen move
+after each escape and proves exactly what would justify both moves.
+
 ## Reproduce the checks
 
 Use Lean, a C++20 compiler and Python with `chess==1.11.2`. The first

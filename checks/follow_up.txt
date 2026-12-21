@@ -1,0 +1,209 @@
+plan 0
+after d2d3 a2a3 3
+after d2d3 a2a4 3
+after d2d3 b1a3 3
+after d2d3 b1c3 3
+after d2d3 b2b3 3
+after d2d3 c1d2 3
+after d2d3 c1e3 3
+after d2d3 c1h6 3
+after d2d3 c2c3 3
+after d2d3 c2c4 3
+after d2d3 d1e2 3
+after d2d3 d1f3 3
+after d2d3 e4d5 3
+after d2d4 a2a3 3
+after d2d4 a2a4 3
+after d2d4 b1a3 3
+after d2d4 b1c3 3
+after d2d4 b2b3 3
+after d2d4 c1d2 3
+after d2d4 c1e3 3
+after d2d4 c1h6 3
+after d2d4 c2c3 3
+after d2d4 c2c4 3
+after d2d4 d1e2 3
+after d2d4 d1f3 3
+after d2d4 e4d5 3
+after d2d4 f1a6 3
+after d2d4 f1c4 3
+after d2d4 f1d3 3
+f6g6
+c1g5 g6g5
+c1g5 d1g4 g5g4
+c1g5 e2g4 g5g4
+c1g5 f3g4 g5g4
+d1g4 g6g4
+d2g5 g6g5
+d2g5 d1g4 g5g4
+e2g4 g6g4
+e3g5 g6g5
+e3g5 d1g4 g5g4
+f3g4 g6g4
+g3h4 b4e7
+g3h4 c1g5 g6g5
+g3h4 d2g5 g6g5
+g3h4 e3g5 g6g5
+g3h4 f3f6 g6g4
+g3h4 h6g5 g6g5
+h6g5 g6g5
+h6g5 d1g4 g5g4
+plan 1
+after d2d3 b1d2 1
+after d2d3 c1f4 1
+after d2d4 b1d2 1
+after d2d4 c1f4 1
+after h2h4 a2a3 1
+after h2h4 a2a4 1
+after h2h4 b1a3 1
+after h2h4 b1c3 1
+after h2h4 b2b3 1
+after h2h4 c2c3 1
+after h2h4 c2c4 1
+after h2h4 d1e1 1
+after h2h4 d1e2 1
+after h2h4 d1h5 1
+after h2h4 e4d5 1
+after h2h4 f1a6 1
+after h2h4 f1c4 1
+after h2h4 f1d3 1
+after h2h4 f1e2 1
+after h2h4 f2f4 1
+after h2h4 g1f3 1
+after h2h4 h1h2 1
+after h2h4 h1h3 1
+after h2h4 h4h5 1
+f6f4
+plan 2
+after d2d3 d1e1 2
+after d2d3 g1e2 2
+after d2d4 d1d3 2
+after d2d4 d1d4 5
+after d2d4 d1e1 2
+after d2d4 g1e2 2
+f6g6
+c1g5 g6g5
+c1g5 g3f3 c8g4
+c1g5 g3f3 f3g3 g5f4
+c1g5 g3f3 f3g3 g3h4 b4e7
+g3f3 g6g4
+g3f3 f3e3 e5d4
+g3f3 f3e3 e3d3 g4e4
+g3f3 f3e3 e3d4 g4e4
+g3h4 g6g4
+plan 3
+after d2d3 c1g5 2
+after d2d4 c1g5 2
+f6g5
+d1g4 g5g4
+plan 4
+after d2d3 d1d2 3
+after d2d4 d1d2 5
+b4d2
+a2a3 f6f4
+a2a4 f6f4
+b1a3 f6f4
+b1c3 f6f4
+b1d2 f6f4
+b2b3 f6f4
+b2b4 f6f4
+c1d2 f6g6
+c1d2 d2g5 g6g5
+c1d2 g3h4 g6g4
+c2c3 f6f4
+c2c4 f6f4
+e4d5 f6f4
+f1a6 f6f4
+f1b5 d4b5
+f1b5 a2a3 f6f4
+f1b5 a2a4 f6f4
+f1b5 b1a3 f6f4
+f1b5 b1c3 f6f4
+f1b5 b1d2 f6f4
+f1b5 b2b3 f6f4
+f1b5 b2b4 f6f4
+f1b5 c1d2 f6g6
+f1b5 c1d2 d2g5 g6g5
+f1b5 c1d2 d2g5 g3f3 b5d4
+f1b5 c1d2 g3f3 g6e4
+f1b5 c1d2 g3f3 f3g3 e4g4
+f1b5 c1d2 g3h4 g6g4
+f1b5 c2c3 f6f4
+f1b5 c2c4 f6f4
+f1b5 e4d5 f6f4
+f1b5 f2f3 d2e1
+f1b5 f2f4 f6f4
+f1b5 g1e2 f6g5
+f1b5 g1e2 g3f3 g5g4
+f1b5 g1f3 f6f4
+f1b5 g1h3 f6g6
+f1b5 g1h3 g3f3 g6g4
+f1b5 g1h3 g3h4 g6g4
+f1b5 g1h3 h3g5 g6g5
+f1b5 g1h3 h3g5 g3f3 g5g4
+f1b5 h2h3 f6f4
+f1b5 h2h4 f6f4
+f1c4 f6f4
+f1d3 f6f4
+f1e2 f6f4
+f2f3 d2e1
+f2f4 f6f4
+g1e2 f6g5
+g1f3 f6f4
+g1h3 f6g6
+g1h3 g3h4 g6g4
+g1h3 h3g5 g6g5
+h2h3 f6f4
+h2h4 f6f4
+plan 5
+after d2d3 f1e2 6
+d4e2
+d1e2 f6g6
+d1e2 c1g5 g6g5
+d1e2 c1g5 e2g4 g5g4
+d1e2 c1g5 g3f3 g5f4
+d1e2 e2g4 g6g4
+d1e2 g3f3 g6g4
+d1e2 g3f3 f3e3 g4f4
+d1e2 g3h4 b4e7
+d1e2 g3h4 c1g5 g6g5
+g1e2 f6g6
+g1e2 c1g5 g6g5
+g1e2 c1g5 g3f3 c8g4
+g1e2 c1g5 g3f3 f3g3 g4e2
+g1e2 c1g5 g3f3 f3g3 g3h3 g5g4
+g1e2 g3f3 c8g4
+g1e2 g3f3 f3e3 d5d4
+g1e2 g3f3 f3e3 e2d4 g6g5
+g1e2 g3f3 f3e3 e2d4 f2f4 g5f4
+g1e2 g3f3 f3g3 g4e2
+g1e2 g3f3 f3g3 c1g5 g6g5
+g1e2 g3f3 f3g3 c1g5 g3h3 g5g4
+g1e2 g3f3 f3g3 g3h3 g6g4
+g1e2 g3f3 f3g3 g3h4 g6g4
+g1e2 g3h4 g6g4
+plan 6
+after d2d4 f1e2 5
+d4e2
+d1e2 f6g6
+d1e2 c1g5 g6g5
+d1e2 c1g5 e2g4 g5g4
+d1e2 c1g5 g3f3 g5f4
+d1e2 e2g4 g6g4
+d1e2 g3f3 g6g4
+d1e2 g3f3 f3e3 g4e4
+d1e2 g3h4 b4e7
+d1e2 g3h4 c1g5 g6g5
+g1e2 f6g6
+g1e2 c1g5 g6g5
+g1e2 c1g5 g3f3 g5g4
+g1e2 c1g5 g3f3 f3e3 g4e4
+g1e2 g3f3 g6e4
+g1e2 g3f3 f3g3 e4g4
+g1e2 g3h4 g6g4
+plan 7
+after h2h4 g1e2 2
+d4e2
+d1e2 f6f4
+f1e2 f6f4
+g3h2 f6h4

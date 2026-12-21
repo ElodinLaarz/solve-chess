@@ -1847,12 +1847,21 @@ the chosen pawn move works on every reachable, ongoing arrival
 exactly when that one escape can be defended in either opening order.
 All three pairs remain open.
 
-**Next, search for moves without check from the three escapes.**
-For any defense that guarantees at least a draw, [the opponent can
-force two moves without check](checks/chains.md#how-long-can-the-defense-keep-checking)
-on some line within 13 plies, or seven on the third pair. Search
-for a common move and allow at least one more move without check
-on the most demanding lines. A return or perpetual would suffice.
+#### Can the same move cover the three escapes?
+
+**[One queen move leads to 66 forced mates in 90 branches](checks/follow_up.md).**
+The other 24 branches leave 23 distinct requests. Lean proves that
+two players, one per color, can make the prescribed moves on all
+three lines and avoid losing exactly when each request admits a
+defense in either order. Adding the mating paths to the fixed book
+gave no further returns. We keep the 937,175 requests.
+
+**Next, look for a defense that can play at least two more moves
+without check.** From each of the 24 histories, the opponent can
+force this within 17 plies on some line. Start with the shared
+request, where a single defense would cover both pawn orders.
+Check every reply to any proposed moves, looking for a return
+to the book or a verified perpetual.
 
 #### Can we switch between opening books?
 

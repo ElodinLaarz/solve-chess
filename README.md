@@ -162,6 +162,12 @@ We reduced 65 requests to defenses already on the list. This leaves
 just one unanswered escape in each of three more pairs. Lean proves
 exactly what remains to justify the chosen move in both orders.
 
+**[Can one queen move cover all three escapes?](checks/follow_up.md)**
+Eight scripts force mate after 66 of the 90 legal replies in each
+move order. Lean reduces the two prescribed moves to 23 distinct
+defenses. This would replace three requests with 23, so we keep the
+smaller list above.
+
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the
 opening fixed, we found ten forced mates, 22 more independent defenses and

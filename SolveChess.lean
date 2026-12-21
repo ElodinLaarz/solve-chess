@@ -41,6 +41,7 @@ import SolveChess.Perpetual.Search
 import SolveChess.Contact.Window
 import SolveChess.Reflect.ForcedReset
 import SolveChess.Reflect.Script
+import SolveChess.Reflect.FollowUp
 import SolveChess.Reflect.OneEscape
 import SolveChess.Contact.Refute
 import SolveChess.Contact.Fallback
@@ -177,6 +178,7 @@ tournament procedures):
 - `SolveChess.Reflect.EntryClock` transfers mate deadlines across clock resets.
 - `SolveChess.Reflect.ForcedReset` tests arrivals where every opposing reply resets the clock.
 - `SolveChess.Reflect.Script` checks one response tree across different starting boards.
+- `SolveChess.Reflect.FollowUp` checks two prescribed moves and removes proved mates after the escape.
 - `SolveChess.Reflect.OneEscape` proves when a single escape decides a chosen pawn move or capture.
 - `SolveChess.Contact.Criterion` characterizes when the defense has a non-losing continuation.
 - `SolveChess.Contact.Refute` checks attacks against whole families of defenses.
