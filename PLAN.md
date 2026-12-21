@@ -204,8 +204,9 @@ excludes the index, proof and strategy data.
    [Bound tables](BOUNDS.md) replace the two root searches per byte with
    lookups of the entries one move away. Local checks suffice even though
    the position graph has cycles, because a position and clock never
-   repeat. Still to prove: every exact table passes the check, and one
-   byte per key yields all four bounds.
+   repeat. [Completeness](SolveChess/ExactComplete.lean) now covers visible
+   exact tables closed under legal moves with a correct move generator.
+   The one-byte representation of all four bounds is a separate question.
 3. **Measure reuse.** Compare a cache indexed by the full game state
    with one using the proved reduction on the same search. Count keys,
    bytes, cache hits, evaluation time and verification time. Use

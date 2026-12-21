@@ -466,6 +466,13 @@ complete draw for every position in the family.
 | [E-file opening](SolveChess/Reflect/Develop.lean), [deadline](SolveChess/Reflect/Deadline.lean) and [players](SolveChess/Reflect/Play.lean) | Use the earliest turn of each position to play both finite defenses |
 | [First move](SolveChess/Reflect/FinishFirst.lean), [counterattacks](SolveChess/Reflect/GuardResult.lean) and [defense](SolveChess/Reflect/Protected.lean) | Force mate from a fresh start or defend either color at any clock inside the checked trees |
 | [Combining defenses](SolveChess/Reflect/OpeningReplay.lean) and [alternative replies](SolveChess/Reflect/Alternatives.lean) | Reuse a verified continuation from another book or change a losing reply |
+| [Claim tests](SolveChess/FastClaims.lean) | Check repeated keys square by square during kernel replay |
+| [Reply covers](SolveChess/ReplyCover.lean), [opening checks](SolveChess/Reflect/Cover.lean), [example](SolveChess/Reflect/CoverExample.lean) and [overlap](SolveChess/Reflect/Overlap.lean) | Check alternative defenses and shared exits |
+| [Blocks](SolveChess/Reflect/Block.lean) and [ranks](SolveChess/Reflect/Ranked.lean) | Verify refutations and play the certified replies |
+| [Combined](SolveChess/Reflect/Combine.lean), [quiet](SolveChess/Reflect/Quiet.lean) and [joint](SolveChess/Reflect/Joint.lean) libraries | Reuse defenses at their proved clocks in separate builds |
+| [Circuits](SolveChess/Reflect/Circuit.lean), [soundness](SolveChess/Reflect/CircuitSound.lean) and [players](SolveChess/Reflect/CircuitResult.lean) | Replay cycles and verify the resulting strategies |
+| [Sharing](SolveChess/Reflect/Share.lean), [example](SolveChess/Reflect/ShareExample.lean), [responses](SolveChess/Reflect/Responses.lean) and [family example](SolveChess/Reflect/FamilyExample.lean) | Verify simultaneous responses and retained requests |
+| [Escapes](SolveChess/Reflect/Escape.lean) and [checking runs](SolveChess/Reflect/CheckRun.lean) | Replay forced replies and bounded checks |
 | [Exits](SolveChess/Reflect/ReachExit.lean), [checking attacks](SolveChess/Reflect/Pressure.lean) and [opening proof](SolveChess/Reflect/EarlyResult.lean) | Follow the same winning strategy until the defender forces a given number of moves without check |
 | [Mate rule](SolveChess/Horizon/Close.lean) and [verified lines](SolveChess/Reflect/LineResult.lean) | Rule out king escapes, captures and blocks in 298 reachable positions |
 | [Reflection](SolveChess/Reflect/Bounds.lean), [opening equivalence](SolveChess/Reflect/Criterion.lean) and [table](SolveChess/Reflect/Table.lean) | Construct both defenses from one set of clock bounds against White |

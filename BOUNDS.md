@@ -315,8 +315,8 @@ The [251-entry certificate](SolveChess/PawnDefense.lean) instead plays
 
 The holder plays the first move the table accepts, so each `C` is an
 upper bound on the smallest certificate. `C` still counts entries after
-a promotion to a bishop or knight, because the checker has no rule yet
-for those dead positions. The [corner table](PLAN.md#calibrate-the-checker-on-the-corner-defense)
+a promotion to a bishop or knight. These measurements predate the
+[minor material rule](SolveChess/Minor.lean) for those dead positions. The [corner table](PLAN.md#calibrate-the-checker-on-the-corner-defense)
 covers the whole family with 1,910 rows. One start needs 251.
 
 ### Smaller certificates
@@ -676,7 +676,7 @@ cannot skip a position. A local run with one Lean thread and
 exclude finding the defenses. The compiled test is faster.
 
 ```sh
-lake build SolveChess.Duel.Proof --wfail
+lake build SolveChess.Duel.Proof SolveChess.Horizon.Cuts --wfail
 lake env lean -j1 -M2048 -DwarningAsError=true checks/Duel.lean
 lake build endings --wfail
 lake exe endings check-duel
@@ -832,9 +832,9 @@ beside it, 59 entries per second over all 24 threads.
   in use. The walk for one side keeps its table on one thread, and that
   search now sets its tables to the size of its limit at the start. The
   two-sided solver still shares its index.
-- Lean proves that an accepted table is correct. The converse is tested
-  on these runs and not yet proved. The exact table should pass,
-  because the move that wins at the last winning clock also wins earlier.
+- [Exact checker completeness](SolveChess/ExactComplete.lean) gives the
+  converse for visible exact tables closed under legal moves, assuming
+  a correct move generator. One-sided certificates may omit moves.
 - Kernel checking is slow. One local run took 4.8 s for the 4 entries and
   8.9 s for the 28 with the reference conditions. The [replay](#replaying-a-certificate-in-the-kernel)
   checks 1 to 2.5 entries per second on each thread. The compiled check

@@ -552,14 +552,15 @@ The proof shows that switching defenses this way preserves the guarantee.
 
 The two tests are `black_criterion` and `white_criterion` in
 [Fifth.Result](SolveChess/Fifth/Result.lean). Both hypotheses of
-`finish_exact` are open. The reference computation is finite and far
-too expensive to run for the rest of the game.
+`finish_exact` are open. Its conclusion is a draw value. The reference
+computation is finite and far too expensive for practical play.
 
 CI checks the proof of soundness, runs the finite tests and
 independently replays the moves. The separate kernel replay splits
 the calculation by attacking move. It can take hours on one core.
 The script uses Lake's build cache and defaults to one branch at a
-time. Use `--jobs` to increase parallelism if memory allows.
+time. Use `--jobs` to set the maximum number of branch targets in one
+Lake build. If a batch fails, the script stops before the next batch.
 
 ```sh
 lake build SolveChess.Fifth.FileCheck SolveChess.Horizon.Extra --wfail
@@ -837,8 +838,8 @@ in the table.
 
 To prove a draw, `solve_pairs` lets us choose which side to defend in
 each pair. Prove that Black can hold the direct game or that White can
-hold the split game. This construction uses the expensive reference
-search. For a player that uses only local lookups and move generation,
+hold the split game. The reference search yields a value theorem.
+For a player that uses only local lookups and move generation,
 `finish_table` needs a verified clock bound against White covering all
 direct exits. Both routes still require a kernel replay of the concrete
 table checks.
@@ -1300,8 +1301,7 @@ zero, sixteen at one and two at six. An independent trial also merged
 the two-pawn defenses from [Duel](SolveChess/Duel/Proof.lean) and
 [PR 14](https://github.com/ElodinLaarz/solve-chess/pull/14) at
 `938174a`. They covered zero compact exits. The reproduction below
-requires only the [replay checker](SolveChess/Replay.lean) from that PR,
-included here unchanged.
+uses the [replay checker](SolveChess/Replay.lean) now in the repository.
 
 **Why does the last pair take two checks?** Each king has just one
 legal escape. Checking the defender's reply establishes the bound
@@ -1507,6 +1507,12 @@ The columns use the direct move order. The [Lean replay](Family.lean)
 checks both move orders. The [search](checks/fold.cpp) compares full
 keys after grouping by hash. It uses material and short tactical tests
 to choose candidate destinations. These tests cannot certify a defense.
+The counts above minimize the number of keys. The number of legal
+attacks breaks ties. No engine screened the selected replies. For a
+separate comparison, run `fold REQUESTS.tsv --branching` to charge one
+unit per retained request and one per legal attack on a new destination.
+That score estimates the next layer only. A small score gives no
+guarantee about the cost or outcome of the full game.
 
 The second reduction removes three White turns by checking every
 attack, 133 Black turns by borrowing an answer implied by a retained
@@ -1614,9 +1620,9 @@ accepts a full-game bound covering the remaining requests.
 `Responses.closePairs` also permits a different choice of history
 for each request that the bound misses. A strategy avoiding defeat
 for Black in the direct game or White in the reflected game suffices.
-This second construction uses the exact reference cutoff and may be
-expensive to play. A finite search with unresolved leaves gives no
-such bound.
+This second construction uses the exact reference cutoff to prove
+`HasValue initialState .draw`. It does not produce executable players.
+A finite search with unresolved leaves gives no such bound.
 
 [Reproduce the comparison](checks/family.sh) in the manual
 `finish` job after [the earlier return search](checks/returns.sh).
@@ -1705,7 +1711,7 @@ use the same Python environment with `chess==1.11.2`.
 ```sh
 g++ -std=c++20 -O3 checks/returns.cpp -o .lake/returns
 g++ -std=c++20 -O3 checks/circuit.cpp -o .lake/circuit
-lake build responses --wfail
+lake build responses SolveChess.Reflect.EscapeData SolveChess.Reflect.FamilyExample --wfail
 lake env lean -j1 -M2048 -DwarningAsError=true checks/Escape.lean
 bash checks/returns.sh python3
 ```
@@ -1799,8 +1805,8 @@ The same [two checking defenses](#can-repeated-checks-close-an-opening-exit)
 explain the entire reduction. No exit was avoided. Separately,
 adding the two-pawn libraries from Duel and PR 14 at `938174a` to
 the original guards covered zero exits in either book. The two-pawn
-trial used the external certificates and is separate from the
-reproduction below.
+trial used the [merged certificates](Certs/TwoPawn.lean)
+and is separate from the reproduction below.
 
 **Two ways to explore the certificates.** The arrows in this pair
 show the first checks of a plan with returns. Both positions are
@@ -1935,7 +1941,7 @@ Generate both revised plans as described below. The final loop
 replays all batches and can take several minutes.
 
 ```sh
-lake build responses SolveChess.Reflect.EscapeData --wfail
+lake build responses SolveChess.Reflect.EscapeData SolveChess.Reflect.FamilyExample --wfail
 g++ -std=c++20 -O3 checks/escape.cpp -o .lake/escape
 sort -u .lake/queen-revised.tsv .lake/queen-material-revised.tsv > .lake/pending-union.tsv
 .lake/escape .lake/pending-union.tsv > .lake/escape.txt
@@ -2274,7 +2280,9 @@ material filter at 361 keys. Both corrected books survived the
 search for mate in four and the seven-turn test with at most one
 non-check. Those finite tests do not establish full-game safety.
 
-To reproduce, start with the books above and `.lake/played-library.tsv`.
+First generate the material and tactical books using the commands in
+[the fourth-reply experiment below](#how-few-continuations-can-the-fourth-replies-leave).
+Then use those books and `.lake/played-library.tsv`.
 
 ```sh
 lake build combine covers --wfail
