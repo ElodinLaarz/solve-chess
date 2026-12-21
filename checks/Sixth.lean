@@ -59,6 +59,13 @@ private def checkCount (p : Position) : Nat :=
 #guard (fastLegalMoves QuietSixth.other).length == 37
 #guard checkCount QuietSixth.direct == 7
 #guard checkCount QuietSixth.other == 7
+
+private def escapeCounts (c : Color) (p : Position) : List Nat :=
+  (QuietSixth.replies c).map fun a =>
+    ((fastLegalMoves p).filter fun d => QuietSixth.saves c (applyMove p d) a).length
+
+#guard escapeCounts .black QuietSixth.direct == [33, 6]
+#guard escapeCounts .white QuietSixth.other == [33, 6]
 #guard fastLegalMoves (applyMove QuietSixth.direct QuietSixth.finish) == [⟨d5,c4,none⟩]
 #guard fastLegalMoves (applyMove QuietSixth.other (Reflect.move QuietSixth.finish)) == [⟨d4,c5,none⟩]
 

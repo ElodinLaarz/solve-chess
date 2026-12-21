@@ -47,10 +47,12 @@ zero and the raw en passant targets are b6 and b3, respectively.
 Neither target permits a legal capture.
 
 [Lean checks](../SolveChess/Reflect/QuietSixth.lean) the same mating
-move against every reply. It also gives a legal escape against each
-of the other 36 first moves, including seven checks, after which no
-move gives immediate mate. Uniqueness here concerns mate within two
-moves. Other first moves might still win with a longer continuation.
+move against every reply. Against the other 36 first moves, including
+seven checks, **two king moves suffice** to avoid mate on the next move.
+On the left Kc4 works against 33 alternatives and Kc5 against six.
+Three allow either response. On the right the two replies are Kc5
+and Kc4, with the [same counts](Sixth.lean). Other first moves
+might still win with a longer continuation.
 
 ## How many positions need a defense?
 
