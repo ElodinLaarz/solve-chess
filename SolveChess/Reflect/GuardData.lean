@@ -841,20 +841,14 @@ def plan156 : Case :=
    [⟨h4,g3,none⟩], .fork [
      (⟨g2,g3,none⟩, ⟨h4,g3,none⟩, .mate)]⟩
 
-def plan157 : Case :=
-  ⟨⟨h2,h3,none⟩, [⟨f2,f3,none⟩, ⟨b8,c6,none⟩, ⟨b2,b3,none⟩, ⟨f8,b4,none⟩, ⟨a2,a3,none⟩, ⟨d8,h4,none⟩], 1,
-   [⟨h4,g3,none⟩], .fork [
-     (⟨g2,g3,none⟩, ⟨h4,g3,none⟩, .mate)]⟩
+def plan157 : Case := exit1
 
 def plan158 : Case :=
   ⟨⟨h2,h3,none⟩, [⟨f2,f3,none⟩, ⟨b8,c6,none⟩, ⟨b2,b3,none⟩, ⟨f8,b4,none⟩, ⟨a2,a4,none⟩, ⟨d8,h4,none⟩], 1,
    [⟨h4,g3,none⟩], .fork [
      (⟨g2,g3,none⟩, ⟨h4,g3,none⟩, .mate)]⟩
 
-def plan159 : Case :=
-  ⟨⟨h2,h3,none⟩, [⟨f2,f3,none⟩, ⟨b8,c6,none⟩, ⟨b2,b3,none⟩, ⟨f8,b4,none⟩, ⟨c2,c3,none⟩, ⟨d8,h4,none⟩], 1,
-   [⟨h4,g3,none⟩], .fork [
-     (⟨g2,g3,none⟩, ⟨h4,g3,none⟩, .mate)]⟩
+def plan159 : Case := exit0
 
 def plan160 : Case :=
   ⟨⟨h2,h3,none⟩, [⟨f2,f3,none⟩, ⟨b8,c6,none⟩, ⟨b2,b3,none⟩, ⟨f8,b4,none⟩, ⟨c2,c4,none⟩, ⟨d8,h4,none⟩], 1,
@@ -880,10 +874,7 @@ def plan164 : Case :=
    [⟨h4,g3,none⟩], .fork [
      (⟨g2,g3,none⟩, ⟨h4,g3,none⟩, .mate)]⟩
 
-def plan165 : Case :=
-  ⟨⟨h2,h3,none⟩, [⟨f2,f3,none⟩, ⟨b8,c6,none⟩, ⟨c2,c4,none⟩, ⟨f8,b4,none⟩, ⟨a2,a3,none⟩, ⟨d8,h4,none⟩], 1,
-   [⟨h4,g3,none⟩], .fork [
-     (⟨g2,g3,none⟩, ⟨h4,g3,none⟩, .mate)]⟩
+def plan165 : Case := exit2
 
 def plan166 : Case :=
   ⟨⟨h2,h3,none⟩, [⟨f2,f3,none⟩, ⟨b8,c6,none⟩, ⟨c2,c4,none⟩, ⟨f8,b4,none⟩, ⟨a2,a4,none⟩, ⟨d8,h4,none⟩], 1,
@@ -897,7 +888,19 @@ def plan167 : Case :=
 def group13 := [plan156, plan157, plan158, plan159, plan160, plan161, plan162, plan163, plan164, plan165, plan166, plan167]
 
 private theorem group13_ok : group13.all Case.check = true := by
-  iterate 12
+  iterate 1
+    apply one
+    · as_aux_lemma => decide +kernel
+  apply one (List.all_eq_true.mp Finish.passed _ (List.getElem_mem (l := cases) (n := 1) (by decide)))
+  iterate 1
+    apply one
+    · as_aux_lemma => decide +kernel
+  apply one (List.all_eq_true.mp Finish.passed _ (List.getElem_mem (l := cases) (n := 0) (by decide)))
+  iterate 5
+    apply one
+    · as_aux_lemma => decide +kernel
+  apply one (List.all_eq_true.mp Finish.passed _ (List.getElem_mem (l := cases) (n := 2) (by decide)))
+  iterate 2
     apply one
     · as_aux_lemma => decide +kernel
   rfl
@@ -969,10 +972,7 @@ private theorem group14_ok : group14.all Case.check = true := by
     · as_aux_lemma => decide +kernel
   rfl
 
-def plan180 : Case :=
-  ⟨⟨h2,h3,none⟩, [⟨f2,f3,none⟩, ⟨b8,c6,none⟩, ⟨a2,a4,none⟩, ⟨f8,b4,none⟩, ⟨c2,c3,none⟩, ⟨d8,h4,none⟩], 1,
-   [⟨h4,g3,none⟩], .fork [
-     (⟨g2,g3,none⟩, ⟨h4,g3,none⟩, .mate)]⟩
+def plan180 : Case := exit3
 
 def plan181 : Case :=
   ⟨⟨h2,h3,none⟩, [⟨f2,f3,none⟩, ⟨b8,c6,none⟩, ⟨a2,a4,none⟩, ⟨f8,b4,none⟩, ⟨g2,g4,none⟩, ⟨d8,h4,none⟩], 0,
@@ -1036,7 +1036,8 @@ def plan191 : Case :=
 def group15 := [plan180, plan181, plan182, plan183, plan184, plan185, plan186, plan187, plan188, plan189, plan190, plan191]
 
 private theorem group15_ok : group15.all Case.check = true := by
-  iterate 12
+  apply one (List.all_eq_true.mp Finish.passed _ (List.getElem_mem (l := cases) (n := 3) (by decide)))
+  iterate 11
     apply one
     · as_aux_lemma => decide +kernel
   rfl
@@ -1110,20 +1111,14 @@ def plan204 : Case :=
    [⟨h4,g3,none⟩], .fork [
      (⟨g2,g3,none⟩, ⟨h4,g3,none⟩, .mate)]⟩
 
-def plan205 : Case :=
-  ⟨⟨h2,h3,none⟩, [⟨f2,f4,none⟩, ⟨b8,c6,none⟩, ⟨f4,e5,none⟩, ⟨f8,b4,none⟩, ⟨a2,a3,none⟩, ⟨d8,h4,none⟩], 1,
-   [⟨h4,g3,none⟩], .fork [
-     (⟨g2,g3,none⟩, ⟨h4,g3,none⟩, .mate)]⟩
+def plan205 : Case := exit5
 
 def plan206 : Case :=
   ⟨⟨h2,h3,none⟩, [⟨f2,f4,none⟩, ⟨b8,c6,none⟩, ⟨f4,e5,none⟩, ⟨f8,b4,none⟩, ⟨a2,a4,none⟩, ⟨d8,h4,none⟩], 1,
    [⟨h4,g3,none⟩], .fork [
      (⟨g2,g3,none⟩, ⟨h4,g3,none⟩, .mate)]⟩
 
-def plan207 : Case :=
-  ⟨⟨h2,h3,none⟩, [⟨f2,f4,none⟩, ⟨b8,c6,none⟩, ⟨f4,e5,none⟩, ⟨f8,b4,none⟩, ⟨c2,c3,none⟩, ⟨d8,h4,none⟩], 1,
-   [⟨h4,g3,none⟩], .fork [
-     (⟨g2,g3,none⟩, ⟨h4,g3,none⟩, .mate)]⟩
+def plan207 : Case := exit4
 
 def plan208 : Case :=
   ⟨⟨h2,h3,none⟩, [⟨f2,f4,none⟩, ⟨b8,c6,none⟩, ⟨f4,e5,none⟩, ⟨f8,b4,none⟩, ⟨c2,c4,none⟩, ⟨d8,h4,none⟩], 1,
@@ -1139,20 +1134,14 @@ def plan210 : Case :=
    [⟨h4,g3,none⟩], .fork [
      (⟨g2,g3,none⟩, ⟨h4,g3,none⟩, .mate)]⟩
 
-def plan211 : Case :=
-  ⟨⟨h2,h3,none⟩, [⟨f2,f4,none⟩, ⟨b8,c6,none⟩, ⟨f4,f5,none⟩, ⟨f8,b4,none⟩, ⟨a2,a3,none⟩, ⟨d8,h4,none⟩], 1,
-   [⟨h4,g3,none⟩], .fork [
-     (⟨g2,g3,none⟩, ⟨h4,g3,none⟩, .mate)]⟩
+def plan211 : Case := exit7
 
 def plan212 : Case :=
   ⟨⟨h2,h3,none⟩, [⟨f2,f4,none⟩, ⟨b8,c6,none⟩, ⟨f4,f5,none⟩, ⟨f8,b4,none⟩, ⟨a2,a4,none⟩, ⟨d8,h4,none⟩], 1,
    [⟨h4,g3,none⟩], .fork [
      (⟨g2,g3,none⟩, ⟨h4,g3,none⟩, .mate)]⟩
 
-def plan213 : Case :=
-  ⟨⟨h2,h3,none⟩, [⟨f2,f4,none⟩, ⟨b8,c6,none⟩, ⟨f4,f5,none⟩, ⟨f8,b4,none⟩, ⟨c2,c3,none⟩, ⟨d8,h4,none⟩], 1,
-   [⟨h4,g3,none⟩], .fork [
-     (⟨g2,g3,none⟩, ⟨h4,g3,none⟩, .mate)]⟩
+def plan213 : Case := exit6
 
 def plan214 : Case :=
   ⟨⟨h2,h3,none⟩, [⟨f2,f4,none⟩, ⟨b8,c6,none⟩, ⟨f4,f5,none⟩, ⟨f8,b4,none⟩, ⟨c2,c4,none⟩, ⟨d8,h4,none⟩], 1,
@@ -1166,7 +1155,23 @@ def plan215 : Case :=
 def group17 := [plan204, plan205, plan206, plan207, plan208, plan209, plan210, plan211, plan212, plan213, plan214, plan215]
 
 private theorem group17_ok : group17.all Case.check = true := by
-  iterate 12
+  iterate 1
+    apply one
+    · as_aux_lemma => decide +kernel
+  apply one (List.all_eq_true.mp Finish.passed _ (List.getElem_mem (l := cases) (n := 5) (by decide)))
+  iterate 1
+    apply one
+    · as_aux_lemma => decide +kernel
+  apply one (List.all_eq_true.mp Finish.passed _ (List.getElem_mem (l := cases) (n := 4) (by decide)))
+  iterate 3
+    apply one
+    · as_aux_lemma => decide +kernel
+  apply one (List.all_eq_true.mp Finish.passed _ (List.getElem_mem (l := cases) (n := 7) (by decide)))
+  iterate 1
+    apply one
+    · as_aux_lemma => decide +kernel
+  apply one (List.all_eq_true.mp Finish.passed _ (List.getElem_mem (l := cases) (n := 6) (by decide)))
+  iterate 2
     apply one
     · as_aux_lemma => decide +kernel
   rfl
@@ -1501,14 +1506,7 @@ def plan272 : Case :=
        (⟨f3,e4,none⟩, ⟨g8,f6,none⟩, .mate)]),
      (⟨f2,f4,none⟩, ⟨g5,f4,none⟩, .mate)]⟩
 
-def plan273 : Case :=
-  ⟨⟨d2,d3,none⟩, [⟨e1,d2,none⟩, ⟨b8,c6,none⟩, ⟨d2,e3,none⟩, ⟨f8,b4,none⟩, ⟨a2,a3,none⟩, ⟨d8,g5,none⟩], 2,
-   [⟨g8,f6,none⟩, ⟨c6,d4,none⟩, ⟨g5,f4,none⟩], .fork [
-     (⟨e3,e4,none⟩, ⟨g8,f6,none⟩, .fork [
-       (⟨e4,f3,none⟩, ⟨c6,d4,none⟩, .mate)]),
-     (⟨e3,f3,none⟩, ⟨c6,d4,none⟩, .fork [
-       (⟨f3,e4,none⟩, ⟨g8,f6,none⟩, .mate)]),
-     (⟨f2,f4,none⟩, ⟨g5,f4,none⟩, .mate)]⟩
+def plan273 : Case := exit9
 
 def plan274 : Case :=
   ⟨⟨d2,d3,none⟩, [⟨e1,d2,none⟩, ⟨b8,c6,none⟩, ⟨d2,e3,none⟩, ⟨f8,b4,none⟩, ⟨a2,a4,none⟩, ⟨d8,g5,none⟩], 2,
@@ -1574,22 +1572,16 @@ private theorem group22_ok : group22.all Case.check = true := by
     · as_aux_lemma => decide +kernel
     · as_aux_lemma => decide +kernel
     rfl
-  iterate 8
+  iterate 5
+    apply one
+    · as_aux_lemma => decide +kernel
+  apply one (List.all_eq_true.mp Finish.passed _ (List.getElem_mem (l := cases) (n := 9) (by decide)))
+  iterate 2
     apply one
     · as_aux_lemma => decide +kernel
   rfl
 
-def plan276 : Case :=
-  ⟨⟨d2,d3,none⟩, [⟨e1,d2,none⟩, ⟨b8,c6,none⟩, ⟨d2,e3,none⟩, ⟨f8,b4,none⟩, ⟨c2,c3,none⟩, ⟨d8,g5,none⟩], 3,
-   [⟨g8,f6,none⟩, ⟨g5,g4,none⟩, ⟨g4,f4,none⟩, ⟨e5,e4,none⟩, ⟨c6,e5,none⟩, ⟨g5,f4,none⟩], .fork [
-     (⟨e3,e4,none⟩, ⟨g8,f6,none⟩, .fork [
-       (⟨e4,f3,none⟩, ⟨g5,g4,none⟩, .fork [
-         (⟨f3,e3,none⟩, ⟨g4,f4,none⟩, .mate)])]),
-     (⟨e3,f3,none⟩, ⟨e5,e4,none⟩, .fork [
-       (⟨f3,e4,none⟩, ⟨g8,f6,none⟩, .fork [
-         (⟨e4,f3,none⟩, ⟨c6,e5,none⟩, .mate)]),
-       (⟨d3,e4,none⟩, ⟨c6,e5,none⟩, .mate)]),
-     (⟨f2,f4,none⟩, ⟨g5,f4,none⟩, .mate)]⟩
+def plan276 : Case := exit8
 
 def plan277 : Case :=
   ⟨⟨d2,d3,none⟩, [⟨e1,d2,none⟩, ⟨b8,c6,none⟩, ⟨d2,e3,none⟩, ⟨f8,b4,none⟩, ⟨c2,c4,none⟩, ⟨d8,g5,none⟩], 2,
@@ -1747,68 +1739,9 @@ def plan284 : Case :=
        (⟨f3,e4,none⟩, ⟨g8,f6,none⟩, .mate)]),
      (⟨f2,f4,none⟩, ⟨g5,f4,none⟩, .mate)]⟩
 
-def plan285 : Case :=
-  ⟨⟨d2,d3,none⟩, [⟨c1,g5,none⟩, ⟨f8,b4,none⟩, ⟨c2,c3,none⟩, ⟨d8,g5,none⟩, ⟨d1,c1,none⟩, ⟨g5,c1,none⟩], 0,
-   [], .mate⟩
+def plan285 : Case := exit10
 
-def plan286 : Case :=
-  ⟨⟨d2,d3,none⟩, [⟨c1,f4,none⟩, ⟨b8,c6,none⟩, ⟨e1,d2,none⟩, ⟨f8,b4,none⟩, ⟨d2,e3,none⟩, ⟨e5,f4,none⟩], 5,
-   [⟨d8,f6,none⟩, ⟨d7,d5,none⟩, ⟨f6,h6,none⟩, ⟨f6,g5,none⟩, ⟨c6,e5,none⟩, ⟨f6,e5,none⟩, ⟨c6,d4,none⟩, ⟨b4,e7,none⟩, ⟨d7,d6,none⟩, ⟨g5,g4,none⟩, ⟨g8,f6,none⟩, ⟨c7,c5,none⟩, ⟨f6,d4,none⟩, ⟨d4,g4,none⟩, ⟨e5,g4,none⟩, ⟨g7,g6,none⟩, ⟨f6,e6,none⟩, ⟨d8,d6,none⟩], .fork [
-     (⟨e3,f4,none⟩, ⟨d8,f6,none⟩, .fork [
-       (⟨f4,g4,none⟩, ⟨d7,d5,none⟩, .fork [
-         (⟨g4,h5,none⟩, ⟨f6,h6,none⟩, .mate),
-         (⟨g4,g3,none⟩, ⟨f6,g5,none⟩, .fork [
-           (⟨g3,f3,none⟩, ⟨c6,e5,none⟩, .mate)])]),
-       (⟨f4,e4,none⟩, ⟨f6,e5,none⟩, .fork [
-         (⟨e4,f3,none⟩, ⟨c6,d4,none⟩, .fork [
-           (⟨f3,g4,none⟩, ⟨d7,d5,none⟩, .fork [
-             (⟨g4,h4,none⟩, ⟨b4,e7,none⟩, .mate)])])]),
-       (⟨f4,g3,none⟩, ⟨f6,g5,none⟩, .fork [
-         (⟨g3,h3,none⟩, ⟨d7,d6,none⟩, .fork [
-           (⟨g2,g4,none⟩, ⟨g5,g4,none⟩, .mate)]),
-         (⟨g3,f3,none⟩, ⟨c6,e5,none⟩, .fork [
-           (⟨f3,e4,none⟩, ⟨g8,f6,none⟩, .fork [
-             (⟨e4,d4,none⟩, ⟨c7,c5,none⟩, .mate)])])]),
-       (⟨f4,e3,none⟩, ⟨f6,d4,none⟩, .fork [
-         (⟨e3,f3,none⟩, ⟨c6,e5,none⟩, .fork [
-           (⟨f3,g3,none⟩, ⟨d4,g4,none⟩, .mate)])])]),
-     (⟨e3,e4,none⟩, ⟨d7,d5,none⟩, .fork [
-       (⟨e4,f4,none⟩, ⟨d8,f6,none⟩, .fork [
-         (⟨f4,g3,none⟩, ⟨f6,g5,none⟩, .fork [
-           (⟨g3,f3,none⟩, ⟨c6,e5,none⟩, .mate)]),
-         (⟨f4,e3,none⟩, ⟨f6,e5,none⟩, .fork [
-           (⟨e3,f3,none⟩, ⟨c6,d4,none⟩, .mate)])]),
-       (⟨e4,f3,none⟩, ⟨c6,e5,none⟩, .fork [
-         (⟨f3,f4,none⟩, ⟨d8,f6,none⟩, .fork [
-           (⟨f4,g3,none⟩, ⟨f6,g5,none⟩, .mate),
-           (⟨f4,e3,none⟩, ⟨e5,g4,none⟩, .mate)])])]),
-     (⟨e3,f3,none⟩, ⟨c6,d4,none⟩, .fork [
-       (⟨f3,g4,none⟩, ⟨d7,d5,none⟩, .fork [
-         (⟨g4,h5,none⟩, ⟨g7,g6,none⟩, .mate),
-         (⟨g4,f4,none⟩, ⟨d8,f6,none⟩, .fork [
-           (⟨f4,g3,none⟩, ⟨f6,g5,none⟩, .mate),
-           (⟨f4,e3,none⟩, ⟨f6,e5,none⟩, .mate)])]),
-       (⟨f3,f4,none⟩, ⟨d8,f6,none⟩, .fork [
-         (⟨f4,g4,none⟩, ⟨d7,d6,none⟩, .fork [
-           (⟨g4,h5,none⟩, ⟨f6,h6,none⟩, .mate),
-           (⟨g4,g3,none⟩, ⟨f6,g5,none⟩, .mate)]),
-         (⟨f4,e4,none⟩, ⟨d7,d5,none⟩, .fork [
-           (⟨e4,d5,none⟩, ⟨f6,e6,none⟩, .fork [
-             (⟨d5,d4,none⟩, ⟨c7,c5,none⟩, .mate)]),
-           (⟨e4,e3,none⟩, ⟨f6,e5,none⟩, .mate)]),
-         (⟨f4,g3,none⟩, ⟨f6,g5,none⟩, .fork [
-           (⟨g3,h3,none⟩, ⟨d7,d6,none⟩, .fork [
-             (⟨g2,g4,none⟩, ⟨g5,g4,none⟩, .mate)])]),
-         (⟨f4,e3,none⟩, ⟨f6,e5,none⟩, .mate)]),
-       (⟨f3,e4,none⟩, ⟨d7,d5,none⟩, .fork [
-         (⟨e4,e5,none⟩, ⟨d8,d6,none⟩, .fork [
-           (⟨e5,d4,none⟩, ⟨c7,c5,none⟩, .mate)]),
-         (⟨e4,f4,none⟩, ⟨d8,f6,none⟩, .fork [
-           (⟨f4,g3,none⟩, ⟨f6,g5,none⟩, .mate),
-           (⟨f4,e3,none⟩, ⟨f6,e5,none⟩, .mate)]),
-         (⟨e4,d4,none⟩, ⟨d8,f6,none⟩, .fork [
-           (⟨d4,d5,none⟩, ⟨f6,e6,none⟩, .fork [
-             (⟨d5,d4,none⟩, ⟨c7,c5,none⟩, .mate)])])])])]⟩
+def plan286 : Case := exit11
 
 def plan287 : Case :=
   ⟨⟨d2,d3,none⟩, [⟨c1,d2,none⟩, ⟨b8,c6,none⟩, ⟨g2,g4,none⟩, ⟨f8,b4,none⟩, ⟨f2,f4,none⟩, ⟨d8,h4,none⟩], 0,
@@ -1817,7 +1750,8 @@ def plan287 : Case :=
 def group23 := [plan276, plan277, plan278, plan279, plan280, plan281, plan282, plan283, plan284, plan285, plan286, plan287]
 
 private theorem group23_ok : group23.all Case.check = true := by
-  iterate 2
+  apply one (List.all_eq_true.mp Finish.passed _ (List.getElem_mem (l := cases) (n := 8) (by decide)))
+  iterate 1
     apply one
     · as_aux_lemma => decide +kernel
   apply one
@@ -1964,71 +1898,11 @@ private theorem group23_ok : group23.all Case.check = true := by
       · as_aux_lemma => decide +kernel
       rfl
     rfl
-  iterate 4
+  iterate 3
     apply one
     · as_aux_lemma => decide +kernel
-  apply one
-  · refine (Bool.and_eq_true _ _).mpr ⟨?_, ?_⟩
-    · as_aux_lemma => decide +kernel
-    apply fork
-    · as_aux_lemma => decide +kernel
-    apply cons
-    · as_aux_lemma => decide +kernel
-    · apply fork
-      · as_aux_lemma => decide +kernel
-      apply cons
-      · as_aux_lemma => decide +kernel
-      · as_aux_lemma => decide +kernel
-      apply cons
-      · as_aux_lemma => decide +kernel
-      · as_aux_lemma => decide +kernel
-      apply cons
-      · as_aux_lemma => decide +kernel
-      · as_aux_lemma => decide +kernel
-      apply cons
-      · as_aux_lemma => decide +kernel
-      · as_aux_lemma => decide +kernel
-      rfl
-    apply cons
-    · as_aux_lemma => decide +kernel
-    · apply fork
-      · as_aux_lemma => decide +kernel
-      apply cons
-      · as_aux_lemma => decide +kernel
-      · as_aux_lemma => decide +kernel
-      apply cons
-      · as_aux_lemma => decide +kernel
-      · as_aux_lemma => decide +kernel
-      rfl
-    apply cons
-    · as_aux_lemma => decide +kernel
-    · apply fork
-      · as_aux_lemma => decide +kernel
-      apply cons
-      · as_aux_lemma => decide +kernel
-      · as_aux_lemma => decide +kernel
-      apply cons
-      · as_aux_lemma => decide +kernel
-      · apply fork
-        · as_aux_lemma => decide +kernel
-        apply cons
-        · as_aux_lemma => decide +kernel
-        · as_aux_lemma => decide +kernel
-        apply cons
-        · as_aux_lemma => decide +kernel
-        · as_aux_lemma => decide +kernel
-        apply cons
-        · as_aux_lemma => decide +kernel
-        · as_aux_lemma => decide +kernel
-        apply cons
-        · as_aux_lemma => decide +kernel
-        · as_aux_lemma => decide +kernel
-        rfl
-      apply cons
-      · as_aux_lemma => decide +kernel
-      · as_aux_lemma => decide +kernel
-      rfl
-    rfl
+  apply one (List.all_eq_true.mp Finish.passed _ (List.getElem_mem (l := cases) (n := 10) (by decide)))
+  apply one (List.all_eq_true.mp Finish.passed _ (List.getElem_mem (l := cases) (n := 11) (by decide)))
   iterate 1
     apply one
     · as_aux_lemma => decide +kernel
@@ -2056,11 +1930,7 @@ def plan291 : Case :=
      (⟨e2,e3,none⟩, ⟨d8,g5,none⟩, .fork [
        (⟨f2,f4,none⟩, ⟨g5,f4,none⟩, .mate)])]⟩
 
-def plan292 : Case :=
-  ⟨⟨e2,e4,none⟩, [⟨e1,e2,none⟩, ⟨b8,c6,none⟩, ⟨d2,d3,none⟩, ⟨f8,b4,none⟩, ⟨a2,a3,none⟩, ⟨c6,d4,none⟩], 2,
-   [⟨d8,g5,none⟩, ⟨g5,f4,none⟩], .fork [
-     (⟨e2,e3,none⟩, ⟨d8,g5,none⟩, .fork [
-       (⟨f2,f4,none⟩, ⟨g5,f4,none⟩, .mate)])]⟩
+def plan292 : Case := exit12
 
 def plan293 : Case :=
   ⟨⟨e2,e4,none⟩, [⟨e1,e2,none⟩, ⟨b8,c6,none⟩, ⟨d2,d3,none⟩, ⟨f8,b4,none⟩, ⟨a2,a4,none⟩, ⟨c6,d4,none⟩], 2,
@@ -2100,7 +1970,11 @@ def plan299 : Case :=
 def group24 := [plan288, plan289, plan290, plan291, plan292, plan293, plan294, plan295, plan296, plan297, plan298, plan299]
 
 private theorem group24_ok : group24.all Case.check = true := by
-  iterate 12
+  iterate 4
+    apply one
+    · as_aux_lemma => decide +kernel
+  apply one (List.all_eq_true.mp Finish.passed _ (List.getElem_mem (l := cases) (n := 12) (by decide)))
+  iterate 7
     apply one
     · as_aux_lemma => decide +kernel
   rfl
@@ -2413,9 +2287,7 @@ def plan341 : Case :=
      (⟨f2,f4,none⟩, ⟨g5,f4,none⟩, .fork [
        (⟨e3,d3,none⟩, ⟨f4,d4,none⟩, .mate)])]⟩
 
-def plan342 : Case :=
-  ⟨⟨d2,d4,none⟩, [⟨c1,g5,none⟩, ⟨f8,b4,none⟩, ⟨c2,c3,none⟩, ⟨d8,g5,none⟩, ⟨d1,c1,none⟩, ⟨g5,c1,none⟩], 0,
-   [], .mate⟩
+def plan342 : Case := exit13
 
 def group28 := [plan336, plan337, plan338, plan339, plan340, plan341, plan342]
 
@@ -2493,9 +2365,7 @@ private theorem group28_ok : group28.all Case.check = true := by
     · as_aux_lemma => decide +kernel
     · as_aux_lemma => decide +kernel
     rfl
-  iterate 1
-    apply one
-    · as_aux_lemma => decide +kernel
+  apply one (List.all_eq_true.mp Finish.passed _ (List.getElem_mem (l := cases) (n := 13) (by decide)))
   rfl
 
 def plans := [group0, group1, group2, group3, group4, group5, group6, group7, group8, group9, group10, group11, group12, group13, group14, group15, group16, group17, group18, group19, group20, group21, group22, group23, group24, group25, group26, group27, group28].flatten

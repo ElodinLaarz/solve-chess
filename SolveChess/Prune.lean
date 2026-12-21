@@ -43,8 +43,9 @@ def graph (c : Color) (t : Table) : Graph := Id.run do
     failed trial, including decrements at nodes that stayed active. -/
 def trim (g : Graph) (root : Nat) (order : Array Nat) : Array Nat := Id.run do
   let mut counts := g.support
+  if root ≥ counts.size || g.parents.size != counts.size then return g.support
   for i in order do
-    if i == root || counts[i]! == 0 then continue
+    if i ≥ counts.size || i == root || counts[i]! == 0 then continue
     let mut stack := #[i]
     let mut undo := #[(i, counts[i]!)]
     counts := counts.set! i 0
@@ -52,6 +53,7 @@ def trim (g : Graph) (root : Nat) (order : Array Nat) : Array Nat := Id.run do
       let j := stack.back!
       stack := stack.pop
       for k in g.parents[j]! do
+        if k ≥ counts.size then return g.support
         let n := counts[k]!
         if n == 0 then continue
         undo := undo.push (k, n)
@@ -74,6 +76,7 @@ private def shuffle (indices : Array Nat) (seed : UInt64) : Array Nat := Id.run 
 /-- The input is an already checked, indexed, all-zero certificate.
     No trial changes the original table or gets to redefine the target. -/
 def smaller (c : Color) (p : Position) (t : Table) (trials : Nat) : Table := Id.run do
+  if t.find? p != some 0 then return t
   let some root := t.slot (positionKey p) | return t
   if root ≥ t.entries.size || !t.entries.all (·.bound == 0) then return t
   let g := graph c t

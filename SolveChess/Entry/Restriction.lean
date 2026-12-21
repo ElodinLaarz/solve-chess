@@ -30,15 +30,6 @@ def Restricted (c : Color) (f : Strategy c.opponent) : Prop :=
     ∀ m, IsLegalMove s.position m → f s = .move m →
     m = plan c s.position ∨ pressure s.position m = true
 
-def unique (s : GameState) : Bool :=
-  s.history.all fun k => decide (s.history.count k < 2)
-
-private theorem unique_count (ok : unique s = true) (k : PositionKey) :
-    s.history.count k < 2 := by
-  by_cases mem : k ∈ s.history
-  · exact of_decide_eq_true (List.all_eq_true.mp ok k mem)
-  · simp [List.count_eq_zero_of_not_mem mem]
-
 private theorem earlier (s : GameState) (ms : List Move) (k : PositionKey) :
     s.history.count k ≤ (ms.foldl stepState s).history.count k := by
   induction ms generalizing s with
@@ -51,7 +42,7 @@ private theorem follow (rule : Restricted c f) (safe : ForcesAtLeastDraw c.oppon
     (played : Played c f s) (len : s.history.length + ms.length ≤ 15)
     (before : ∀ g, Before c g s) (line : LegalLine s ms)
     (picks : ∀ g, follows c g s ms = true) (short : s.halfMoveClock + ms.length < 99)
-    (onceOnly : unique (ms.foldl stepState s) = true) :
+    (onceOnly : once (ms.foldl stepState s) = true) :
     ForcesAtLeastDraw c.opponent f (ms.foldl stepState s) := by
   induction ms generalizing s with
   | nil => exact safe
@@ -59,7 +50,7 @@ private theorem follow (rule : Restricted c f) (safe : ForcesAtLeastDraw c.oppon
     have go := line.1.1
     have leg := line.1.2
     have claim (k) : s.history.count k < 2 :=
-      Nat.lt_of_le_of_lt (earlier s (m :: rest) k) (unique_count onceOnly k)
+      Nat.lt_of_le_of_lt (earlier s (m :: rest) k) (count_lt onceOnly k)
     have steps (g) := (Bool.and_eq_true _ _).mp (picks g)
     have chosen (g) (side : s.position.sideToMove = c.opponent) :
         ¬ HasCapture s.position ∧ choose c g s.position = m := by
@@ -109,13 +100,13 @@ private theorem follow (rule : Restricted c f) (safe : ForcesAtLeastDraw c.oppon
 
 theorem Failed.no_defense (bad : Failed c h (ms.foldl stepState initialState) d a)
     (path : prefixOK initialState ms = true) (onceOnly : once (ms.foldl stepState initialState) = true)
-    (fresh : unique (ms.foldl stepState initialState) = true) (short : ms.length ≤ 14)
+    (short : ms.length ≤ 14)
     (picks : ∀ g, follows c g initialState ms = true) (rule : Restricted c f) :
     ¬ ForcesAtLeastDraw c.opponent f initialState := by
   intro safe
   have line := legal_to_live path onceOnly bad.offer.live.not_deadPosition
   have last := follow rule safe .start (by simp [initialState]; omega) (fun _ => .start)
-    line picks (by simp [initialState]; omega) fresh
+    line picks (by simp [initialState]; omega) onceOnly
   have loss : ForcesAtLeastDraw c.opponent f (stepState (ms.foldl stepState initialState) d) := by
     cases last with
     | terminal out => exact (bad.offer.live ⟨_, out⟩).elim

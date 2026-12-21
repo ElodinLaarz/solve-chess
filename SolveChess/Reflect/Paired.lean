@@ -50,12 +50,12 @@ theorem pair_wins (paths : pairOK f e m tail = true)
 /-- A different side of the pair may be easier to defend at each exit.
     This uses the exact reference cutoff. Use finish_table with local
     bounds for an efficient player. -/
-def solve_pairs {home exits : Table}
+theorem solve_pairs {home exits : Table}
     (start : roots f home = true) (checked : Replies.check .white home exits = true)
     (safe : ∀ x ∈ exits.entries, ∃ a ms, pairOK f x a ms = true ∧
       ((∃ g, ForcesAtLeastDraw .black g (endOf (directLine f a ms))) ∨
-       (∃ g, ForcesAtLeastDraw .white g (endOf (splitLine f a ms))))) : WeakSolution := by
-  refine finish_table start checked (cutoff_congr .white) (valid_cutoff .white) ?_
+       (∃ g, ForcesAtLeastDraw .white g (endOf (splitLine f a ms))))) : HasValue initialState .draw := by
+  refine (finish_table start checked (cutoff_congr .white) (valid_cutoff .white) ?_).hasValue
   apply List.all_eq_true.mpr
   intro x mem
   apply decide_eq_true

@@ -63,9 +63,17 @@ theorem defend_black (ok : ∀ p, UpperOK noKeys .white hi p) (hit : Covered f h
     ForcesAtLeastDraw .black (splice initialState 2 .white (black f) (resume .white hi)) initialState :=
   (black_holds f).continueWith ok (black_cut hit)
 
+/-- The executable players take only the file and a clock function.
+    Proofs of coverage and soundness enter solely in the draw certificate. -/
+def playWhite (f : Fin 8) (hi : Upper) : Strategy .white :=
+  splice initialState 3 .black (white f) (resume .black (hi ∘ pos))
+
+def playBlack (f : Fin 8) (hi : Upper) : Strategy .black :=
+  splice initialState 2 .white (black f) (resume .white hi)
+
 /-- A single bound against White on one file would settle both defenses. -/
 def finish (r : Respects hi) (ok : ∀ p, UpperOK noKeys .white hi p) (hit : Covered f hi) :
     WeakSolution :=
-  .draw _ (defend_white r ok hit) _ (defend_black ok hit)
+  .draw (playWhite f hi) (defend_white r ok hit) (playBlack f hi) (defend_black ok hit)
 
 end SolveChess.Reflect.Split

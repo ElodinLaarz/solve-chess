@@ -154,7 +154,7 @@ theorem expanded_subset (book : Book) {e : Entry} (mem : e ∈ scan (expanded bo
     e ∈ scan withCircuits book := by
   suffices ∀ (xs : List Entry) (d : Defense), (xs.foldl tryRow d).bound e.position ≤
       d.bound e.position by
-    simp only [scan, List.mem_filter, decide_eq_true_eq] at mem ⊢
+    simp only [scan, scanBound, List.mem_filter, decide_eq_true_eq] at mem ⊢
     exact ⟨mem.1, Nat.lt_of_lt_of_le mem.2 (this (scan withCircuits book) withCircuits)⟩
   intro xs
   induction xs with
@@ -165,9 +165,40 @@ theorem expanded_subset (book : Book) {e : Entry} (mem : e ∈ scan (expanded bo
     have h := ih (tryRow d x)
     exact Nat.le_trans h (tryRow_le d x e.position)
 
+def tryBound (hi : Upper) (e : Entry) : Upper :=
+  let row := Replay.Tree.node .leaf (Replay.code e.position) e.bound .leaf
+  if row.all (Replay.Tree.upperEntry .white hi row) then row.upper hi else hi
+
+def circuitBound : Upper :=
+  preferZero jointBound (indexBound (Circuit.collect Circuit.plans))
+
+theorem circuitBound_eq : withCircuits.bound = circuitBound := by
+  simp only [withCircuits, circuitBound, merge, jointBound_eq, Circuit.defense, Circuit.library, indexed]
+
+def expandedBound (book : Book) : Upper :=
+  (scanBound circuitBound book).foldl tryBound circuitBound
+
+theorem expanded_eq (book : Book) : (expanded book).bound = expandedBound book := by
+  suffices ∀ (xs : List Entry) (d : Defense),
+      (xs.foldl tryRow d).bound = xs.foldl tryBound d.bound by
+    simp only [expanded, expandedBound, this, scan, circuitBound_eq]
+  intro xs
+  induction xs with
+  | nil => exact fun _ => rfl
+  | cons e es ih =>
+    intro d
+    rw [List.foldl_cons, List.foldl_cons, ih]
+    have same : (tryRow d e).bound = tryBound d.bound e := by
+      simp only [tryRow, passes, tryBound]
+      split
+      · simp only [extend]
+      · rfl
+    rw [same]
+
 def finishCircuits (book : Book) (checked : Develop.check book = true)
     (done : scan (expanded book) book = []) : WeakSolution :=
-  solve (expanded book) book checked ((scan_eq _ _).symm.trans done)
+  solveWith (expandedBound book) (expanded book) (expanded_eq book) book checked
+    ((scan_eq (expanded book) book).symm.trans done)
 
 end OpeningReplay
 

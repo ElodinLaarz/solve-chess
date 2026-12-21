@@ -1,5 +1,4 @@
 import SolveChess.Horizon.Counter
-import SolveChess.Contact.Policy
 
 /-! # Certifying mate along a line
 

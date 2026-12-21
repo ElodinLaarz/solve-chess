@@ -113,8 +113,8 @@ theorem white_criterion :
       Remaining .black 5 :=
   can_extend (white_guards _)
 
-def finish_exact (w : Remaining .white 4) (b : Remaining .black 5) : WeakSolution :=
-  .draw _ (restart_from (white_guards _) b) _ (restart_from (black_guards _) w)
+theorem finish_exact (w : Remaining .white 4) (b : Remaining .black 5) : HasValue initialState .draw :=
+  ⟨⟨_, restart_from (white_guards _) b⟩, ⟨_, restart_from (black_guards _) w⟩⟩
 
 /-- info: 'SolveChess.Fifth.white_test' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms white_test

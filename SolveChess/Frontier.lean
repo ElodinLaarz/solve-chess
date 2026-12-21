@@ -26,12 +26,14 @@ def accepts (base : Defenses) (w b : Table) : Bool :=
   w.checkUpperWith noKeys .white (base.bound .white) &&
   b.checkUpperWith noKeys .black (base.bound .black)
 
+def extendBound (base : Color → Upper) (w b : Table) : Color → Upper
+  | .white => w.upperWith (base .white)
+  | .black => b.upperWith (base .black)
+
 /-- Each table may refer both to itself and to previously proved bounds.
     There is no obligation to duplicate earlier entries in the new proof. -/
 def extend (base : Defenses) (w b : Table) (h : base.accepts w b = true) : Defenses where
-  bound
-    | .white => w.upperWith (base.bound .white)
-    | .black => b.upperWith (base.bound .black)
+  bound := extendBound base.bound w b
   respects := by
     intro c
     cases c <;> exact Table.upperWith_respects (base.respects _)

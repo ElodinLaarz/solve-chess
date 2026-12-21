@@ -47,3 +47,12 @@ open SolveChess.Reflect.Split.Develop.Finish
 #guard_msgs in #print axioms jointAttack
 /-- info: 'SolveChess.Reflect.Split.Develop.OpeningReplay.finishJoint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms finishJoint
+
+/-- info: 'SolveChess.Reflect.Split.Develop.OpeningReplay.jointBound' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.OpeningReplay.jointBound
+
+/-- info: 'SolveChess.Reflect.Split.Develop.OpeningReplay.jointBlack' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.OpeningReplay.jointBlack
+
+/-- info: 'SolveChess.Reflect.Split.Develop.OpeningReplay.jointWhite' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.OpeningReplay.jointWhite

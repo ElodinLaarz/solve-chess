@@ -51,20 +51,7 @@ def entry : Tree := .node .leaf (code lastExit.position) 0 .leaf
 
 theorem tailOK : passes empty answer = true := by decide +kernel
 
-/-- A zero bound avoids reducing the other library during kernel replay. -/
-def prefer (a b : Defense) : Defense where
-  bound p := if a.bound p = 0 then 0 else min (a.bound p) (b.bound p)
-  respects p q eq := by simp only [a.respects p q eq, b.respects p q eq]
-  valid := by
-    have eq : (fun p => if a.bound p = 0 then 0 else min (a.bound p) (b.bound p)) =
-        (merge a b).bound := by
-      funext p
-      simp only [merge]
-      split <;> omega
-    rw [eq]
-    exact (merge a b).valid
-
-def withAnswer (base : Defense) := prefer (extend empty answer tailOK) base
+def withAnswer (base : Defense) := merge (extend empty answer tailOK) base
 
 theorem entryOK (base : Defense) : passes (withAnswer base) entry = true := by rfl
 
@@ -72,9 +59,19 @@ def combined (base : Defense) := extend (withAnswer base) entry (entryOK base)
 
 theorem rescued (base : Defense) : (combined base).bound lastExit.position = 0 := by rfl
 
+def bookBound : Upper :=
+  entry.upper (preferZero (answer.upper noRule)
+    (preferZero (indexBound (Finish.collect Finish.Guard.plans))
+      (indexBound (Finish.collect Finish.Alternate.plans))))
+
+theorem bookBound_eq : (combined shared).bound = bookBound := by
+  simp only [bookBound, combined, withAnswer, extend, merge, shared, alternate, fastGuards,
+    indexed, empty]
+
 /-- A complete checked scan would give the opening players. -/
 def finishBook (book : Book) (checked : Develop.check book = true)
     (done : scan (combined shared) book = []) : WeakSolution :=
-  solve (combined shared) book checked ((scan_eq _ _).symm.trans done)
+  solveWith bookBound (combined shared) bookBound_eq book checked
+    ((scan_eq (combined shared) book).symm.trans done)
 
 end SolveChess.Reflect.Split.Develop.OpeningReplay

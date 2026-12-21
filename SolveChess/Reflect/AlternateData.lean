@@ -1,4 +1,4 @@
-import SolveChess.Reflect.FinishProof
+import SolveChess.Reflect.Finish
 
 /-! # Branches exported by checks/combine.py -/
 

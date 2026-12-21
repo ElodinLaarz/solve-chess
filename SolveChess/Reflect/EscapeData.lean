@@ -1,5 +1,5 @@
 import SolveChess.Reflect.Escape
-import SolveChess.Reflect.FinishProof
+import SolveChess.Reflect.Finish
 
 /-! # Branches exported by checks/escape.py -/
 

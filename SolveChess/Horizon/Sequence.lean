@@ -1,4 +1,5 @@
 import SolveChess.Contact.Keys
+import SolveChess.FastClaims
 
 /-! # Replay a forced sequence with a deadline
 
@@ -13,9 +14,9 @@ open OpeningCertificate Frozen
 def sequence (c : Color) : GameState → List Move → Bool
   | s, [] => !noMate c s.position
   | s, m :: ms =>
-    decide (¬ CanClaimDrawNow s) && okMove s.position m &&
+    !claimNowB s && okMove s.position m &&
       (decide (s.position.sideToMove = c) ||
-        (decide (fastLegalMoves s.position = [m]) && decide (¬ CanClaimDrawAfter s m))) &&
+        (decide (fastLegalMoves s.position = [m]) && !claimAfterB s m)) &&
       sequence c (stepState s m) ms
 
 theorem forced_sequence {c : Color} {s : GameState} {f : Strategy c} {ms : List Move}
@@ -31,7 +32,8 @@ theorem forced_sequence {c : Color} {s : GameState} {f : Strategy c} {ms : List 
     · exact (live.not_checkmate mate.1).elim
     · exact (path.1.1.not_checkmate mate.1).elim
   | cons m ms ih =>
-    simp only [sequence, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at ok
+    simp only [sequence, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq,
+      Bool.not_eq_true', ← Bool.not_eq_true, claimNowB_iff, claimAfterB_iff] at ok
     obtain ⟨⟨⟨now, move⟩, turn⟩, tail⟩ := ok
     obtain ⟨⟨win, bound⟩, alive⟩ := ih tail kept.2
     have leg := Contact.legal_ok move

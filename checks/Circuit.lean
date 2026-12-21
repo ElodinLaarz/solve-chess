@@ -62,3 +62,12 @@ private def badEdge (a d : Move) : Circuit.Tree :=
  Classical.choice,
  Quot.sound] -/
 #guard_msgs in #print axioms OpeningReplay.finishCircuits
+
+/-- info: 'SolveChess.Reflect.Split.Develop.Circuit.fromKeys' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.Circuit.fromKeys
+
+/-- info: 'SolveChess.Reflect.Split.Develop.OpeningReplay.circuitBound' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.OpeningReplay.circuitBound
+
+/-- info: 'SolveChess.Reflect.Split.Develop.OpeningReplay.expandedBound' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.OpeningReplay.expandedBound

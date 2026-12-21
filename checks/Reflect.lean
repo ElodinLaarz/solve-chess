@@ -96,3 +96,8 @@ private def exitAt (ms : List Move) (k : Nat) : Entry :=
 
 /-- info: 'SolveChess.Reflect.Split.solve_pairs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Reflect.Split.solve_pairs
+
+-- Audit the executable definitions separately from their proofs.
+
+/-- info: 'SolveChess.Reflect.Split.Trap.punish' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Trap.punish

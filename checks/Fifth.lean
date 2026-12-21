@@ -166,3 +166,11 @@ open SolveChess in
     throw (IO.userError "Failed against White")
   unless Fifth.check .black 5 initialPosition do
     throw (IO.userError "Failed against Black")
+
+-- Audit the executable definitions separately from their proofs.
+
+/-- info: 'SolveChess.Fifth.Diagonal.punish' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Fifth.Diagonal.punish
+
+/-- info: 'SolveChess.Fifth.FileCheck.punish' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Fifth.FileCheck.punish

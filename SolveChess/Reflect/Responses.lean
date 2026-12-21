@@ -62,7 +62,7 @@ theorem works (ok : check prior exits requests = true) (done : answers d.bound r
   have same : exits.upperWith both.bound e.position = e.bound := by
     simp [Table.upperWith, get, Nat.min_eq_left (Nat.le_of_not_ge old)]
   have fresh : ¬prior.bound e.position ≤ e.bound :=
-    fun h => old (Nat.le_trans (Nat.min_le_left _ _) h)
+    fun h => old (Nat.le_trans (merge_left prior d _) h)
   have stop (m : Move) (pass : edge prior exits requests e m = true) :
       Stops noKeys .white (exits.upperWith both.bound) e.position m := by
     simp only [edge, Bool.and_eq_true, Bool.not_eq_true', ← Bool.not_eq_true,
@@ -70,11 +70,11 @@ theorem works (ok : check prior exits requests = true) (done : answers d.bound r
     have le : exits.upperWith both.bound (applyMove e.position m) ≤ tick e.position e.bound m := by
       rcases pass.2 with (req | back) | base
       · exact Nat.le_trans (Nat.min_le_right _ _)
-          (Nat.le_trans (Nat.min_le_right _ _) (enough done req))
+          (Nat.le_trans (merge_right prior d _) (enough done req))
       · obtain ⟨_, found, clock⟩ := Replies.listed_iff.mp back
         apply Nat.le_trans (Nat.min_le_left _ _)
         simpa [Table.upper, found] using clock
-      exact Nat.le_trans (Nat.min_le_right _ _) (Nat.le_trans (Nat.min_le_left _ _) base)
+      exact Nat.le_trans (Nat.min_le_right _ _) (Nat.le_trans (merge_left prior d _) base)
     refine ⟨.inr ?_, pass.1⟩
     rw [same]
     unfold tick at le
@@ -102,9 +102,12 @@ theorem works (ok : check prior exits requests = true) (done : answers d.bound r
   obtain ⟨m, mem, pass⟩ := List.any_eq_true.mp via
   exact ⟨m, (mem_fastLegalMoves_iff _ _).mp mem, stop m pass⟩
 
+def bound (exits : Table) (prior next : Upper) : Upper :=
+  exits.upperWith (preferZero prior next)
+
 def extend (prior d : Defense) (ok : check prior exits requests = true)
     (done : answers d.bound requests = true) : Defense where
-  bound := exits.upperWith (merge prior d).bound
+  bound := bound exits prior.bound d.bound
   respects := Table.upperWith_respects (merge prior d).respects
   valid := Table.upper_ok_with (merge prior d).valid (merge prior d).respects (works ok done)
 
@@ -120,7 +123,9 @@ def finish {f : Fin 8} {idx : Share.Index} (start : roots f home = true)
     (book : Share.check home exits idx = true)
     (prior d : Defense) (ok : check prior exits requests = true)
     (done : answers d.bound requests = true) : WeakSolution :=
-  Share.solve start book (extend prior d ok done) (restores ok done)
+  let result := Share.extend (extend prior d ok done) book (restores ok done)
+  Split.finish (hi := Share.bound home (bound exits prior.bound d.bound))
+    result.respects result.valid (roots_covered _ start)
 
 /-- Close the book and its return moves simultaneously. The remaining
     requests can be at any depth. Their clocks still have to be met. -/
@@ -128,7 +133,7 @@ def close {f : Fin 8} (start : roots f exits = true) (prior d : Defense)
     (ok : check prior exits requests = true) (done : answers d.bound requests = true) :
     WeakSolution := by
   let result := extend prior d ok done
-  apply Split.finish result.respects result.valid (f := f)
+  apply Split.finish (hi := bound exits prior.bound d.bound) result.respects result.valid (f := f)
   intro m leg
   exact Nat.eq_zero_of_le_zero (enough (restores ok done)
     (List.all_eq_true.mp start m ((mem_fastLegalMoves_iff _ _).mpr leg)))
@@ -171,16 +176,25 @@ theorem recover (ok : redirect requests next choose = true)
 
 /-- A reduction supplies a full-game bound on the source table from a
     full-game bound on the target table. It may change the strategy. -/
-abbrev Reduction (src dst : Table) :=
-  (d : Defense) → answers d.bound dst = true → {v : Defense // answers v.bound src = true}
+structure Reduction (src dst : Table) where
+  transform : Upper → Upper
+  sound : ∀ d : Defense, answers d.bound dst = true →
+    Respects (transform d.bound) ∧
+    (∀ p, UpperOK noKeys .white (transform d.bound) p) ∧
+    answers (transform d.bound) src = true
+
+def Reduction.apply {src dst : Table} (r : Reduction src dst) (d : Defense)
+    (done : answers d.bound dst = true) : Defense :=
+  ⟨r.transform d.bound, (r.sound d done).1, (r.sound d done).2.1⟩
 
 def compose {a b c : Table} (first : Reduction a b) (second : Reduction b c) :
-    Reduction a c := fun d done =>
-  let v := second d done
-  first v.val v.property
+    Reduction a c where
+  transform := first.transform ∘ second.transform
+  sound d done := first.sound (second.apply d done) (second.sound d done).2.2
 
-def redirectTo (ok : redirect requests next choose = true) : Reduction requests next :=
-  fun d done => ⟨backup d, recover ok done⟩
+def redirectTo (ok : redirect requests next choose = true) : Reduction requests next where
+  transform := Replies.extend .white (.ofList [])
+  sound d done := ⟨(backup d).respects, (backup d).valid, recover ok done⟩
 
 /-- A borrowed answer must come from an independently retained row.
     A helper may use another helper, including a return to the source,
@@ -194,6 +208,7 @@ def relay (prior : Defense) (src rows grants dst : Table) (index : Share.Index) 
 
 def relayTo {rows grants : Table} {index : Share.Index}
     (ok : relay prior requests rows grants next index = true) : Reduction requests next := by
+  refine ⟨bound rows prior.bound, ?_⟩
   intro d done
   simp only [relay, Bool.and_eq_true] at ok
   have paid : answers d.bound grants = true := by
@@ -203,20 +218,26 @@ def relayTo {rows grants : Table} {index : Share.Index}
     rcases (Bool.or_eq_true _ _).mp (List.all_eq_true.mp ok.1.1 e mem) with hit | via
     · exact enough done hit
     exact (Share.inherited d.valid d.respects done via).1
-  refine ⟨extend prior d ok.1.2 paid, List.all_eq_true.mpr ?_⟩
+  let ext := extend prior d ok.1.2 paid
+  refine ⟨ext.respects, ext.valid, List.all_eq_true.mpr ?_⟩
   intro e mem
   apply decide_eq_true
   rcases (Bool.or_eq_true _ _).mp (List.all_eq_true.mp ok.2 e mem) with hit | via
   · exact enough (restores ok.1.2 paid) hit
   exact Nat.le_trans (Nat.min_le_right _ _)
-    (Nat.le_trans (Nat.min_le_right _ _) (enough paid via))
+    (Nat.le_trans (merge_right prior d _) (enough paid via))
 
 def closeAfter {f : Fin 8} (start : roots f exits = true) (prior d : Defense)
     (book : check prior exits requests = true)
     (reduce : Reduction requests next)
     (done : answers d.bound next = true) : WeakSolution :=
-  let v := reduce d done
-  close start prior v.val book v.property
+  let v := reduce.apply d done
+  let paid := (reduce.sound d done).2.2
+  let result := extend prior v book paid
+  Split.finish (hi := bound exits prior.bound (reduce.transform d.bound))
+    result.respects result.valid (f := f) fun m leg =>
+      Nat.eq_zero_of_le_zero (enough (restores (d := v) book paid)
+        (List.all_eq_true.mp start m ((mem_fastLegalMoves_iff _ _).mpr leg)))
 
 open OpeningCertificate
 
@@ -264,21 +285,22 @@ theorem paired {f : Fin 8} {a m : Move} {ms : List Move} {e child : Entry}
 
 /-- Allow an independent defense for some requests and a strategy on
     either history for each remaining request. The chosen color can vary
-    from row to row. The fallback uses the exact reference cutoff. -/
-def closePairs {f : Fin 8} (start : roots f exits = true) (prior d : Defense)
+    from row to row. The existential proof uses the exact reference cutoff.
+    It establishes the value only and supplies no executable player. -/
+theorem closePairs {f : Fin 8} (start : roots f exits = true) (prior d : Defense)
     (ok : check prior exits requests = true)
     (safe : ∀ x ∈ requests.entries, x.bound < d.bound x.position →
       ∃ a ms, pairOK f x a ms = true ∧
         ((∃ g, ForcesAtLeastDraw .black g (endOf (directLine f a ms))) ∨
-         (∃ g, ForcesAtLeastDraw .white g (endOf (splitLine f a ms))))) : WeakSolution := by
+         (∃ g, ForcesAtLeastDraw .white g (endOf (splitLine f a ms))))) : HasValue initialState .draw := by
   let reference : Defense := ⟨cutoff .white, cutoff_congr _, valid_cutoff _⟩
-  refine close start prior (merge d reference) ok ?_
+  refine (close start prior (merge d reference) ok ?_).hasValue
   apply List.all_eq_true.mpr
   intro x mem
   apply decide_eq_true
   by_cases hit : d.bound x.position ≤ x.bound
-  · exact Nat.le_trans (Nat.min_le_left _ _) hit
-  apply Nat.le_trans (Nat.min_le_right _ _)
+  · exact Nat.le_trans (merge_left d reference _) hit
+  apply Nat.le_trans (merge_right d reference _)
   apply Nat.le_of_not_gt
   intro lt
   obtain ⟨a, ms, paths, hold⟩ := safe x (Array.mem_toList_iff.mp mem) (Nat.lt_of_not_ge hit)

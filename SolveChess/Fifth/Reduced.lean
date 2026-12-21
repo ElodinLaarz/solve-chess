@@ -30,19 +30,19 @@ theorem filtered_safe (c : Color) (ok : Clear c (book c) (depth c)) :
     ForcesAtLeastDraw c.opponent (filtered c) initialState :=
   ok.reduced.defend (guarded c)
 
-def finish_filtered (w : Clear .white (book .white) 8) (b : Clear .black (book .black) 9) :
-    WeakSolution :=
-  .draw _ (filtered_safe .black b) _ (filtered_safe .white w)
+theorem finish_filtered (w : Clear .white (book .white) 8) (b : Clear .black (book .black) 9) :
+    HasValue initialState .draw :=
+  ⟨⟨_, filtered_safe .black b⟩, ⟨_, filtered_safe .white w⟩⟩
 
 /-- A checked covering table for each attacker and a proof for every
     requested clock suffice. No assumption about completeness or minimality
     of an external generator is necessary. -/
-def finish_requests (white black : Bounds.Table)
+theorem finish_requests (white black : Bounds.Table)
     (coverWhite : covers .white (book .white) white 8 initialState = true)
     (coverBlack : covers .black (book .black) black 9 initialState = true)
     (stopWhite : ∀ e ∈ white.entries, Frozen.wins Bounds.noKeys .white e.position e.bound ≠ true)
     (stopBlack : ∀ e ∈ black.entries, Frozen.wins Bounds.noKeys .black e.position e.bound ≠ true) :
-    WeakSolution :=
+    HasValue initialState .draw :=
   finish_filtered (covers_clear coverWhite stopWhite) (covers_clear coverBlack stopBlack)
 
 /-- info: 'SolveChess.Fifth.criterion' depends on axioms: [propext, Classical.choice, Quot.sound] -/

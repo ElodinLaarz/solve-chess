@@ -44,8 +44,15 @@ theorem joint_subset (book : Book) {e : Entry} (mem : e ∈ scan joint book) :
     e ∈ scan augmented book :=
   (merge_sub augmented _ book mem).1
 
+def jointBound : Upper :=
+  preferZero augmentedBound (indexBound (Finish.collect Finish.Joint.plans))
+
+theorem jointBound_eq : joint.bound = jointBound := by
+  simp only [jointBound, joint, merge, augmentedBound_eq, indexed]
+
 def finishJoint (book : Book) (checked : Develop.check book = true)
     (done : scan joint book = []) : WeakSolution :=
-  solve joint book checked ((scan_eq _ _).symm.trans done)
+  solveWith jointBound joint jointBound_eq book checked
+    ((scan_eq joint book).symm.trans done)
 
 end SolveChess.Reflect.Split.Develop.OpeningReplay

@@ -1,4 +1,5 @@
 import SolveChess.Perpetual
+import SolveChess.FastClaims
 
 /-! # Search for a forced cycle and export its proof
 
@@ -107,16 +108,6 @@ def discover (root : Position) (limit : Nat) : Option (List Move × List Move) :
       if check root line hints then return some (line, hints)
       return none
   return none
-
-def copies (s : GameState) :=
-  (s.history.filter (sameKey (positionKey s.position))).length
-
-theorem copies_eq (s : GameState) : repetitionCount s = copies s := by
-  have eq (x : PositionKey) : sameKey x = fun y => y == x := by
-    funext y
-    apply Bool.eq_iff_iff.mpr
-    rw [sameKey_iff, beq_iff_eq, eq_comm]
-  simp [copies, eq, repetitionCount, List.count, List.countP_eq_length_filter]
 
 /-- Prefixes leading to a perpetual may have repeated positions.
     Check the actual count before every move, including the first. -/

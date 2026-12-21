@@ -63,3 +63,11 @@ private def probe : Book :=
 
 /-- info: 'SolveChess.Reflect.Split.Develop.Alternatives.decisive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Alternatives.decisive
+
+-- Audit the executable definitions separately from their proofs.
+
+/-- info: 'SolveChess.Reflect.Split.Develop.OpeningReplay.indexBound' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.OpeningReplay.indexBound
+
+/-- info: 'SolveChess.Reflect.Split.Develop.OpeningReplay.bookBound' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.OpeningReplay.bookBound

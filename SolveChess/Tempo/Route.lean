@@ -8,8 +8,8 @@ open Contact Entry Horizon
 
 variable {c : Color} {p : Position} {n : Nat}
 
-/-- A route ends on a turn with a legal capture. Until then the
-    only White may capture in reply, on the very last reply. -/
+/-- A route ends on a turn with a legal capture. Only the
+    final reply may itself be a capture. -/
 inductive Route (c : Color) : Nat → Position → Prop where
   | take {p n} : p.sideToMove = c.opponent → HasCapture p → Route c (n+1) p
   | play {p n} : p.sideToMove = c.opponent → IsLegalMove p (plan p) →

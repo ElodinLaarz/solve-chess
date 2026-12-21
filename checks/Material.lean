@@ -55,3 +55,26 @@ end MaterialChecks
 
 /-- info: 'SolveChess.Bounds.Table.materialDraw' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms SolveChess.Bounds.Table.materialDraw
+
+namespace PruneChecks
+
+open SolveChess Bounds
+
+private def collision : Table :=
+  ⟨#[⟨MaterialChecks.start, 0⟩, ⟨initialPosition, 0⟩], fun _ => some 0⟩
+
+example : (Prune.smaller .white initialPosition collision 1).entries.size = 2 := by
+  decide +kernel
+
+#guard Prune.trim ⟨#[1], #[[]]⟩ 1 #[0] == #[1]
+#guard Prune.trim ⟨#[1], #[[]]⟩ 0 #[2] == #[1]
+#guard Prune.trim ⟨#[1, 1], #[[], [2]]⟩ 0 #[1] == #[1, 1]
+
+-- A compiled lookup must skip the fallback after finding a zero bound.
+private def unexpected : Upper := fun _ => panic! "unexpected fallback"
+
+#guard (Table.ofList [⟨initialPosition, 0⟩]).upperWith unexpected initialPosition == 0
+#guard preferZero (fun _ => 0) unexpected initialPosition == 0
+#guard preferZero (fun _ => 3) (fun _ => 1) initialPosition == 1
+
+end PruneChecks

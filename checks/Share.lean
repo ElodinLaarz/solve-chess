@@ -47,3 +47,8 @@ private def afterKnight := applyMove initialPosition knight
 
 /-- info: 'SolveChess.Reflect.Split.Develop.Share.Example.bothOrders' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Share.Example.bothOrders
+
+-- Audit the executable definitions separately from their proofs.
+
+/-- info: 'SolveChess.Reflect.Split.Develop.Share.bound' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.Share.bound

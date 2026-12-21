@@ -56,3 +56,8 @@ end WallChecks
 
 /-- info: 'SolveChess.Wall.reduce' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms SolveChess.Wall.reduce
+
+-- Audit the executable definitions separately from their proofs.
+
+/-- info: 'SolveChess.Wall.takeFirst' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Wall.takeFirst

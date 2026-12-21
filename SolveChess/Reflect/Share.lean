@@ -133,9 +133,11 @@ private theorem response (valid : ∀ q, UpperOK noKeys .white hi q)
   exact ⟨d, (mem_fastLegalMoves_iff _ _).mp h,
     by simp [Table.upperWith, base, Counter.bound, mat]⟩
 
+def bound (home : Table) (hi : Upper) : Upper := Replies.extend .white home (base hi)
+
 def extend (d : Defense) (checked : check home exits index = true)
     (done : answers d.bound exits = true) : Defense where
-  bound := Replies.extend .white home (base d.bound)
+  bound := bound home d.bound
   respects := Replies.respects _ _ (base_key d.respects)
   valid := by
     refine Replies.valid_of_replies (base_key d.respects)
@@ -149,7 +151,7 @@ def extend (d : Defense) (checked : check home exits index = true)
 
 def solve {f : Fin 8} (start : roots f home = true) (checked : check home exits index = true)
     (d : Defense) (done : answers d.bound exits = true) : WeakSolution :=
-  Split.finish (extend d checked done).respects (extend d checked done).valid
+  Split.finish (hi := bound home d.bound) (extend d checked done).respects (extend d checked done).valid
     (roots_covered (base d.bound) start)
 
 /-- The fixed-book test keeps the original clock obligation on every
@@ -185,14 +187,16 @@ theorem complete (prior d : Defense)
   intro x mem
   apply decide_eq_true
   by_cases hit : prior.bound x.position ≤ x.bound
-  · exact Nat.le_trans (Nat.min_le_left _ _) hit
-  exact Nat.le_trans (Nat.min_le_right _ _)
+  · exact Nat.le_trans (merge_left prior d _) hit
+  exact Nat.le_trans (merge_right prior d _)
     (done x (List.mem_filter.mpr ⟨mem, decide_eq_true (Nat.lt_of_not_ge hit)⟩))
 
 def finish {f : Fin 8} (start : roots f home = true) (checked : check home exits index = true)
     (prior d : Defense) (done : ∀ x ∈ pending prior exits, d.bound x.position ≤ x.bound) :
     WeakSolution :=
-  solve start checked (merge prior d) (complete prior d done)
+  let v := extend (merge prior d) checked (complete prior d done)
+  Split.finish (hi := bound home (preferZero prior.bound d.bound)) v.respects v.valid
+    (roots_covered _ start)
 
 /-- A decisive opening requires a win for the attacker in *both*
     histories of at least one retained pair. -/

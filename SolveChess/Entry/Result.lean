@@ -20,13 +20,13 @@ set_option maxHeartbeats 3000000
 theorem black_must_change {f : Strategy .black} (rule : Restricted .white f) :
     ¬ ForcesAtLeastDraw .black f initialState := by
   apply Failed.no_defense (ms := whiteLine) (white_attack (center .white))
-    _ _ _ _ white_forced rule
+    _ _ _ white_forced rule
   all_goals as_aux_lemma => decide +kernel
 
 theorem white_must_change {f : Strategy .white} (rule : Restricted .black f) :
     ¬ ForcesAtLeastDraw .white f initialState := by
   apply Failed.no_defense (ms := blackLine) (black_attack (center .black))
-    _ _ _ _ black_forced rule
+    _ _ _ black_forced rule
   all_goals as_aux_lemma => decide +kernel
 
 theorem must_change {c : Color} {f : Strategy c.opponent}

@@ -1,5 +1,4 @@
 import SolveChess.FastMoves
-import SolveChess.BoundTable
 
 /-! # Local chess tests over a list of possibly occupied squares
 

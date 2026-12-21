@@ -76,9 +76,6 @@ theorem apart (a : g.rear c s) (d : g.rear c.opponent t) : 1 < (s.rankDiff t).na
 theorem noPawn (a : g.rear c s) (d : g.pawn c.opponent s) : False := by
   cases c <;> simp [rear, pawn, Color.opponent] at * <;> omega
 
-theorem outside (a : g.rear c s) (d : g.pawn c s) : False := by
-  cases c <;> simp [rear, pawn] at * <;> omega
-
 private theorem neighbor (f : Fin 8) : ∃ j : Fin 8, ((f.val : Int) - j.val).natAbs = 1 := by
   revert f
   decide +kernel

@@ -10,7 +10,7 @@ very last move.
 
 namespace SolveChess.Horizon
 
-open Frozen Square
+open Square
 
 /-- The trial policy alternates the king's knight between two squares.
     The test rejects the policy if either square becomes unavailable. -/

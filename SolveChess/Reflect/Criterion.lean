@@ -26,11 +26,11 @@ theorem SafeFile.covered (h : SafeFile f) : Covered f (cutoff .white) := by
   exact fun pos => h a leg ((cutoff_iff (by decide : 0 < 150)).mpr pos)
 
 /-- Exact, though running the reference clock computation is infeasible. -/
-def SafeFile.solve (h : SafeFile f) : WeakSolution :=
-  finish (cutoff_congr _) (valid_cutoff _) h.covered
+theorem SafeFile.solve (h : SafeFile f) : HasValue initialState .draw :=
+  (finish (cutoff_congr _) (valid_cutoff _) h.covered).hasValue
 
 theorem SafeFile.draw (h : SafeFile f) : HasValue initialState .draw :=
-  h.solve.hasValue
+  h.solve
 
 theorem black_iff (f : Fin 8) :
     (∃ g, ForcesAtLeastDraw .black g initialState ∧ BlackPlan f g) ↔ SafeFile f := by

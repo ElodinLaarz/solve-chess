@@ -53,15 +53,16 @@ theorem ambush (ok : track c h initialState ms = true)
     (select : act c h (reached ms) = .move d)
     (leg : IsLegalMove (reached ms).position d)
     (strike : IsLegalMove (stepState (reached ms) d).position a)
-    (mate : Mate c (stepState (stepState (reached ms) d) a).position)
-    (below : repetitionCount (reached ms) < 5 ∧ (reached ms).halfMoveClock < 150)
-    (after : repetitionCount (stepState (reached ms) d) < 5 ∧
-      (stepState (reached ms) d).halfMoveClock < 150) :
+    (mate : Mate c (stepState (stepState (reached ms) d) a).position) :
     Ambush c h (reached ms) d a := by
+  obtain ⟨now, later⟩ := act_move select
+  unfold CanClaimDrawNow at now
+  change ¬CanClaimDrawNow (stepState (reached ms) d) at later
+  unfold CanClaimDrawNow at later
   have live : Ongoing (stepState (reached ms) d) :=
-    .of_legalMove strike (fun dead => not_checkmate_of_deadPosition dead mate.1) after.1 after.2
+    .of_legalMove strike (fun dead => not_checkmate_of_deadPosition dead mate.1) (by omega) (by omega)
   have openGame : Ongoing (reached ms) :=
-    .of_legalMove leg live.not_deadPosition below.1 below.2
+    .of_legalMove leg live.not_deadPosition (by omega) (by omega)
   have inside := track_inside .start (legal_to_live path unique openGame.not_deadPosition) ok
   have step : Follows c h (reached ms) d := ⟨openGame, leg, fun _ => select⟩
   refine ⟨inside, side, step, .leave inside step ?_ live, strike, mate⟩

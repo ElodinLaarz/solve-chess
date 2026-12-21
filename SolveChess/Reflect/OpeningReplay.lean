@@ -28,9 +28,17 @@ def fromLibrary (d : Forward.Defenses) : Defense :=
   ⟨d.bound .white, d.respects .white, d.valid .white⟩
 
 def merge (a b : Defense) : Defense where
-  bound p := min (a.bound p) (b.bound p)
-  respects p q h := by simp only [a.respects p q h, b.respects p q h]
-  valid := upperOK_min a.valid b.valid
+  bound := preferZero a.bound b.bound
+  respects p q h := by simp only [preferZero_eq, a.respects p q h, b.respects p q h]
+  valid := by rw [preferZero_eq]; exact upperOK_min a.valid b.valid
+
+theorem merge_left (a b : Defense) (p : Position) : (merge a b).bound p ≤ a.bound p := by
+  simp only [merge, preferZero_eq]
+  exact Nat.min_le_left _ _
+
+theorem merge_right (a b : Defense) (p : Position) : (merge a b).bound p ≤ b.bound p := by
+  simp only [merge, preferZero_eq]
+  exact Nat.min_le_right _ _
 
 /-- In generated proofs, split this test using Replay.Tree.all_node. -/
 def passes (base : Defense) (tree : Tree) : Bool :=
@@ -59,15 +67,20 @@ theorem shrinks (base : Defense) (tree : Tree) (ok : passes base tree = true)
   exact List.mem_filter.mpr ⟨mem, decide_eq_true
     (Nat.lt_of_lt_of_le (of_decide_eq_true short) (improves base tree ok _))⟩
 
-def solve (base : Defense) (b : Book) (checked : Develop.check b = true)
+/-- Give the player only its executable bound. The equality ties it to
+    the checked library without putting a proof in the strategy. -/
+def solveWith (hi : Upper) (base : Defense) (same : base.bound = hi) (b : Book) (checked : Develop.check b = true)
     (done : outstanding base b = []) : WeakSolution := by
-  apply Finish.Guard.solve checked base.respects base.valid
+  apply Finish.Guard.solve (hi := hi) checked (same ▸ base.respects) (same ▸ base.valid)
+  rw [← same]
   intro e mem
   apply Nat.le_of_not_lt
   intro short
   have still : e ∈ outstanding base b := List.mem_filter.mpr ⟨mem, decide_eq_true short⟩
   rw [done] at still
   cases still
+
+def solve (base : Defense) := solveWith base.bound base rfl
 
 /-- An exact index for the repeated membership tests when scanning a book. -/
 def marked (keys : Std.HashSet Nat) (p : Position) : Bool :=
@@ -86,26 +99,34 @@ theorem marked_eq (ps : List Position) :
   funext p
   simp only [marked, Finish.covered, same]
 
-def indexed (ps : List Position) (ok : Finish.Closed ps) : Defense :=
+def indexBound (ps : List Position) : Upper :=
   let keys := Std.HashSet.ofList (ps.map code)
-  { bound := fun p => if marked keys p then 0 else 150
-    respects := by rw [marked_eq]; exact Finish.respects ps
-    valid := by rw [marked_eq]; exact Finish.valid ok }
+  fun p => if marked keys p then 0 else 150
+
+def indexed (ps : List Position) (ok : Finish.Closed ps) : Defense where
+  bound := indexBound ps
+  respects := by simp only [indexBound, marked_eq]; exact Finish.respects ps
+  valid := by simp only [indexBound, marked_eq]; exact Finish.valid ok
 
 theorem indexed_eq (ps : List Position) (ok : Finish.Closed ps) :
     (indexed ps ok).bound = Finish.upper ps := by
-  simp only [indexed, marked_eq]
+  simp only [indexed, indexBound, marked_eq]
   rfl
 
 def fastGuards := indexed _ Finish.Guard.allClocks
 
-def scan (base : Defense) (b : Book) : List Entry :=
-  let keys := Std.HashSet.ofList ((Finish.collect Finish.Guard.plans).map code)
-  (b.exits.entries.toList.filter fun e => !marked keys e.position).filter
-    fun e => decide (e.bound < base.bound e.position)
+/-- Guard.solve supplies the fixed guards independently of the additional
+    library. Share the same index across books and scans. -/
+def guardKeys := Std.HashSet.ofList ((Finish.collect Finish.Guard.plans).map code)
+
+def scanBound (hi : Upper) (b : Book) : List Entry :=
+  (b.exits.entries.toList.filter fun e => !marked guardKeys e.position).filter
+    fun e => decide (e.bound < hi e.position)
+
+def scan (base : Defense) (b : Book) := scanBound base.bound b
 
 theorem scan_eq (base : Defense) (b : Book) : scan base b = outstanding base b := by
-  simp only [scan, marked_eq, outstanding, Finish.remaining]
+  simp only [scan, scanBound, guardKeys, marked_eq, outstanding, Finish.remaining]
 
 theorem original (b : Book) : scan fastGuards b = outstanding guards b := by
   rw [scan_eq]
@@ -114,7 +135,7 @@ theorem original (b : Book) : scan fastGuards b = outstanding guards b := by
 
 theorem merge_sub (a b : Defense) (book : Book) {e : Entry} (mem : e ∈ scan (merge a b) book) :
     e ∈ scan a book ∧ e ∈ scan b book := by
-  simp only [scan, List.mem_filter, decide_eq_true_eq, merge] at mem ⊢
+  simp only [scan, scanBound, List.mem_filter, decide_eq_true_eq, merge, preferZero_eq] at mem ⊢
   exact ⟨⟨mem.1, Nat.lt_of_lt_of_le mem.2 (Nat.min_le_left _ _)⟩,
     ⟨mem.1, Nat.lt_of_lt_of_le mem.2 (Nat.min_le_right _ _)⟩⟩
 

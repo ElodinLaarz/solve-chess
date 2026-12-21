@@ -51,4 +51,28 @@ def Case.paths (x : Case) : Bool :=
 
 def Case.check (x : Case) := x.paths && accepts x.hints x.depth x.position x.tree
 
+def branch (p : Position) (ms : List Move) (n : Nat) (e : Move × Move × Tree) :=
+  let (a,d,t) := e
+  let q := applyMove p a
+  ms.contains d && okMove q d && accepts ms n (applyMove q d) t
+
+theorem fork {p : Position} {ms : List Move} {n : Nat} {es : List (Move × Move × Tree)}
+    (seen : (!(fastLegalMoves p).isEmpty &&
+      (fastLegalMoves p).all fun a => es.any fun e => e.1 == a) = true)
+    (arms : es.all (branch p ms n) = true) :
+    accepts ms (n+1) p (.fork es) = true :=
+  (Bool.and_eq_true _ _).mpr ⟨seen, arms⟩
+
+theorem cons {p : Position} {ms : List Move} {n : Nat} {es : List (Move × Move × Tree)}
+    {a d : Move} {t : Tree}
+    (leg : (ms.contains d && okMove (applyMove p a) d) = true)
+    (next : accepts ms n (applyMove (applyMove p a) d) t = true)
+    (rest : es.all (branch p ms n) = true) :
+    ((a,d,t) :: es).all (branch p ms n) = true :=
+  (Bool.and_eq_true _ _).mpr ⟨(Bool.and_eq_true _ _).mpr ⟨leg, next⟩, rest⟩
+
+theorem one {x : Case} {xs : List Case} (hit : x.check = true)
+    (rest : xs.all Case.check = true) : (x :: xs).all Case.check = true :=
+  (Bool.and_eq_true _ _).mpr ⟨hit, rest⟩
+
 end SolveChess.Reflect.Split.Develop.Finish

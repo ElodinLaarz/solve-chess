@@ -32,6 +32,8 @@ import SolveChess.Horizon.Extend
 import SolveChess.Shelter.Cuts
 import SolveChess.Fifth.Join
 import SolveChess.Horizon.Extra
+import SolveChess.FastClaims
+import SolveChess.Horizon.Sequence
 import SolveChess.Horizon.Requests
 import SolveChess.Horizon.Replies
 import SolveChess.Horizon.CounterPlay
@@ -50,6 +52,12 @@ import SolveChess.Reflect.Bounds
 import SolveChess.Reflect.FirstCheck
 import SolveChess.Reflect.FinishZone
 import SolveChess.Reflect.Protected
+import SolveChess.ReplyCover
+import SolveChess.Reflect.Cover
+import SolveChess.Reflect.CoverExample
+import SolveChess.Reflect.Overlap
+import SolveChess.Reflect.Block
+import SolveChess.Reflect.Ranked
 import SolveChess.PawnDefense
 import SolveChess.Minor
 import SolveChess.MaterialDraw
@@ -138,6 +146,12 @@ tournament procedures):
 - `SolveChess.Reflect.Pressure` tests how often that strategy must play without check.
 - `SolveChess.Reflect.EarlyResult` forces three non-checks by the fourth turn in a separate build.
 - `SolveChess.Reflect.FirstCheck` turns a failed check search into a line without checks.
+- FastClaims and Horizon.Sequence replay claims and forced sequences on actual histories.
+- ReplyCover, Reflect.Cover, CoverExample and Overlap check alternative replies and shared keys.
+- Reflect.Block and Ranked check refutations and play from ranked counterattacks.
+- Separate builds replay the larger libraries in Reflect.OpeningReplay, Combine, Quiet, Joint,
+  Circuit, CircuitSound and CircuitResult. Reflect.Share, ShareExample, Responses, FamilyExample,
+  Escape and CheckRun check the reductions and examples that depend on those replays.
 - `SolveChess.Reflect.FinishZone` turns counterattack proofs into a reusable defense at every clock.
 - `SolveChess.Reflect.Protected` plays both colors from an independently closed table.
 - `SolveChess.Reflect.FinishResult` solves 14 pairs of exits in a separate build.

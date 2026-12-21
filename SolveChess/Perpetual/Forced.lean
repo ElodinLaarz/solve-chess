@@ -1,4 +1,5 @@
 import SolveChess.Perpetual.Knights
+import SolveChess.FastClaims
 
 /-! # Both white moves are forced
 
@@ -12,34 +13,39 @@ namespace SolveChess.Perpetual
 open Frozen Horizon
 
 def early (s : GameState) : Bool :=
-  decide (¬ CanClaimDrawNow s) &&
-    (fastLegalMoves s.position).all fun a => decide (¬ CanClaimDrawAfter s a)
+  !claimNowB s &&
+    (fastLegalMoves s.position).all fun a => !claimAfterB s a
 
-theorem forced {s : GameState} {d : Position → Move} {f : Strategy .white}
-    (ok : test d s.position = true) (live : Ongoing s) (turn : s.position.sideToMove = .white)
-    (no : early s = true) (safe : ForcesAtLeastDraw .white f s) : f s = .move (d s.position) := by
+theorem forced {c : Color} {s : GameState} {d : Position → Move} {f : Strategy c}
+    (ok : test d s.position = true) (live : Ongoing s) (turn : s.position.sideToMove = c)
+    (no : early s = true) (safe : ForcesAtLeastDraw c f s) : f s = .move (d s.position) := by
   simp only [early, Bool.and_eq_true, List.all_eq_true, mem_fastLegalMoves_iff,
-    decide_eq_true_eq] at no
+    Bool.not_eq_true', ← Bool.not_eq_true, claimNowB_iff, claimAfterB_iff] at no
   cases safe with
   | terminal out _ => exact (live ⟨_, out⟩).elim
   | ownDrawNow _ _ _ claim _ => exact (no.1 claim).elim
   | ownDrawWithMove _ _ _ leg claim _ => exact (no.2 _ leg claim).elim
-  | oppTurn _ wrong _ _ _ => simp [turn] at wrong
+  | oppTurn _ wrong _ _ _ => exact (Color.opponent_ne_self c (wrong.symm.trans turn)).elim
   | @ownMove _ a _ _ act leg rest =>
     by_cases eq : a = d s.position
     · exact act.trans (congrArg Action.move eq)
     let t := stepState s a
-    have black : t.position.sideToMove = .black := by simp [t, stepState, applyMove, turn, Color.opponent]
+    have black : t.position.sideToMove = c.opponent := by simp [t, stepState, applyMove, turn]
     have hit : IsLegalMove t.position (d t.position) ∧
         Mate t.position.sideToMove (applyMove t.position (d t.position)) := punish ok leg eq
     rw [black] at hit
     have limits : ¬ (repetitionCount t ≥ 3 ∨ t.halfMoveClock ≥ 100) := no.2 a leg
     have now : Ongoing t := .of_legalMove hit.1
       (fun dead => not_checkmate_of_deadPosition dead hit.2.1) (by omega) (by omega)
-    have win : ForcesWin .black (play .black d) t := .ownMove now black rfl hit.1
+    have win : ForcesWin c.opponent (play c.opponent d) t := .ownMove now black rfl hit.1
       (mate_end (s := stepState t (d t.position)) hit.2 _)
-    obtain ⟨_, _, w, b⟩ := guarantees_vs_guarantees rest win
-    rcases w with e | e <;> cases b.symm.trans e
+    cases c with
+    | white =>
+      obtain ⟨_, _, w, b⟩ := guarantees_vs_guarantees rest win
+      rcases w with e | e <;> cases b.symm.trans e
+    | black =>
+      obtain ⟨_, _, w, b⟩ := guarantees_vs_guarantees win rest
+      rcases b with e | e <;> cases w.symm.trans e
 
 namespace Knights
 

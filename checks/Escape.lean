@@ -120,3 +120,8 @@ private def splitStart := endOf (splitLine 4 sample.first sample.tail)
 
 /-- info: 'SolveChess.Reflect.Split.Develop.Responses.redirectTo' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Responses.redirectTo
+
+-- Audit the executable definitions separately from their proofs.
+
+/-- info: 'SolveChess.Reflect.Split.Develop.Responses.bound' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.Responses.bound

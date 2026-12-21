@@ -143,3 +143,23 @@ def main (args : List String) : IO Unit := do
   unless count == 820 && seen.size == 4 * count && mates == 460 do
     throw (IO.userError "Expected 820 distinct pairs before and after the replies, including 460 mate pairs")
   IO.println s!"Verified {seen.size} distinct positions before and after the replies in both colors"
+
+-- Audit the executable definitions separately from their proofs.
+
+/-- info: 'SolveChess.Reflect.Split.Develop.Finish.Guard.lead' does not depend on any axioms -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.Finish.Guard.lead
+
+/-- info: 'SolveChess.Reflect.Split.Develop.Finish.Guard.enter' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.Finish.Guard.enter
+
+/-- info: 'SolveChess.Reflect.Split.Develop.Finish.Guard.asBlack' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.Finish.Guard.asBlack
+
+/-- info: 'SolveChess.Reflect.Split.Develop.Finish.Guard.asWhite' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.Finish.Guard.asWhite
+
+/-- info: 'SolveChess.Reflect.Split.Develop.Finish.Case.white' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.Finish.Case.white
+
+/-- info: 'SolveChess.Reflect.Split.Develop.Finish.Case.black' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.Finish.Case.black

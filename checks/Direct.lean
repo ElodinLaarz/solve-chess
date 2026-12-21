@@ -1,3 +1,4 @@
+import SolveChess.FastClaims
 import SolveChess.Fifth.Return
 import SolveChess.Horizon.Requests
 import SolveChess.Horizon.Replies
@@ -88,3 +89,32 @@ private def knights (late : Nat) : Table := Table.hashed <|
 
 /-- info: 'SolveChess.Horizon.Replies.finish' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Horizon.Replies.finish
+
+-- Audit the executable definitions separately from their proofs.
+
+/-- info: 'SolveChess.Fifth.book' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Fifth.book
+
+/-- info: 'SolveChess.Horizon.splice' does not depend on any axioms -/
+#guard_msgs in #print axioms SolveChess.Horizon.splice
+
+/-- info: 'SolveChess.Horizon.resume' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Horizon.resume
+
+/-- info: 'SolveChess.Fifth.filtered' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Fifth.filtered
+
+namespace RepeatedHistory
+
+private def cycle : List Move :=
+  [⟨g1, f3, none⟩, ⟨g8, f6, none⟩, ⟨f3, g1, none⟩, ⟨f6, g8, none⟩]
+
+private def twice := cycle.foldl stepState initialState
+private def beforeThird := cycle.dropLast.foldl stepState twice
+
+-- Equal boards built by different move sequences must reduce in the kernel.
+example : again twice = true ∧ claimNowB twice = false ∧
+    claimNowB beforeThird = false ∧ claimAfterB beforeThird ⟨f6, g8, none⟩ = true ∧
+    claimNowB (cycle.foldl stepState twice) = true := by decide +kernel
+
+end RepeatedHistory

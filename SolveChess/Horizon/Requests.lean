@@ -1,5 +1,4 @@
 import SolveChess.Horizon.Minimum
-import SolveChess.Horizon.Cuts
 
 /-! # Checking proposed continuation requests
 

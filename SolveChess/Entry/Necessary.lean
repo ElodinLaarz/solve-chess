@@ -80,7 +80,9 @@ theorem must_lose_piece (h : Hint) (win : ForcesWin c f initialState) : ReachesO
   required win .start
 
 /-- One non-winning continuation per offer suffices to exclude a
-    forced win. The chosen capture may differ between offers. -/
+    forced win. The chosen capture may differ between offers.
+    The premise is impossible for either color and every hint. The attacks
+    in Entry.Universal force an offer whose only capture allows mate. -/
 theorem exclude (cover : ∀ s, Offer c h s → ∃ d, IsLegalMove s.position d ∧
     isCapture s.position d = true ∧ Frozen.wins Bounds.noKeys c (applyMove s.position d) 0 = false)
     (f : Strategy c) : ¬ ForcesWin c f initialState := by

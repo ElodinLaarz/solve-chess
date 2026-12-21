@@ -170,3 +170,11 @@ private def played : Bool := Id.run do
 end Cut
 
 end FrontierChecks
+
+-- Audit the executable definitions separately from their proofs.
+
+/-- info: 'SolveChess.Duel.white' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Duel.white
+
+/-- info: 'SolveChess.Duel.black' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Duel.black

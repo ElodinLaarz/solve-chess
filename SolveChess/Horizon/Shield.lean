@@ -1,4 +1,5 @@
 import SolveChess.Horizon.Test
+import SolveChess.Frozen
 
 /-! # Why the last-move shortcut works
 

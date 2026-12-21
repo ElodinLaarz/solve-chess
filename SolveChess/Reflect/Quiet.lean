@@ -73,8 +73,15 @@ theorem fewer (book : Book) {e : Entry} (mem : e ∈ scan augmented book) :
     e ∈ scan (combined shared) book :=
   (merge_sub (combined shared) quiet book mem).1
 
+def augmentedBound : Upper :=
+  preferZero bookBound (indexBound (Finish.collect Finish.Quiet.plans))
+
+theorem augmentedBound_eq : augmented.bound = augmentedBound := by
+  simp only [augmentedBound, augmented, merge, bookBound_eq, quiet, indexed]
+
 def finishAugmented (book : Book) (checked : Develop.check book = true)
     (done : scan augmented book = []) : WeakSolution :=
-  solve augmented book checked ((scan_eq _ _).symm.trans done)
+  solveWith augmentedBound augmented augmentedBound_eq book checked
+    ((scan_eq augmented book).symm.trans done)
 
 end SolveChess.Reflect.Split.Develop.OpeningReplay

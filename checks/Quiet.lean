@@ -69,3 +69,23 @@ private def requests : Book :=
  Classical.choice,
  Quot.sound] -/
 #guard_msgs in #print axioms OpeningReplay.finishAugmented
+
+-- Audit the executable definitions separately from their proofs.
+
+/-- info: 'SolveChess.Reflect.Split.Develop.Finish.Ranked.play' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.Finish.Ranked.play
+
+/-- info: 'SolveChess.Reflect.Split.Develop.Finish.Ranked.black' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.Finish.Ranked.black
+
+/-- info: 'SolveChess.Reflect.Split.Develop.Finish.Ranked.white' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.Finish.Ranked.white
+
+/-- info: 'SolveChess.Reflect.Split.Develop.OpeningReplay.augmentedBound' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.OpeningReplay.augmentedBound
+
+/-- info: 'SolveChess.Reflect.Split.Develop.OpeningReplay.asBlack' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.OpeningReplay.asBlack
+
+/-- info: 'SolveChess.Reflect.Split.Develop.OpeningReplay.asWhite' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SolveChess.Reflect.Split.Develop.OpeningReplay.asWhite

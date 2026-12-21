@@ -48,10 +48,8 @@ theorem twice (c : Color) : repetitionCount (after c) = 2 ∧
   have mem : x ∈ (here c).history := returns_iff.mp raw
   have pos := List.count_pos_iff.mpr mem
   have lt : (here c).history.count x < 2 := by
-    apply Nat.lt_of_not_ge
-    intro two
-    have yes : again (here c) = true := List.any_eq_true.mpr ⟨x, mem, decide_eq_true two⟩
-    simp [once] at yes
+    apply OpeningCertificate.count_lt _ x
+    simpa only [again, Bool.not_eq_false'] using once c
   have count : repetitionCount (after c) = 2 := by
     change (x :: (here c).history).count x = 2
     rw [List.count_cons_self]

@@ -1,4 +1,5 @@
 import SolveChess.Contact.Keys
+import SolveChess.FastClaims
 
 /-! # The first position outside the defense
 
@@ -15,10 +16,20 @@ variable {c : Color} {s t : GameState} {hint : Hint} {m : Move}
 
 /-- The defender uses this policy while the region is intact. -/
 def act (c : Color) (hint : Hint) : Strategy c.opponent := fun s =>
-  if CanClaimDrawNow s then .claimDrawNow
+  if claimNowB s then .claimDrawNow
   else
     let d := prefer c hint s.position
-    if CanClaimDrawAfter s d then .claimDrawWithMove d else .move d
+    if claimAfterB s d then .claimDrawWithMove d else .move d
+
+theorem act_move {d : Move} (select : act c hint s = .move d) :
+    ¬CanClaimDrawNow s ∧ ¬CanClaimDrawAfter s d := by
+  simp only [act, claimNowB_iff, claimAfterB_iff] at select
+  split at select
+  · contradiction
+  split at select
+  · contradiction
+  cases Action.move.inj select
+  exact ⟨by assumption, by assumption⟩
 
 /-- The action condition is vacuous on the attacker's turn. -/
 structure Follows (c : Color) (hint : Hint) (s : GameState) (m : Move) : Prop where

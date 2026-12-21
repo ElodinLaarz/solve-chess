@@ -1,5 +1,4 @@
 import SolveChess.Contact.Keys
-import SolveChess.Horizon.Replies
 
 /-! # Let a defense finish by counterattack
 

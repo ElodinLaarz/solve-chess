@@ -3,8 +3,9 @@ import SolveChess.Fifth.Split
 /-! # Kernel replay in small groups
 
 Use a separate reduction for each group of third moves to bound
-peak memory. Both counts are only hints. Each use leaves a final
-obligation for every move not yet covered.
+peak memory. The pair count must fit the actual list. Asking for an
+extra pair would replay the default move. The final check covers
+any moves left after the requested chunks.
 -/
 
 namespace SolveChess.Fifth

@@ -59,6 +59,15 @@ def extend (c : Color) (home : Table) (hi : Upper) : Upper := fun p =>
   if p.sideToMove = c then home.upperWith hi p
   else min (needed (home.upperWith hi) p) (hi p)
 
+/-- Skip the one-ply scan when the prior defense covers every clock. -/
+def priorFirst (c : Color) (home : Table) (hi : Upper) : Upper := fun p =>
+  if p.sideToMove = c then home.upperWith hi p
+  else preferZero hi (needed (home.upperWith hi)) p
+
+@[csimp] theorem extend_eq_priorFirst : extend = priorFirst := by
+  funext c home hi p
+  simp only [extend, priorFirst, preferZero_eq, Nat.min_comm (hi p)]
+
 theorem respects (c : Color) (home : Table) (r : Respects hi) :
     Respects (extend c home hi) := by
   intro p q eq

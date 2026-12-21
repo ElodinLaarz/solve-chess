@@ -15,7 +15,14 @@ open Frozen OpeningCertificate Bounds
 variable {c : Color} {g : Strategy c.opponent} {i n : Nat} {s t : GameState} {m : Move}
 
 def again (s : GameState) : Bool :=
-  s.history.any fun x => decide (2 ≤ s.history.count x)
+  !once s
+
+theorem again_iff : again s = true ↔ ∃ x ∈ s.history, 2 ≤ s.history.count x := by
+  have eq (x : PositionKey) : sameKey x = fun y => y == x := by
+    funext y
+    apply Bool.eq_iff_iff.mpr
+    rw [sameKey_iff, beq_iff_eq, eq_comm]
+  simp [again, once, List.all_eq_false, eq, List.count, List.countP_eq_length_filter]
 
 def returns (s : GameState) (m : Move) : Bool :=
   s.history.any (sameKey (positionKey (applyMove s.position m)))
@@ -33,22 +40,22 @@ def avoid (c : Color) (g : Strategy c.opponent) (n : Nat) : Strategy c.opponent 
     | none => if s.history.length < n+1 then g s else restart c s
 
 theorem again_step (h : again s = true) (a : Move) : again (stepState s a) = true := by
-  obtain ⟨x, mem, two⟩ := List.any_eq_true.mp h
-  exact List.any_eq_true.mpr ⟨x, List.mem_cons_of_mem _ mem,
-    decide_eq_true (Nat.le_trans (of_decide_eq_true two) List.count_le_count_cons)⟩
+  obtain ⟨x, mem, two⟩ := again_iff.mp h
+  exact again_iff.mpr ⟨x, List.mem_cons_of_mem _ mem,
+    Nat.le_trans two List.count_le_count_cons⟩
 
 theorem again_now (mem : positionKey (applyMove s.position m) ∈ s.history) :
     again (stepState s m) = true := by
-  apply List.any_eq_true.mpr
-  refine ⟨_, List.mem_cons_self, decide_eq_true ?_⟩
+  apply again_iff.mpr
+  refine ⟨_, List.mem_cons_self, ?_⟩
   simp only [stepState, List.count_cons_self]
   exact Nat.succ_le_succ (List.count_pos_iff.mpr mem)
 
 theorem Kept.new (h : Kept c g i s) : again s = false := by
   apply Bool.eq_false_iff.mpr
   intro yes
-  obtain ⟨x, _, two⟩ := List.any_eq_true.mp yes
-  exact Nat.not_le.mpr (h.once x) (of_decide_eq_true two)
+  obtain ⟨x, _, two⟩ := again_iff.mp yes
+  exact Nat.not_le.mpr (h.once x) two
 
 theorem Kept.size (h : Kept c g i s) : s.history.length = i+1 := by
   induction h with
@@ -204,8 +211,8 @@ theorem Reduced.play (ok : Reduced c g n) (guarded : Guards c g n initialState)
       have fresh : again (stepState s a) = false := by
         apply Bool.eq_false_iff.mpr
         intro yes
-        obtain ⟨x, _, two⟩ := List.any_eq_true.mp yes
-        have count : 2 ≤ (stepState s a).history.count x := of_decide_eq_true two
+        obtain ⟨x, _, two⟩ := again_iff.mp yes
+        have count : 2 ≤ (stepState s a).history.count x := two
         by_cases eq : positionKey (applyMove s.position a) = x
         · subst x
           simp [stepState, List.count_eq_zero_of_not_mem mem] at count

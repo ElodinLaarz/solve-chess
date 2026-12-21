@@ -133,8 +133,8 @@ theorem exact_criterion : Clear c hint ↔
     exact excludes (exit.replay (exit.retains safe))
 
 /-- This construction requires both exit sets to be covered. -/
-def fromExits {w b : Hint} (againstWhite : Clear .white w) (againstBlack : Clear .black b) :
-    WeakSolution :=
-  .draw _ againstBlack.safe _ againstWhite.safe
+theorem fromExits {w b : Hint} (againstWhite : Clear .white w) (againstBlack : Clear .black b) :
+    HasValue initialState .draw :=
+  ⟨⟨_, againstBlack.safe⟩, ⟨_, againstWhite.safe⟩⟩
 
 end SolveChess.Contact
