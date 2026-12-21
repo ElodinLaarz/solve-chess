@@ -1,5 +1,5 @@
 import SolveChess.Reflect.CheckIO
-import SolveChess.Reflect.EntryClock
+import SolveChess.Reflect.ForcedReset
 
 /-! Reconstruct mating plans directly from the leaves used by the defense
     checker. Recheck the stronger conditions for winning and play the first
@@ -83,6 +83,9 @@ def main (args : List String) : IO Unit := do
     xs := (← replay row leaves) :: xs
   let book := Threats.prepare xs
   let mut reset := 0
+  let mut claim := 0
+  let mut mate := 0
+  let mut forced := 0
   for x in xs do
     let n := 2*x.plan.depth + 1
     unless play .black book.score x.plan.direct n && play .white (book.score ∘ pos) x.plan.split n do
@@ -90,8 +93,20 @@ def main (args : List String) : IO Unit := do
     if clocks then
       if EntryClock.resets x.plan.direct && EntryClock.resets x.plan.split then
         reset := reset + 1
-      else unless EntryClock.claimable x.plan.direct && EntryClock.claimable x.plan.split do
-        throw (IO.userError "Could not classify both entry moves")
+      else if EntryClock.claimable x.plan.direct && EntryClock.claimable x.plan.split then
+        claim := claim + 1
+      else
+        let p := (endOf x.plan.direct).position
+        let q := (endOf x.plan.split).position
+        unless EntryClock.forced p && EntryClock.forced q do
+          throw (IO.userError "Could not classify both entry moves")
+        if Replay.mateB .black p && Replay.mateB .white q then
+          mate := mate + 1
+        else
+          unless !(fastLegalMoves p).isEmpty && !(fastLegalMoves q).isEmpty do
+            throw (IO.userError "Missing forced reply")
+          forced := forced + 1
   if clocks then
-    IO.println s!"Reset in both orders at {reset} pairs, claim from clock 98 at {xs.length-reset}"
+    IO.println s!"Reset in both orders at {reset} pairs, claim from clock 98 at {claim}"
+    IO.println s!"Other pairs with immediate mate {mate}, with only resetting replies {forced}"
   IO.println s!"Played {xs.length} pairs with {book.byKey.size} ranked keys"

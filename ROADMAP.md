@@ -1800,6 +1800,11 @@ That makes 26 of the 31 mate deadlines reusable on any ongoing
 visit to the same key in a legal game. The other five first moves
 allow a draw claim from clock 98.
 
+Across seven collections, [one shared player](checks/branches.md#what-can-one-player-reuse-across-all-seven-collections)
+now covers 172 mating trees in both orders. For a winning position
+where the opponent can only reset the clock, an immediate claim
+is the last obstacle to reusing a deadline. Checkmate takes precedence.
+
 We [searched for returns](checks/branches.md#can-another-request-enter-these-defenses)
 to 260,967 keys from seven collections. Across 32,472,329 legal replies
 none entered a known defense immediately or covered every opposing

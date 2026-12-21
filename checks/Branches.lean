@@ -1,5 +1,5 @@
 import Collection
-import SolveChess.Reflect.EntryClock
+import SolveChess.Reflect.ForcedReset
 
 /-! The smallest tree gives a win on every reachable ongoing arrival. -/
 
@@ -23,6 +23,10 @@ theorem anyArrival :
 #guard_msgs in #print axioms anyArrival
 /-- info: 'SolveChess.Reflect.Split.Develop.Finish.EntryClock.both' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms EntryClock.both
+/-- info: 'SolveChess.Reflect.Split.Develop.Finish.EntryClock.forcedDeadline' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in #print axioms EntryClock.forcedDeadline
 /-- info: 'SolveChess.Contact.window_guarantees' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Contact.window_guarantees
 /-- info: 'SolveChess.Contact.reset_test' depends on axioms: [propext, Classical.choice, Quot.sound] -/

@@ -126,18 +126,46 @@ several keys collapsed. Even that gave no candidates. These are
 search results in the direct order. They leave longer paths open.
 Only checked continuations in both orders can remove requests.
 
-After running the sample checks for the earlier collections, reproduce
-the combined scan with the following command. Add `--placement` before
-the first file to ignore castling and en passant rights during lookup.
-The search skips grants and conditional returns when building its index.
+## What can one player reuse across all seven collections?
+
+[Filter the independent defenses](collect_wins.py) to those where
+every submitted path ends in mate. This leaves 172 trees. The other
+151 include paths ending without mate and retain their original
+non-loss guarantees. Compiled Lean checked all 172 trees together
+and played the starts with one shared table of 254,557 ranked keys
+in both opening orders. The 31 wins above are included in the 172.
+
+The prescribed first move resets the clock in 116 pairs. In 54,
+the opponent can claim from clock 98. Two more have a first move
+that leaves the clock running but gives the opponent no way to
+keep it running. One is immediate mate. In the other every legal
+reply resets the clock.
+
+[Lean proves](../SolveChess/Reflect/ForcedReset.lean) an exact test
+for that last situation. Consider the position **after** the first move,
+with the opponent to move. If every legal reply resets the clock,
+the same positional player keeps its original deadline on any other
+reachable arrival at that position unless the opponent can claim
+immediately. In that case no strategy wins. Checkmate takes precedence
+over a claim. The proof compares both the clock and the repetition
+count, then transfers the continuation separately after each reply.
+
+After running the sample checks for the six earlier collections, use
+these commands to reproduce the searches and the joint replay. The
+search skips grants and conditional returns when building its index.
+Only the second search ignores castling and en passant rights.
 
 ```sh
 d=.lake/branches
-"$d/inside" "$d/full/remaining.tsv" "$d/roots.tsv" "$d/plan" \
+set -- "$d/roots.tsv" "$d/plan" \
     .lake/advance/sample/next.tsv .lake/advance/sample/tree.txt \
     .lake/nets/sample/roots.tsv .lake/nets/sample/paths.txt \
     .lake/guided/roots.tsv .lake/guided/sample/paths.txt \
     checks/long_roots.tsv .lake/bridges/sample/paths.txt \
     checks/threat_roots.tsv .lake/threats/sample/paths.txt \
     checks/reuse_roots.tsv .lake/reuse/sample/plan.txt
+"$d/inside" "$d/full/remaining.tsv" "$@"
+"$d/inside" --placement "$d/full/remaining.tsv" "$@"
+python3 checks/collect_wins.py "$d/joint" "$@"
+.lake/build/bin/rankedReplay --entry-clocks "$d/joint/timed.tsv" "$d/joint/plan"
 ```
