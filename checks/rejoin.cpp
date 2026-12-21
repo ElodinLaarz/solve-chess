@@ -327,8 +327,72 @@ void solveClocks(bool minimum = false) {
     }) << " usable positions out of " << pool.size() << " candidates\n";
 }
 
+// A preference specifies a Black reply to try first. The clock search
+// must still find an answer to every legal continuation.
+std::unordered_map<Key, Move, Hash> preferred;
+
+// Positions differing in White castling rights can suggest the same
+// reply. Only matches() may transfer an answer between them.
+Key layout(const Board &b) {
+    auto k = key(b);
+    k.back() &= ~Mask(3 << 7);
+    return k;
+}
+
+void alternatives(const std::string &file, const std::string &output) {
+    std::ifstream in(file);
+    std::string line;
+    // Keep the earliest clock among new requests only. A candidate
+    // cannot lower an existing obligation or change its recorded path.
+    Table extra;
+    while (std::getline(in, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        std::istringstream reader(line);
+        Row s{Board::initial(), 0, ""};
+        std::string word;
+        Board parent;
+        Move choice{};
+        while (reader >> word) {
+            parent = s.b;
+            if (!parent.any([&](Move d, const Board &q) {
+                    if (d.text() != word) return false;
+                    choice = d;
+                    s = s.next(d, q);
+                    return true;
+                })) throw std::runtime_error("Illegal substitution");
+        }
+        if (s.b.turn != white || s.path.empty()) throw std::runtime_error("Expected Black reply");
+        s.path.erase(0, 1); // Row.next inserts a leading space on the first move.
+        auto [it, fresh] = preferred.emplace(layout(parent), choice);
+        if (!fresh && it->second.text() != choice.text()) throw std::runtime_error("Conflicting substitution");
+        auto k = key(s.b);
+        filter[bucket(k)] = true;
+        if (candidates.emplace(k, int(pool.size())).second) pool.push_back({s.b, 0});
+        s.b.any([&](Move a, const Board &p) {
+            if (!sources.contains(key(p))) save(extra, s.next(a, p));
+            return false;
+        });
+    }
+    if (!in.eof() || preferred.empty()) throw std::runtime_error("Expected alternatives");
+    std::ofstream out(output);
+    size_t count = roots.size();
+    for (auto &[k, r] : extra) {
+        bool covered = false;
+        matches(r.b, sources, [&](int i) {
+            return covered = roots[i].clock <= r.tick;
+        });
+        if (covered) continue;
+        sources.emplace(k, int(roots.size()));
+        roots.push_back({r.b, r.tick});
+        out << r.tick << '\t' << r.path << '\n';
+    }
+    out.flush();
+    if (!out) throw std::runtime_error("Write error");
+    std::cerr << preferred.size() << " preferred replies, " << roots.size() - count << " new requests\n";
+}
+
 bool respond(const Board &p, int n, Move &reply, bool allowMate) {
-    return p.any([&](Move d, const Board &q) {
+    auto test = [&](Move d, const Board &q) {
         bool found = false;
         matches(q, candidates, [&](int i) {
             found = pool[i].clock != unavailable && pool[i].clock <= tick(p, d, n);
@@ -337,7 +401,15 @@ bool respond(const Board &p, int n, Move &reply, bool allowMate) {
         if (!found && !(allowMate && mate(q))) return false;
         reply = d;
         return true;
-    });
+    };
+    if (!preferred.empty()) {
+        auto it = preferred.find(layout(p));
+        if (it != preferred.end() && p.any([&](Move d, const Board &q) {
+            auto m = it->second;
+            return d.from == m.from && d.to == m.to && d.promote == m.promote && test(d, q);
+        })) return true;
+    }
+    return p.any(test);
 }
 
 struct Step {
@@ -493,17 +565,21 @@ void expand(const std::string &file, int jobs) {
 } // namespace
 
 int main(int argc, char **argv) try {
-    bool opening = argc > 1 && std::string(argv[1]) == "--opening";
+    bool change = argc > 1 && std::string(argv[1]) == "--prefer";
+    bool opening = change || (argc > 1 && std::string(argv[1]) == "--opening");
     bool minimum = argc > 1 && std::string(argv[1]) == "--minimum";
     bool probe = argc > 1 && std::string(argv[1]) == "--probe";
     bool widen = argc > 1 && std::string(argv[1]) == "--expand";
     int first = opening || probe || widen || minimum ? 2 : 1;
-    if (argc != first + 2 + int(probe || widen) && !(opening && argc == 5))
+    int args = first + 2 + int(probe || widen) + (change ? 2 : 0);
+    if (argc != args && !(opening && !change && argc == 5))
         throw std::runtime_error("Usage: rejoin REQUESTS PATHS | --opening REQUESTS PATHS [OMIT] | "
+                                 "--prefer REQUESTS PATHS REPLIES NEW_REQUESTS | "
                                  "--probe REQUESTS PATHS SUBSET | --minimum REQUESTS PATHS | --expand REQUESTS PATHS JOBS");
     init();
     loadLines(argv[first], true);
     loadLines(argv[first + 1], false);
+    if (change) alternatives(argv[4], argv[5]);
     if (probe) readProbes(argv[4]);
     if (opening && argc == 5) {
         readProbes(argv[4]);

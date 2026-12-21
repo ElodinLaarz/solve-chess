@@ -87,12 +87,37 @@ void emit(const Board &b, int depth, int budget) {
     }
 }
 
+// At a leaf only a cooperative path is needed. Try a series of
+// checks on the mating side after the first preparatory move.
+bool forcingFinish(const Board &b, int n, Path &path) {
+    if (!n) return mate(b);
+    return b.any([&](Move m, const Board &q) {
+        path.push_back(m);
+        if (forcingFinish(q, n-1, path)) return true;
+        path.pop_back();
+        return false;
+    }, n % 2 == 1);
+}
+
+void findPath(const Board &b, Path &path) {
+    for (int n = 1; n <= 3; ++n)
+        if (witness(b, n, path)) return;
+    for (int n = 4; n <= 8; ++n)
+        if (b.any([&](Move m, const Board &q) {
+                path.push_back(m);
+                if (forcingFinish(q, n-1, path)) return true;
+                path.pop_back();
+                return false;
+            })) return;
+    for (int n = 4; n <= 8; ++n)
+        if (witness(b, n, path)) return;
+}
+
 void findMates() {
     for (;;) {
         size_t i = cursor++;
         if (i >= leaves.size()) return;
-        for (int n = 1; n <= 8; ++n)
-            if (witness(leaves[i], n, witnesses[i])) break;
+        findPath(leaves[i], witnesses[i]);
     }
 }
 } // namespace

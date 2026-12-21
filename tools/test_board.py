@@ -19,6 +19,24 @@ PERPETUAL = (
 ).split()
 
 
+def arrival_examples():
+    """Reproduce both opening orders with and without the 98-ply queen tours."""
+    rows = (ROOT / "checks/branches.txt").read_text().splitlines()
+    starts = [row.split()[4:] for row in rows if row.startswith("start ")]
+    tours = (ROOT / "checks/arrivals.txt").read_text().splitlines()
+    flip = str.maketrans("12345678", "87654321")
+    for row in tours:
+        index, *tour = row.split()
+        label, move = {"0": ("reset", "h4f2"), "3": ("claim", "h4e1")}[index]
+        first, jump, *tail = starts[int(index)]
+        for clock, suffix in [(0, []), (98, tour)]:
+            name = f"branch-{label}-{clock}"
+            yield name, [first, jump, *tail, *suffix], move, clock
+            other = ["e2e3", first.translate(flip), "e3e4"]
+            other.extend(m.translate(flip) for m in tail + suffix)
+            yield name + "-split", other, move.translate(flip), clock
+
+
 class Boards(unittest.TestCase):
     def test_forced_perpetual(self):
         board = chess.Board()
@@ -160,6 +178,41 @@ class Boards(unittest.TestCase):
             ("delay-clock-9-split", None, "e2e3 h7h5 e3e4 g8h6 f1b5 h5h4 d1f3 h4h3 g1h3 e7e6".split(), None),
             ("delay-clock-6", None, "e2e3 e7e5 h2h4 f8b4 h4h5 d8f6 h5h6 g8h6 g1h3".split(), None),
             ("delay-clock-6-split", None, "e2e3 e7e6 e3e4 h7h5 f1b5 h5h4 d1f3 h4h3 g1h3 g8h6".split(), None),
+            ("redirect-four", None, "b1a3 e7e5 e2e3 f8b4 d1f3 b8c6 f3d5 e5e4 f2f4".split(), "Qh4+"),
+            ("redirect-four-check", None, "b1a3 e7e5 e2e3 f8b4 d1f3 b8c6 f3d5 e5e4 f2f4 d8h4".split(), None),
+            ("redirect-three", None, "b1a3 e7e5 e2e3 f8b4 d1f3 b8c6 f3d5 e5e4 f2f3".split(), "Qh4+"),
+            ("redirect-three-check", None, "b1a3 e7e5 e2e3 f8b4 d1f3 b8c6 f3d5 e5e4 f2f3 d8h4".split(), None),
+            ("redirect-capture", None, "b1a3 e7e5 e2e3 f8b4 d1f3 b8c6 f3d5 e5e4 f2f4 e4f3".split(), None),
+            ("redirect-queen-f3", None, "a2a4 e7e5 a1a3 f8b4 c2c3 b4f8 b2b4 b8c6 h2h3 c6b8 f2f3".split(), "Qh4+"),
+            ("redirect-queen-f3-split", None, "e2e3 a7a5 e3e4 a8a6 f1b5 c7c6 b5f1 b7b5 b1c3 h7h6 c3b1 f7f6".split(), "Qh5+"),
+            ("redirect-queen-f4", None, "a2a4 e7e5 a1a3 f8b4 c2c3 b4f8 b2b4 b8c6 h2h3 c6b8 f2f4".split(), "Qh4+"),
+            ("redirect-queen-f4-split", None, "e2e3 a7a5 e3e4 a8a6 f1b5 c7c6 b5f1 b7b5 b1c3 h7h6 c3b1 f7f5".split(), "Qh5+"),
+            ("follow-taken", None, "e2e4 e7e5 e1e2 b8c6 d2d4 f8b4 e2f3 c6d4 f3g4 d7d5 g4g3".split(), "Qf6"),
+            ("follow-taken-split", None, "e2e3 e7e5 e3e4 e8e7 b1c3 d7d5 f1b5 e7f6 c3d5 f6g5 d2d4 g5g6".split(), "Qf3"),
+            ("follow-short", None, "e2e4 e7e5 e1e2 b8c6 d2d3 f8b4 e2f3 c6d4 f3g4 d7d5 g4g3".split(), "Qf6"),
+            ("follow-short-split", None, "e2e3 e7e5 e3e4 e8e7 b1c3 d7d6 f1b5 e7f6 c3d5 f6g5 d2d4 g5g6".split(), "Qf3"),
+            ("follow-short-same", None, "e2e4 e7e5 e1e2 b8c6 d2d3 f8b4 e2f3 c6d4 f3g4 d7d5 g4g3 d8f6 h2h4".split(), None),
+            ("follow-short-same-split", None, "e2e3 e7e5 e3e4 e8e7 b1c3 d7d6 f1b5 e7f6 c3d5 f6g5 d2d4 g5g6 d1f3 h7h5".split(), None),
+            ("follow-wing", None, "e2e4 e7e5 e1e2 b8c6 h2h4 f8b4 e2f3 c6d4 f3g4 d7d5 g4g3".split(), "Qf6"),
+            ("follow-wing-split", None, "e2e3 e7e5 e3e4 e8e7 b1c3 h7h5 f1b5 e7f6 c3d5 f6g5 d2d4 g5g6".split(), "Qf3"),
+            ("follow-wing-same", None, "e2e4 e7e5 e1e2 b8c6 h2h4 f8b4 e2f3 c6d4 f3g4 d7d5 g4g3 d8f6 d2d3".split(), None),
+            ("follow-wing-same-split", None, "e2e3 e7e5 e3e4 e8e7 b1c3 h7h5 f1b5 e7f6 c3d5 f6g5 d2d4 g5g6 d1f3 d7d6".split(), None),
+            ("chain-start", None, "c2c4 e7e5 c4c5 f8c5 g1f3 c5f2 e1f2 d8f6 a2a3 b8c6 f2g3".split(), "Qf4+"),
+            ("chain-start-split", None, "e2e3 c7c5 e3e4 c5c4 f1c4 g8f6 c4f7 e8f7 d1f3 a7a6 b1c3 f7g6".split(), "Qf5+"),
+            ("chain-again", None, "c2c4 e7e5 c4c5 f8c5 g1f3 c5f2 e1f2 d8f6 a2a3 b8c6 f2g3 f6f4 g3f2 f4f6".split(), "Kg3"),
+            ("chain-again-split", None, "e2e3 c7c5 e3e4 c5c4 f1c4 g8f6 c4f7 e8f7 d1f3 a7a6 b1c3 f7g6 f3f5 g6f7 f5f3".split(), "Kg6"),
+            ("chain-mate", None, "c2c4 e7e5 c4c5 f8c5 g1f3 c5f2 e1f2 d8f6 a2a3 b8c6 f2g3 f6f4 g3h3 d7d5 g2g4".split(), "Qxg4#"),
+            ("chain-mate-split", None, "e2e3 c7c5 e3e4 c5c4 f1c4 g8f6 c4f7 e8f7 d1f3 a7a6 b1c3 f7g6 f3f5 g6h6 d2d4 g7g5".split(), "Qxg5#"),
+            ("chain-taken", None, "e2e4 e7e5 e1e2 b8c6 d2d4 f8b4 e2f3 c6d4 f3g4 d7d5".split(), "Kg3"),
+            ("chain-taken-split", None, "e2e3 e7e5 e3e4 e8e7 b1c3 d7d5 f1b5 e7f6 c3d5 f6g5 d2d4".split(), "Kg6"),
+            ("chain-short", None, "e2e4 e7e5 e1e2 b8c6 d2d3 f8b4 e2f3 c6d4 f3g4 d7d5".split(), "Kg3"),
+            ("chain-short-split", None, "e2e3 e7e5 e3e4 e8e7 b1c3 d7d6 f1b5 e7f6 c3d5 f6g5 d2d4".split(), "Kg6"),
+            ("chain-wing", None, "e2e4 e7e5 e1e2 b8c6 h2h4 f8b4 e2f3 c6d4 f3g4 d7d5".split(), "Kg3"),
+            ("chain-wing-split", None, "e2e3 e7e5 e3e4 e8e7 b1c3 h7h5 f1b5 e7f6 c3d5 f6g5 d2d4".split(), "Kg6"),
+            ("script-straight", None, "e2e3 e7e5 e1e2 f8b4 a2a3 b4f8 e2d3 e5e4 d3d4 d8h4 c2c3".split(), "d5"),
+            ("script-straight-split", None, "e2e3 e7e6 e3e4 e8e7 f1b5 a7a6 b5f1 e7d6 e4e5 d6d5 d1h5 c7c6".split(), "d4"),
+            ("script-via-c4", None, "e2e3 e7e5 e1e2 f8b4 c2c3 b4f8 e2d3 e5e4 d3c4 d8h4 c4d4".split(), "d5"),
+            ("script-via-c4-split", None, "e2e3 e7e6 e3e4 e8e7 f1b5 c7c6 b5f1 e7d6 e4e5 d6c5 d1h5 c5d5".split(), "d4"),
             ("third-queen", None, "f2f4 e7e5 g1f3 f8b4 f4f5 b4e7 f5f6 e7b4 f6g7".split(), "Qh4+"),
             ("third-queen-split", None, "e2e3 f7f5 e3e4 g8f6 f1b5 f5f4 b5e2 f4f3 e2b5 f3g2".split(), "Qh5+"),
             ("third-bishop", None, "f2f4 e7e5 g1f3 f8b4 f4f5 b4e7 f5f6 e7b4 f6g7 d8h4 f3h4".split(), "Bxd2+"),
@@ -363,6 +416,33 @@ class Boards(unittest.TestCase):
             with self.subTest(name=name):
                 expected = (ROOT / path_for(name)).read_text(encoding="utf-8")
                 self.assertEqual(render(fen, moves, arrow, fresh=True), expected)
+
+        for name, moves, arrow, clock in arrival_examples():
+            checked.add(name)
+            with self.subTest(name=name):
+                expected = (ROOT / path_for(name)).read_text(encoding="utf-8")
+                self.assertEqual(render(None, moves, arrow), expected)
+                board = chess.Board()
+                for m in moves:
+                    self.assertFalse(board.is_game_over())
+                    board.push_uci(m)
+                self.assertEqual(board.halfmove_clock, clock)
+                self.assertFalse(board.can_claim_draw())
+                self.assertEqual(board.is_repetition(2), clock == 98)
+                board.push_uci(arrow)
+                self.assertTrue(board.is_check())
+                self.assertFalse(board.is_repetition(2))
+                if "reset" in name:
+                    self.assertEqual(board.halfmove_clock, 0)
+                    self.assertFalse(board.can_claim_draw())
+                else:
+                    self.assertEqual(board.halfmove_clock, clock + 1)
+                    self.assertFalse(board.is_fifty_moves())
+                    self.assertEqual(board.can_claim_fifty_moves(), clock == 98)
+                    self.assertEqual(board.legal_moves.count(), 1)
+                    board.push_san("Kc2" if board.turn else "Kc7")
+                    self.assertFalse(board.is_repetition(2))
+                    self.assertEqual(board.halfmove_clock, clock + 2)
 
         self.check_bound_examples(checked)
         self.assertEqual(checked, {p.stem for p in (ROOT / "docs/boards").glob("*.svg")})

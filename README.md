@@ -143,7 +143,37 @@ One remaining pair lets the defender hold off promotion for exactly
 two turns. Lean checks both orders of the checks. Capturing the pawn
 earlier adds three requests overall. Each of the **937,308** remaining
 pairs passes the three-turn promotion test in both opening orders.
-All still need a full-game defense.
+
+**[When does a mating plan survive a different history?](checks/branches.md)**
+With the opening fixed, we proved 31 more wins in both orders. In 26,
+the first move resets the clock, so the mate deadline holds on every
+reachable, ongoing visit to that position key. In five, the opponent
+can claim a draw after the same check from clock 98. This left 937,277 pairs.
+
+**[Can one script win on different boards?](checks/scripts.md)**
+We found 37 more forced mates in both orders. Two scripts cover nine
+of these pairs. Once a script starts, only the opponent's moves
+determine its choices. We checked every legal reply on each board.
+This left 937,240 pairs.
+
+**[Can checks bring play back into the book?](checks/chains.md)**
+We reduced 65 requests to defenses already on the list. This left
+937,175 pairs to defend. Separately, a shared script now has
+just one unanswered escape in each of three more pairs. Lean proves
+exactly what remains to justify the chosen move in both orders.
+
+**[Can one queen move cover all three escapes?](checks/follow_up.md)**
+Eight scripts force mate after 66 of the 90 legal replies in each
+move order. Lean reduces the two prescribed moves to 23 distinct
+defenses. This would replace three requests with 23, so we keep the
+smaller list above.
+
+**[What if several routes reach the same position?](checks/redirect.md)**
+Changing a reply on one route can leave the old position reachable
+on another. Changing replies together saved 9,466 requests. We then
+proved 56 more wins in both move orders. **927,653 pairs still need
+a full-game defense.** For six of the wins the same three-ply plan
+works on every reachable arrival at clock zero.
 
 **[Can we switch between opening books?](ROADMAP.md#can-we-switch-between-opening-books)**
 Combining three books left **212,808** fifth-move requests. With the

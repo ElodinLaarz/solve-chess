@@ -10,21 +10,40 @@ At the standard opening the set is empty. The win test there takes just
 the position and a halfmove clock starting at zero. This removes a
 dimension from the search. The opening outcome remains unknown.
 
+## How much of a reachable history can matter?
+
+**Keep the current key and one previous key per ply on the halfmove
+clock.** This includes the position just after the last pawn move or
+capture, or the starting position if neither has happened. For a
+reachable game still in progress, that is at most 150 keys. The
+automatic draw rule bounds the clock by 149 while play continues.
+We can then apply the twice-seen test to this shorter history.
+
+The [proof](SolveChess/Contact/Window.lean) preserves every outcome a
+player can guarantee, including with strategies that read the whole
+history. Fix the cutoff at the start of the query. A player written
+for the longer history can have the discarded keys supplied again.
+A player written for the shorter one can ignore exactly that many
+old keys on each later turn. Both see all moves since the query.
+
 ## What can be forgotten after a capture?
 
-A stronger simplification applies immediately after any legal capture
-in a reachable game. Start the continuation with the resulting position,
+After a capture **or a pawn move**, start with the resulting position,
 clock zero and its key recorded once. [Lean proves](SolveChess/Contact/Fresh.lean)
 that all future claims and automatic results agree with the original
-game. Each capture removes exactly one piece. A promotion changes the
-piece type without increasing the count. Thus no key before the capture
-can ever occur again.
+game. Count one for each piece and add the number of ranks each pawn
+still has to travel to promote. This [sum](SolveChess/Termination.lean)
+never increases. Every capture or pawn move strictly decreases it,
+including promotion and en passant. No key from before that move can
+ever recur.
 
 The [opening defense](SolveChess/Contact/Criterion.lean) uses this fact
 to compare continuations at different move numbers. A strategy that
 depends on history can be given just the keys since the change of policy.
 In the other direction, a strategy written for the original game can
-have its earlier keys supplied again.
+have its earlier keys supplied again. The same reasoning lets a
+[mating plan](checks/branches.md) keep its deadline across different
+histories when its first move resets the clock.
 
 ## A position where the past matters
 

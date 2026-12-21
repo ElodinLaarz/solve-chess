@@ -1,9 +1,10 @@
 import SolveChess.Contact.Necessary
+import SolveChess.Phase
 
-/-! # Forgetting earlier moves after a capture
+/-! # Forgetting earlier moves after a pawn move or capture
 
-Agreement on repetition counts is needed only at keys with no more
-pieces than remain on the board. The relation is preserved by every
+Agreement on repetition counts is needed only at keys whose potential
+does not exceed that of the current board. The relation is preserved by every
 legal move. This lets us translate a strategy in either direction,
 including strategies that read the complete history.
 -/
@@ -15,7 +16,7 @@ variable {s t : GameState} {m : Move} {o : Outcome} {c : Color} {hint : Hint}
 structure SameGame (s t : GameState) : Prop where
   pos : s.position = t.position
   clock : s.halfMoveClock = t.halfMoveClock
-  copies : ∀ key : PositionKey, count key.board ≤ count s.position.board →
+  copies : ∀ key : PositionKey, boardPotential key.board ≤ boardPotential s.position.board →
     s.history.count key = t.history.count key
 
 theorem SameGame.symm (h : SameGame s t) : SameGame t s :=
@@ -25,11 +26,11 @@ theorem SameGame.step (h : SameGame s t) (leg : IsLegalMove s.position m) :
     SameGame (stepState s m) (stepState t m) := by
   refine ⟨by simp [stepState, h.pos], by simp [stepState, h.pos, h.clock], ?_⟩
   intro k le
-  simp only [stepState, List.count_cons, h.copies k (Nat.le_trans le (below leg)), h.pos]
+  simp only [stepState, List.count_cons, h.copies k (Nat.le_trans le (Phase.potential leg).1), h.pos]
 
 theorem SameGame.reps (h : SameGame s t) : repetitionCount s = repetitionCount t := by
   unfold repetitionCount
-  rw [h.copies (positionKey s.position) (Nat.le_refl (count s.position.board)), h.pos]
+  rw [h.copies (positionKey s.position) (Nat.le_refl (boardPotential s.position.board)), h.pos]
 
 theorem SameGame.now (h : SameGame s t) : CanClaimDrawNow s ↔ CanClaimDrawNow t := by
   rw [CanClaimDrawNow, CanClaimDrawNow, h.reps, h.clock]
@@ -85,19 +86,32 @@ theorem SameGame.translate {f : Strategy c} {P : Outcome → Prop}
 /-- One key, clock zero. This state is a search query. -/
 def freshState (p : Position) : GameState := ⟨p, 0, [positionKey p]⟩
 
+theorem historyPotential (reach : ReachableState s) :
+    ∀ k ∈ s.history, boardPotential s.position.board ≤ boardPotential k.board := by
+  induction reach with
+  | initial => simp [initialState, positionKey]
+  | step m _ _ leg ih =>
+    intro k mem
+    rcases List.mem_cons.mp mem with rfl | prev
+    · exact Nat.le_refl _
+    · exact Nat.le_trans (Phase.potential leg).1 (ih k prev)
+
+/-- A reset strictly decreases potential, so no future position key
+    can occur in the history before the reset. -/
+theorem reset_same (reach : ReachableState s) (leg : IsLegalMove s.position m)
+    (reset : resetsHalfMoveClock s.position m = true) :
+    SameGame (stepState s m) (freshState (applyMove s.position m)) := by
+  refine ⟨rfl, by simp [stepState, freshState, reset], ?_⟩
+  intro k le
+  have absent : k ∉ s.history := fun mem =>
+    Nat.not_le_of_gt (Nat.lt_of_le_of_lt le ((Phase.potential leg).2 reset))
+      (historyPotential reach k mem)
+  simp only [stepState, freshState, List.count_cons, List.count_nil, List.count_eq_zero_of_not_mem absent]
+
 theorem capture_same (reach : ReachableState s) (leg : IsLegalMove s.position m)
     (cap : isCapture s.position m = true) :
-    SameGame (stepState s m) (freshState (applyMove s.position m)) := by
-  refine ⟨rfl, (after_capture reach leg cap).2.1, ?_⟩
-  intro k le
-  have dec : count (applyMove s.position m).board < count s.position.board := by
-    have eq := count_move leg
-    rw [cap] at eq
-    simp at eq
-    omega
-  have absent : k ∉ s.history := fun mem =>
-    Nat.not_le_of_gt (Nat.lt_of_le_of_lt le dec) ((historyCount reach).2 k mem)
-  simp only [stepState, freshState, List.count_cons, List.count_nil, List.count_eq_zero_of_not_mem absent]
+    SameGame (stepState s m) (freshState (applyMove s.position m)) :=
+  reset_same reach leg (by simp [resetsHalfMoveClock, cap])
 
 theorem Exit.same (exit : Exit c hint t) : SameGame t (freshState t.position) := by
   obtain ⟨_, _, inside, move, cap, rfl⟩ := exit.capture

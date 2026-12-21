@@ -7,7 +7,7 @@ shift
 dir=.lake/advance
 src=$dir/sample
 mkdir -p "$src"
-lake build reuse freshPairs SolveChess.Reflect.Exchange --wfail
+lake build rankedReplay reuse freshPairs SolveChess.Reflect.Exchange --wfail
 g++ -std=c++20 -O3 -Wall -Wextra -Werror -D_GLIBCXX_ASSERTIONS -pthread checks/threats.cpp -o "$dir/search"
 "$py" checks/advance.py "$src" expand
 "$dir/search" "$src/next.tsv" "${JOBS:-2}" > "$src/tree.txt"
@@ -30,6 +30,12 @@ verify() {
 
 verify "$src"
 grep -Fx 'Verified 38 removed, 357 remain' "$src/audit.log"
+# Classify the two non-resetting entries, including the check that
+# forces a capture and the one that leaves no legal move at all.
+"$py" checks/collect_wins.py "$src/wins" "$src/next.tsv" "$src/tree.txt"
+.lake/build/bin/rankedReplay --entry-clocks "$src/wins/timed.tsv" "$src/wins/plan" | tee "$src/wins/replay.log"
+grep -Fx 'Reset in both orders at 24 pairs, claim from clock 98 at 0' "$src/wins/replay.log"
+grep -Fx 'Other pairs with immediate mate 1, with only resetting replies 1' "$src/wins/replay.log"
 # A legal reply without an answer to every attack must fail.
 sed '0,/^keep /{ /^keep /d; }' "$src/plan.txt" > "$src/incomplete.txt"
 if .lake/build/bin/reuse "$src/joined.tsv" "$src/incomplete.txt" "$src/rejected.tsv" \
