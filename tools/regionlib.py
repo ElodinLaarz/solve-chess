@@ -65,6 +65,22 @@ SAMPLE = [
     dict(id="mate-in-one", split="dev", prefix="e2e4 f7f6 d2d4 g7g5", witness="d1h5"),
     dict(id="mate-after-any-reply", split="dev", prefix="e2e4 e7e5 d1h5 b8c6 f1c4 g8f6",
          witness="h5f7"),
+    # White's king runs from d4 to the corner that the bishop cannot reach.
+    dict(id="reaches-the-corner", split="dev",
+         prefix=(
+                "b2b3 f7f5 c2c4 h7h5 h2h4 h8h7 b1c3 g7g5 h4g5 b7b5 a2a4 b5c4 a4a5 c4b3 "
+                "g5g6 g8h6 h1h5 c7c5 d1b3 d8a5 h5f5 a5a1 g1f3 h6f5 g6h7 a1c3 b3b8 c3d2 "
+                "c1d2 a8b8 f3d4 f5g3 f2g3 c5d4 d2h6 f8h6 h7h8n b8b2 e2e3 b2g2 f1g2 d4e3 "
+                "g2f3 e7e6 f3a8 h6f8 a8e4 d7d5 e4d5 e6d5 h8g6 f8b4 e1f1 c8a6 f1g2 a6f1 "
+                "g2f3 b4c5 g6e7 c5e7 f3e3 e7b4 g3g4 b4d2 e3d2 f1h3 d2e2 h3g4 e2f1 d5d4 "
+                "f1e1 g4c8 e1d1 e8d8 d1c2 d8c7 c2b3 c7d7 b3c4 a7a5 c4b3 d7d6 b3b2 c8f5 "
+                "b2c1 d6e7 c1d1 e7f7 d1d2 f5h3 d2c2 f7g8 c2d3 g8h8 d3d4 h8h7"),
+         witness=(
+                "d4e3 a5a4 e3d2 h3g2 d2c3 g2h1 c3d3 a4a3 d3e3 h7g7 e3f2 g7f6 f2g1 h1c6 "
+                "g1h2 f6g7 h2g3 a3a2 g3f2 a2a1q f2e3 c6d7 e3f3 a1c1 f3f2 c1c5 f2f1 c5d4 "
+                "f1g2 d7g4 g2h2 g4d7 h2g2 d7b5 g2g3 d4e3 g3h2 e3c3 h2h1 c3b3 h1g2 b3g3 "
+                "g2h1 g3c7 h1g1 c7d7 g1f2 d7d2 f2g1 b5c6 g1f1 g7h6 f1g1 d2b2 g1f1 c6e4 "
+                "f1g1 b2g2")),
     dict(id="no-short-defense", split="dev", prefix="e2e4", witness="f7f6 d2d4 g7g5 d1h5"),
 ]
 

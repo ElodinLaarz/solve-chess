@@ -29,6 +29,8 @@ import SolveChess.Replay
 import SolveChess.ReplayExamples
 import SolveChess.Regions.Input
 import SolveChess.Regions.Credit
+import SolveChess.Simulation
+import SolveChess.Simulation.WrongBishop
 
 /-!
 # SolveChess: A Lean 4 Formalization of Weakly Solving Chess
@@ -82,6 +84,8 @@ tournament procedures):
 - `SolveChess.ReplayExamples` replays the queen ending from trees and rejects damaged copies.
 - `SolveChess.Regions.Input` certifies a benchmark position with its exact history.
 - `SolveChess.Regions.Credit` states what a scored White defense must prove.
+- `SolveChess.Simulation` carries a defense over from a game that is harder for the defender.
+- `SolveChess.Simulation.WrongBishop` holds a corner against any number of wrong bishops.
 - `SolveChess.Examples`: Executable strategies with proofs for a mate in one and a draw,
   plus checks for special moves, automatic endings, and draw claims.
 -/
