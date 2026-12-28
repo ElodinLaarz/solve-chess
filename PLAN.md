@@ -284,6 +284,10 @@ longer limits small certificates.
 
 ## Which experiments could change the plan?
 
+> The [region experiment](STRATEGY.md) uses its own limits and stopping
+> rules. They supersede the growth test, the entry budget and the coverage
+> thresholds below for that experiment. The measurements here stand.
+
 1. **Solve smaller starts end to end.** On the standard board keep kings
    on e1 and e8, White to move, no rights, clock zero and one initial key.
    Start with White's d-pawn. Add Black's d-pawn, White's e-pawn, then

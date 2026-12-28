@@ -40,6 +40,17 @@ jobs:
       - run: lake env lean -DwarningAsError=true checks/Roadmap.lean
       - if: github.event_name != 'workflow_dispatch'
         run: lake exe planChecks
+      # Region benchmark: rules at the edges, inputs with damaged copies, and
+      # sample targets proved from the search to the kernel.
+      - run: lake env lean -DwarningAsError=true checks/ClockEdges.lean
+      - run: lake env lean -DwarningAsError=true checks/SimulationTrap.lean
+      - run: lake env lean -DwarningAsError=true checks/RegionInputs.lean
+      - run: lake exe regionInputs benchmarks/regions
+      - run: lake env lean -DwarningAsError=true --run checks/SliderAudit.lean benchmarks/regions/slider.tsv
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv run tools/region_bench.py audit
+      - run: uv run tools/region_bench.py selftest
+      - run: uv run tools/region_bench.py evaluate --set sample --split dev --method baseline --workers 2 --scale 0.2 --expect 2
       - run: lake build endings --wfail
       # The two starts exercise certificate extraction for a win and for a defense.
       - run: lake exe endings Q --start "8/8/8/5k2/8/8/1Q6/K7 w" --start "7K/8/8/8/8/8/1Qk5/8 b"

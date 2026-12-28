@@ -5,3 +5,6 @@ Certs/*/White.lean linguist-generated=true
 Certs/*/Black.lean linguist-generated=true
 Certs/*/White/** linguist-generated=true
 Certs/*/Black/** linguist-generated=true
+# The manifest pins the bytes of these files.
+benchmarks/regions/** text eol=lf
+Certs/Regions/Cells/** linguist-generated=true

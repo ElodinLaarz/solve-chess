@@ -1,0 +1,22 @@
+{"kind": "run", "manifest": "5e86b6692fb2de1bac197352f09a6e54f33b17f09d133bb1cbfa157a3fb13207", "memory_bytes": 33693589504, "memory_cap_bytes": 25270192128, "method": "baseline", "modified": true, "platform": "Windows-11-10.0.26300-SP0", "replay_seconds": 1080.0, "revision": "1ce04e1e9b4d5351f5d4b0a4d5cbb61d9f32c299", "search_seconds": 720.0, "set": "opening", "split": "dev", "threads": 24, "toolchain": "leanprover/lean4:v4.29.1", "workers": 4}
+{"id": "book-a2a3-0", "kind": "target", "method": "baseline", "nodes": 32327, "plies": 6, "seconds": 1.806, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-a2a4-0", "kind": "target", "method": "baseline", "nodes": 35395, "plies": 6, "seconds": 1.842, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-b1a3-0", "kind": "target", "method": "baseline", "nodes": 35018, "plies": 6, "seconds": 1.881, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-b1c3-0", "kind": "target", "method": "baseline", "nodes": 51170, "plies": 6, "seconds": 2.529, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-b2b3-0", "kind": "target", "method": "baseline", "nodes": 50159, "plies": 6, "seconds": 2.52, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-b2b4-0", "kind": "target", "method": "baseline", "nodes": 45496, "plies": 6, "seconds": 2.579, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-c2c3-0", "kind": "target", "method": "baseline", "nodes": 60886, "plies": 6, "seconds": 2.935, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-c2c4-0", "kind": "target", "method": "baseline", "nodes": 55309, "plies": 6, "seconds": 3.113, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-d2d3-0", "kind": "target", "method": "baseline", "nodes": 48473, "plies": 6, "seconds": 2.491, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-d2d4-0", "kind": "target", "method": "baseline", "nodes": 46266, "plies": 6, "seconds": 2.519, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-e2e3-0", "kind": "target", "method": "baseline", "nodes": 74755, "plies": 6, "seconds": 4.041, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-e2e4-0", "kind": "target", "method": "baseline", "nodes": 83471, "plies": 6, "seconds": 5.048, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-f2f3-0", "kind": "target", "method": "baseline", "nodes": 26384, "plies": 6, "seconds": 1.508, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-f2f4-0", "kind": "target", "method": "baseline", "nodes": 34333, "plies": 6, "seconds": 1.883, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-g1f3-0", "kind": "target", "method": "baseline", "nodes": 93969, "plies": 6, "seconds": 5.013, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-g1h3-0", "kind": "target", "method": "baseline", "nodes": 177558, "plies": 6, "seconds": 9.663, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-g2g3-0", "kind": "target", "method": "baseline", "nodes": 74946, "plies": 6, "seconds": 4.111, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-g2g4-0", "kind": "target", "method": "baseline", "nodes": 99609, "plies": 6, "seconds": 5.423, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-h2h3-0", "kind": "target", "method": "baseline", "nodes": 97256, "plies": 6, "seconds": 5.294, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-h2h4-0", "kind": "target", "method": "baseline", "nodes": 36800, "plies": 6, "seconds": 1.917, "set": "opening", "split": "dev", "status": "open"}
+{"kind": "summary", "possible_losses": 0, "proved": 0, "replay": {}, "searched": 19.0, "targets": 20}

@@ -1,0 +1,22 @@
+{"kind": "run", "manifest": "5e86b6692fb2de1bac197352f09a6e54f33b17f09d133bb1cbfa157a3fb13207", "memory_bytes": 33693589504, "memory_cap_bytes": 25270192128, "method": "baseline", "modified": true, "platform": "Windows-11-10.0.26300-SP0", "replay_seconds": 1080.0, "revision": "1ce04e1e9b4d5351f5d4b0a4d5cbb61d9f32c299", "search_seconds": 720.0, "set": "endings", "split": "dev", "threads": 24, "toolchain": "leanprover/lean4:v4.29.1", "workers": 4}
+{"id": "pieces-10-b-1", "kind": "target", "method": "baseline", "nodes": 5601, "plies": 6, "seconds": 0.176, "set": "endings", "split": "dev", "status": "open"}
+{"id": "pieces-10-b-3", "kind": "target", "method": "baseline", "nodes": 13882, "plies": 6, "seconds": 0.492, "set": "endings", "split": "dev", "status": "open"}
+{"id": "pieces-10-b-4", "kind": "target", "method": "baseline", "nodes": 515, "plies": 6, "seconds": 0.018, "set": "endings", "split": "dev", "status": "open"}
+{"id": "pieces-10-w-0", "kind": "target", "method": "baseline", "nodes": 2892, "plies": 6, "seconds": 0.091, "set": "endings", "split": "dev", "status": "open"}
+{"id": "pieces-10-w-4", "kind": "target", "method": "baseline", "nodes": 4064, "plies": 6, "seconds": 0.114, "set": "endings", "split": "dev", "status": "open"}
+{"id": "pieces-10-w-5", "kind": "target", "method": "baseline", "nodes": 6442, "plies": 6, "seconds": 0.26, "set": "endings", "split": "dev", "status": "open"}
+{"id": "pieces-8-b-12", "kind": "target", "method": "baseline", "nodes": 6327, "plies": 6, "seconds": 0.163, "set": "endings", "split": "dev", "status": "open"}
+{"id": "pieces-8-b-4", "kind": "target", "method": "baseline", "nodes": 6315, "plies": 6, "seconds": 0.15, "set": "endings", "split": "dev", "status": "open"}
+{"id": "pieces-8-b-5", "kind": "target", "method": "baseline", "nodes": 349, "plies": 6, "seconds": 0.015, "set": "endings", "split": "dev", "status": "open"}
+{"id": "pieces-8-b-8", "kind": "target", "method": "baseline", "nodes": 5518, "plies": 6, "seconds": 0.184, "set": "endings", "split": "dev", "status": "open"}
+{"id": "pieces-8-w-28", "kind": "target", "method": "baseline", "nodes": 2564, "plies": 6, "seconds": 0.089, "set": "endings", "split": "dev", "status": "open"}
+{"id": "pieces-8-w-29", "kind": "target", "method": "baseline", "nodes": 7469, "plies": 6, "seconds": 0.256, "set": "endings", "split": "dev", "status": "open"}
+{"id": "pieces-8-w-30", "kind": "target", "method": "baseline", "nodes": 9936, "plies": 6, "seconds": 0.34, "set": "endings", "split": "dev", "status": "open"}
+{"id": "pieces-8-w-5", "kind": "target", "method": "baseline", "nodes": 38358, "plies": 6, "seconds": 1.248, "set": "endings", "split": "dev", "status": "open"}
+{"id": "pieces-9-b-0", "kind": "target", "method": "baseline", "nodes": 1818, "plies": 6, "seconds": 0.08, "set": "endings", "split": "dev", "status": "open"}
+{"id": "pieces-9-b-2", "kind": "target", "method": "baseline", "nodes": 12661, "plies": 6, "seconds": 0.375, "set": "endings", "split": "dev", "status": "open"}
+{"id": "pieces-9-b-4", "kind": "target", "method": "baseline", "nodes": 4003, "plies": 6, "seconds": 0.126, "set": "endings", "split": "dev", "status": "open"}
+{"id": "pieces-9-w-1", "kind": "target", "method": "baseline", "nodes": 6798, "plies": 6, "seconds": 0.222, "set": "endings", "split": "dev", "status": "open"}
+{"id": "pieces-9-w-2", "kind": "target", "method": "baseline", "nodes": 18032, "plies": 6, "seconds": 0.626, "set": "endings", "split": "dev", "status": "open"}
+{"id": "pieces-9-w-4", "kind": "target", "method": "baseline", "nodes": 6299, "plies": 6, "seconds": 0.235, "set": "endings", "split": "dev", "status": "open"}
+{"kind": "summary", "possible_losses": 0, "proved": 0, "replay": {}, "searched": 2.1, "targets": 20}

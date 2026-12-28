@@ -13,6 +13,11 @@ root = "PlanChecks"
 name = "endings"
 root = "Endings"
 
+# Compiled tests of the region benchmark. They find mistakes and prove nothing.
+[[lean_exe]]
+name = "regionInputs"
+root = "checks.RegionInputs"
+
 # Certificates replayed by the kernel. `lake build Certs` checks the four
 # small ones. `lake build Certs.ThreePawn` and `lake build Certs.FourPawn`
 # check the two large ones. Allow about 1 GB of memory for each core.
