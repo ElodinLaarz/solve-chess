@@ -139,7 +139,8 @@ def module_name(ident: str) -> str:
     return "Target_" + ident.replace("-", "_")
 
 
-def evaluate(name: str, split: str, method: str, workers: int, scale: float) -> Path:
+def evaluate(name: str, split: str, method: str, workers: int, scale: float,
+             expect: int = 0) -> Path:
     rows = {r["id"]: r for r in lib.load(name, split)}
     budget, replay_budget = SEARCH[split] * scale, REPLAY[split] * scale
     run = new_run(f"{name}-{split}-{method}")
@@ -187,7 +188,7 @@ def evaluate(name: str, split: str, method: str, workers: int, scale: float) -> 
             name_i = module_name(i)
             s["status"] = ("proved" if name_i in report["done"] else
                            "invalid" if name_i in report["failed"] else report["status"])
-            s.update(entries=len(entries), log=str(run / "out" / f"{name_i}.log"))
+            s.update(entries=len(entries), log=f"out/{name_i}.log")
         if i in refuted:
             # A complete search lost every line. Without a proof it stays open.
             s.update(status="open", unproved_loss_within=refuted[i])
@@ -200,6 +201,8 @@ def evaluate(name: str, split: str, method: str, workers: int, scale: float) -> 
     print(f"{name} {split} {method}: {solved} of {len(rows)} proved, "
           f"{len(refuted)} searches lost every line, {searched:.0f} s of search")
     print(run)
+    if solved < expect:
+        sys.exit(f"Expected at least {expect} proofs. See the logs of the run.")
     return run
 
 
@@ -299,6 +302,7 @@ def main():
     e.add_argument("--set", choices=("opening", "endings", "sample"), required=True)
     e.add_argument("--split", choices=("dev", "test"), required=True)
     e.add_argument("--method", choices=sorted(METHODS), required=True)
+    e.add_argument("--expect", type=int, default=0, help="fail if fewer targets are proved")
     e.add_argument("--scale", type=float, default=1.0, help="fraction of the budget, for pilots")
     for x in (r, e):
         x.add_argument("--workers", type=int, default=4)
@@ -313,7 +317,7 @@ def main():
     elif a.command == "replay":
         replay(a.family, a.method, a.workers, a.seconds)
     elif a.command == "evaluate":
-        evaluate(a.set, a.split, a.method, a.workers, a.scale)
+        evaluate(a.set, a.split, a.method, a.workers, a.scale, a.expect)
     else:
         print(json.dumps(score(outcomes(a.baseline), outcomes(a.candidate)), indent=2))
 

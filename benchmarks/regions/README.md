@@ -68,3 +68,5 @@ defense alone is replayed, from nothing but the core library.
 finished all six plies on every target, so more time would not help it. A
 held-out score needs a method that can prove at least one development
 target. None has, and the held-out cases stay unopened.
+
+[results](results) holds one line for each development target.
