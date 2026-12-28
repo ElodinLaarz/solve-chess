@@ -39,7 +39,7 @@ STATUSES = ("proved", "opposite_proved", "open", "timeout", "memory_limit", "sto
 
 # Each method names its exits for the search and its Lean rule for the proof.
 METHODS = {
-    "baseline": dict(exits=(baseline.lone_king,), imports=["SolveChess.Regions.Credit"],
+    "baseline": dict(exits=lambda: (baseline.lone_king,), imports=["SolveChess.Regions.Credit"],
                      rule="loneKing .black", rule_ok="loneKing_ok _ .black",
                      respects="loneKing_respects .black"),
 }
@@ -88,7 +88,7 @@ def audit():
 
 def attempt(row: dict, method: str, plies: int, seconds: float) -> dict:
     m = METHODS[method]
-    search = baseline.Search(m["exits"])
+    search = baseline.Search(m["exits"]())
     start = time.perf_counter()
     try:
         rows = search.solve(lib.target(row), plies, start + seconds)
