@@ -24,7 +24,8 @@ either side would settle the opening at once.
 | **Relational cells** | Can one test cover many king placements, and find defenses without stored answers? | FourPawn's White defense replays at least twice as fast from half the source bytes, with no higher peak memory, and two starts are solved from the rules alone |
 | **Harder games** | If White holds with extra options for Black, can that defense carry over to chess? | A defense White can force from an open opening request, against every reply |
 
-Either can fail while the other goes on. **The headline number is the net
+Either can fail while the other goes on. The harder games have
+[a first result](SIMULATION.md). **The headline number is the net
 gain in proved White defenses on 100 held-out opening requests, at equal
 cost.** Faster pawn proofs are reported separately.
 

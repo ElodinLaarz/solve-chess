@@ -42,6 +42,11 @@ METHODS = {
     "baseline": dict(exits=lambda: (baseline.lone_king,), imports=["SolveChess.Regions.Credit"],
                      rule="loneKing .black", rule_ok="loneKing_ok _ .black",
                      respects="loneKing_respects .black"),
+    # The baseline with the defense of the wrong-bishop corners as one more exit.
+    "simulation": dict(exits=lambda: (baseline.lone_king, baseline.wrong_bishop),
+                       imports=["SolveChess.Regions.Credit", "SolveChess.Simulation.WrongBishop"],
+                       rule="WrongBishop.exit", rule_ok="WrongBishop.exit_ok",
+                       respects="WrongBishop.exit_respects"),
 }
 
 

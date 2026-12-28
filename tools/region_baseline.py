@@ -22,6 +22,25 @@ def lone_king(b: chess.Board) -> bool:
     return b.occupied_co[chess.BLACK] == b.kings & b.occupied_co[chess.BLACK]
 
 
+def wrong_bishop(b: chess.Board) -> bool:
+    """The exit `WrongBishop.bound`: a lone white king beside a1 or h1 against
+    a king, bishops of the other color and pawns on that file."""
+    white = b.occupied_co[chess.WHITE]
+    if white != b.kings & white:
+        return False
+    king, black = b.king(chess.WHITE), b.occupied_co[chess.BLACK]
+    dark = chess.BB_DARK_SQUARES
+    for corner, wrong in ((chess.A1, ~dark), (chess.H1, dark)):
+        if chess.square_distance(king, corner) > 1:
+            continue
+        here = chess.BB_SQUARES[corner]
+        file = chess.BB_FILES[chess.square_file(corner)]
+        fine = b.kings | b.bishops & wrong | b.pawns & file | here
+        if not black & ~fine and (b.turn == chess.WHITE or not black & here & ~b.kings):
+            return True
+    return False
+
+
 class Search:
     def __init__(self, exits=(lone_king,), quick=None):
         self.exits = exits
@@ -46,7 +65,7 @@ class Search:
             if k in rows or any(e(p) for e in self.exits):
                 continue
             rows[k] = 0
-            for m in sorted(p.legal_moves, key=chess.Move.uci):
+            for m in self.moves(p):
                 p.push(m)
                 ok = self.safe_now(p)
                 if ok:
@@ -57,6 +76,9 @@ class Search:
                 if not ok and p.turn == chess.BLACK:
                     raise AssertionError("the defense is not closed")
         return rows
+
+    def moves(self, b: chess.Board) -> list[chess.Move]:
+        return sorted(b.legal_moves, key=chess.Move.uci)
 
     def safe_now(self, p: chess.Board) -> bool:
         return any(e(p) for e in self.exits) or code(p) in self.held
@@ -75,7 +97,9 @@ class Search:
         self.nodes += 1
         if self.nodes % 256 == 0 and time.perf_counter() > self.deadline:
             raise OutOfTime
-        moves = sorted(b.legal_moves, key=chess.Move.uci)
+        moves = self.moves(b)
+        if not moves and any(b.legal_moves):
+            return False  # A restricted search has nothing to try here.
         if not moves:
             if b.turn == chess.WHITE and b.is_check():
                 self.lost[k] = 10**9

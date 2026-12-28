@@ -36,6 +36,9 @@ class Boards(unittest.TestCase):
             ("region-safe-a", "8/8/3K4/3p4/2k5/4P3/8/8 b - - 0 1", [], None),
             ("region-safe-b", "8/3p4/3K4/8/2kP4/8/8/8 b - - 0 1", [], None),
             ("region-mixed", "8/8/3K4/3p4/2kP4/8/8/8 b - - 0 1", [], "Kxd4"),
+            ("corner-one", "8/8/8/8/p7/1k6/8/K4b2 w - - 0 1", [], "Kb1"),
+            ("corner-crowd", "2b3b1/3b4/8/p7/p7/1k6/8/K7 w - - 0 1", [], "Kb1"),
+            ("corner-trap", "8/8/8/1q6/p7/P7/8/K1k5 w - - 0 1", [], "Ka2"),
         ]:
             with self.subTest(name=name):
                 expected = (ROOT / path_for(name)).read_text(encoding="utf-8")

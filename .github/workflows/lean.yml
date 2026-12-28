@@ -50,6 +50,10 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv run tools/region_bench.py audit
       - run: uv run tools/region_bench.py selftest
+      # The harder game: models that must fail, and every small corner board.
+      - run: lake env lean -DwarningAsError=true checks/Simulation.lean
+      - run: lake exe simulationTests
+      - run: uv run tools/region_bench.py evaluate --set sample --split dev --method simulation --workers 2 --scale 0.2 --expect 3
       - run: uv run tools/region_bench.py evaluate --set sample --split dev --method baseline --workers 2 --scale 0.2 --expect 2
       - run: lake build endings --wfail
       # The two starts exercise certificate extraction for a win and for a defense.

@@ -290,6 +290,8 @@ complete draw for every position in the family.
 | [ReplayExamples](SolveChess/ReplayExamples.lean) | The queen ending replayed from trees, and four damaged trees that are rejected |
 | [Regions.Input](SolveChess/Regions/Input.lean) | Benchmark positions certified with their exact histories |
 | [Regions.Credit](SolveChess/Regions/Credit.lean) | The guarantee a scored White defense must prove |
+| [Simulation](SolveChess/Simulation.lean) | Transfer of a defense from a game that is harder for the defender |
+| [Simulation.WrongBishop](SolveChess/Simulation/WrongBishop.lean) | A lone king holds a corner against any number of wrong bishops and rook pawns |
 | [Examples](SolveChess/Examples.lean) | Verified mate and draw strategies, move counts, castling, en passant, promotions, stalemate, dead positions, and draw rules |
 
 Run the proofs and examples with the pinned Lean toolchain. The project
