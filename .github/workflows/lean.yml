@@ -51,6 +51,12 @@ jobs:
       - run: uv run tools/region_bench.py audit
       - run: uv run tools/region_bench.py selftest
       - run: uv run tools/region_bench.py evaluate --set sample --split dev --method baseline --workers 2 --scale 0.2 --expect 2
+      # Cells: the whole-set rules against the ordinary ones, damaged proofs,
+      # and three pawn starts checked by the kernel.
+      - run: lake exe cellTests benchmarks/regions
+      - run: lake env lean -DwarningAsError=true checks/Cells.lean
+      - run: lake build Certs.Regions.Cells.TwoPawn Certs.Regions.Cells.Adjacent Certs.Regions.Cells.FourPawn --wfail
+      - run: uv run tools/region_bench.py evaluate --set sample --split dev --method cells --workers 2 --scale 0.2 --expect 3
       - run: lake build endings --wfail
       # The two starts exercise certificate extraction for a win and for a defense.
       - run: lake exe endings Q --start "8/8/8/5k2/8/8/1Q6/K7 w" --start "7K/8/8/8/8/8/1Qk5/8 b"

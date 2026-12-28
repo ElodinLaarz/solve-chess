@@ -1,0 +1,22 @@
+{"kind": "run", "manifest": "5e86b6692fb2de1bac197352f09a6e54f33b17f09d133bb1cbfa157a3fb13207", "memory_bytes": 33693589504, "memory_cap_bytes": 25270192128, "method": "cells", "modified": false, "platform": "Windows-11-10.0.26300-SP0", "replay_seconds": 1080.0, "revision": "99d5e375e549553edbfb195b16132ec06e2e18c1", "search_seconds": 720.0, "set": "opening", "split": "dev", "threads": 24, "toolchain": "leanprover/lean4:v4.29.1", "workers": 4}
+{"id": "book-a2a3-0", "kind": "target", "leaves": 0, "method": "cells", "nodes": 32327, "plies": 6, "seconds": 1.82, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-a2a4-0", "kind": "target", "leaves": 0, "method": "cells", "nodes": 35395, "plies": 6, "seconds": 1.791, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-b1a3-0", "kind": "target", "leaves": 0, "method": "cells", "nodes": 35018, "plies": 6, "seconds": 1.807, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-b1c3-0", "kind": "target", "leaves": 0, "method": "cells", "nodes": 51170, "plies": 6, "seconds": 2.746, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-b2b3-0", "kind": "target", "leaves": 0, "method": "cells", "nodes": 50159, "plies": 6, "seconds": 2.737, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-b2b4-0", "kind": "target", "leaves": 0, "method": "cells", "nodes": 45496, "plies": 6, "seconds": 2.472, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-c2c3-0", "kind": "target", "leaves": 0, "method": "cells", "nodes": 60886, "plies": 6, "seconds": 3.075, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-c2c4-0", "kind": "target", "leaves": 0, "method": "cells", "nodes": 55309, "plies": 6, "seconds": 3.191, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-d2d3-0", "kind": "target", "leaves": 0, "method": "cells", "nodes": 48473, "plies": 6, "seconds": 2.641, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-d2d4-0", "kind": "target", "leaves": 0, "method": "cells", "nodes": 46266, "plies": 6, "seconds": 2.597, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-e2e3-0", "kind": "target", "leaves": 0, "method": "cells", "nodes": 74755, "plies": 6, "seconds": 3.974, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-e2e4-0", "kind": "target", "leaves": 0, "method": "cells", "nodes": 83471, "plies": 6, "seconds": 5.005, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-f2f3-0", "kind": "target", "leaves": 0, "method": "cells", "nodes": 26384, "plies": 6, "seconds": 1.598, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-f2f4-0", "kind": "target", "leaves": 0, "method": "cells", "nodes": 34333, "plies": 6, "seconds": 1.84, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-g1f3-0", "kind": "target", "leaves": 0, "method": "cells", "nodes": 93969, "plies": 6, "seconds": 5.155, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-g1h3-0", "kind": "target", "leaves": 0, "method": "cells", "nodes": 177558, "plies": 6, "seconds": 9.622, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-g2g3-0", "kind": "target", "leaves": 0, "method": "cells", "nodes": 74946, "plies": 6, "seconds": 4.264, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-g2g4-0", "kind": "target", "leaves": 0, "method": "cells", "nodes": 99609, "plies": 6, "seconds": 5.551, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-h2h3-0", "kind": "target", "leaves": 0, "method": "cells", "nodes": 97256, "plies": 6, "seconds": 5.4, "set": "opening", "split": "dev", "status": "open"}
+{"id": "book-h2h4-0", "kind": "target", "leaves": 0, "method": "cells", "nodes": 36800, "plies": 6, "seconds": 1.9, "set": "opening", "split": "dev", "status": "open"}
+{"kind": "summary", "possible_losses": 0, "proved": 0, "replay": {}, "searched": 19.0, "targets": 20}

@@ -13,6 +13,11 @@ root = "PlanChecks"
 name = "endings"
 root = "Endings"
 
+# Compiled tests of the cell checker.
+[[lean_exe]]
+name = "cellTests"
+root = "checks.Cells"
+
 # Compiled tests of the region benchmark. They find mistakes and prove nothing.
 [[lean_exe]]
 name = "regionInputs"
