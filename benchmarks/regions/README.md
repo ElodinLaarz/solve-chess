@@ -20,7 +20,7 @@ read it.
 uv run tools/region_bench.py audit
 uv run tools/region_bench.py selftest
 lake env lean -DwarningAsError=true checks/RegionInputs.lean
-lake env lean -DwarningAsError=true --run checks/RegionInputs.lean benchmarks/regions
+lake exe regionInputs benchmarks/regions
 lake env lean -DwarningAsError=true --run checks/SliderAudit.lean benchmarks/regions/slider.tsv
 ```
 
@@ -53,4 +53,18 @@ uv run tools/region_bench.py score BASELINE/results.jsonl CANDIDATE/results.json
 | Replay per method and set | 18 min | 90 min |
 | Fresh pawn replay | 90 min | |
 
-RESULTS_PLACEHOLDER
+## Baseline
+
+Each replay used 8 workers on 24 threads with 31.4 GiB of memory. White's
+defense alone is replayed, from nothing but the core library.
+
+| Start | Entries | Fresh replay | Source bytes | Peak resident | Peak private |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| TwoPawn | 2,048 | 101 s | 244,798 | 4.85 GiB | 3.79 GiB |
+| Adjacent | 955 | 61 s | 123,304 | 4.89 GiB | 3.75 GiB |
+| FourPawn | 50,268 | 2,187 s, beside other builds | 6,690,848 | 5.14 GiB | 3.89 GiB |
+
+**The baseline solver proves 0 of 20 development targets in each set.** It
+finished all six plies on every target, so more time would not help it. A
+held-out score needs a method that can prove at least one development
+target. None has, and the held-out cases stay unopened.

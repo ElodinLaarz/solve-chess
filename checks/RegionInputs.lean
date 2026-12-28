@@ -3,7 +3,7 @@ import Lean.Data.Json
 
 /-! # The benchmark inputs, checked against Lean's rules
 
-    lake env lean -DwarningAsError=true --run checks/RegionInputs.lean benchmarks/regions
+    lake exe regionInputs benchmarks/regions
 
 The run tests every row with compiled code and requires damaged copies to
 fail. A run credits nothing. A scored defense needs `lineOK_sound` or
@@ -67,7 +67,8 @@ def read (text : String) : Except String Row := do
            board := " ".intercalate (parts.take 2) }
 
 def Row.ok (r : Row) : Bool :=
-  (r.line ++ r.witness).all (fun m => unpackMove (packMove m) == m) && fen (endOf r.line).position == r.board &&
+  (r.line ++ r.witness).all (fun m => unpackMove (packMove m) == m) &&
+    fen (endOf r.line).position == r.board &&
     match r.direct with
     | none => lineOK r.line r.witness r.clock
     | some d => pairOK r.line d r.witness r.clock
@@ -124,7 +125,8 @@ def main (args : List String) : IO Unit := do
     let mut rejected := 0
     let mut keys : List Nat := []
     let work := rows.map fun r => (r, Task.spawn fun _ =>
-      (r.ok, code (endOf r.line).position, if r.dev then r.damaged.map fun (w, b) => (w, b.ok) else []))
+      (r.ok, code (endOf r.line).position,
+        if r.dev then r.damaged.map fun (w, b) => (w, b.ok) else []))
     for (r, result) in work do
       let (ok, key, damaged) := result.get
       unless r.direct.isSome == book do throw (IO.userError s!"{r.id}: wrong kind of row")
