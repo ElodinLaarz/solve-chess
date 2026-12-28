@@ -51,16 +51,21 @@ any clock and after any history.
 
 | Proof of White's side | Entries | Fresh replay | Source bytes | Peak resident | Peak private |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Stored positions | 50,268 | EXPLICIT | 6,690,848 | 5.14 GiB | 3.89 GiB |
-| Stored positions, [faster test](SolveChess/Regions/Quick.lean) | 50,268 | QUICK | QBYTES | QMEM | QPRIV |
-| The same positions as cells | 643 | 19 to 20 s | 899,435 | 2.23 GiB | 1.16 GiB |
-| **Found from the start alone** | **122** | **7 s** | **160,566** | **1.61 GiB** | **0.76 GiB** |
+| Stored positions | 50,268 | 2,171 s | 6,690,848 | 5.18 GiB | 3.89 GiB |
+| Stored positions, [faster test](SolveChess/Regions/Quick.lean) | 50,268 | 1,868 s | 6,312,122 | 4.80 GiB | 3.63 GiB |
+| The same positions as cells | 643 | 16 to 20 s | 899,435 | 2.23 GiB | 1.16 GiB |
+| **Found from the start alone** | **122** | **6 to 7 s** | **160,566** | **1.61 GiB** | **0.76 GiB** |
 
 Every replay used 8 workers and started from nothing but the core library.
+Each cell proof ran twice, taking turns with the stored ones. The two stored
+proofs ran once each here. The first also took 2,187 s in an earlier run
+beside other builds. [All six runs](benchmarks/regions/results/fourpawn-replays.jsonl)
+are recorded.
 
 - **Third row against the second:** the same positions with the same
-  obligations. The gain comes from testing them together.
-- **Last row:** new replies as well. The search first finds the largest
+  obligations, about 100 times faster. The gain comes from testing them
+  together.
+- **Last row:** new replies as well, and over 250 times faster than the second. The search first finds the largest
   defense in which White never promotes and Black has not promoted, then
   drops whole backgrounds while the start stays held. The earlier search
   for this side listed 9,577,550 positions and took about 4 minutes on 24
