@@ -19,6 +19,9 @@ for six small starts, up to a draw with two pawns on each side. The
 open problem is finding a compact proof that covers the opening and
 every required reply.
 
+**[The current experiment tries to defend many positions at once.](STRATEGY.md)**
+It fixes the benchmark, the limits and what would count as progress.
+
 The [history reduction](HISTORY.md) explains why the opening search can
 use only the position and halfmove clock. The [research plan](PLAN.md)
 describes experiments to test whether our methods can scale.
@@ -285,6 +288,8 @@ complete draw for every position in the family.
 | [FastMoves](SolveChess/FastMoves.lean) | A faster legal move generator proved to list the reference moves once each, in another order |
 | [Replay](SolveChess/Replay.lean) | Certificates as search trees of position codes, with entry checks the kernel can run and their soundness |
 | [ReplayExamples](SolveChess/ReplayExamples.lean) | The queen ending replayed from trees, and four damaged trees that are rejected |
+| [Regions.Input](SolveChess/Regions/Input.lean) | Benchmark positions certified with their exact histories |
+| [Regions.Credit](SolveChess/Regions/Credit.lean) | The guarantee a scored White defense must prove |
 | [Examples](SolveChess/Examples.lean) | Verified mate and draw strategies, move counts, castling, en passant, promotions, stalemate, dead positions, and draw rules |
 
 Run the proofs and examples with the pinned Lean toolchain. The project

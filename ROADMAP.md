@@ -29,6 +29,8 @@ Keep testing those same rules against replies from the real opening.
 | Coverage | Exhibit a compact proof that includes the opening and survives every required reply | **Open. This is the main gap.** |
 | Delivery | Name the result, run the strategies and independently check their guarantees | Open |
 
+The [current experiment](STRATEGY.md) tests rules that cover many positions.
+
 ## Start with the last theorem
 
 We want a concrete [`WeakSolution`](SolveChess/Solution.lean). Open its

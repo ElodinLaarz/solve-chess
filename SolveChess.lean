@@ -27,6 +27,8 @@ import SolveChess.TableIndex
 import SolveChess.FastMoves
 import SolveChess.Replay
 import SolveChess.ReplayExamples
+import SolveChess.Regions.Input
+import SolveChess.Regions.Credit
 
 /-!
 # SolveChess: A Lean 4 Formalization of Weakly Solving Chess
@@ -78,6 +80,8 @@ tournament procedures):
 - `SolveChess.Replay` stores a certificate as a search tree of position codes that the
   kernel can check entry by entry.
 - `SolveChess.ReplayExamples` replays the queen ending from trees and rejects damaged copies.
+- `SolveChess.Regions.Input` certifies a benchmark position with its exact history.
+- `SolveChess.Regions.Credit` states what a scored White defense must prove.
 - `SolveChess.Examples`: Executable strategies with proofs for a mate in one and a draw,
   plus checks for special moves, automatic endings, and draw claims.
 -/
