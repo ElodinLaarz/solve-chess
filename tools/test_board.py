@@ -33,6 +33,8 @@ class Boards(unittest.TestCase):
             ("pawn-four", "4k3/3pp3/8/8/8/8/3PP3/4K3 w - - 0 1", [], None),
             ("pawn-six", "4k3/2ppp3/8/8/8/8/2PPP3/4K3 w - - 0 1", [], None),
             ("pawn-start", pawns, [], None),
+            ("cells-take", "q6k/8/8/8/8/8/8/R6K w - - 0 1", [], "Rxa8+"),
+            ("cells-blocked", "q6k/8/8/8/K7/8/8/R7 w - - 0 1", [], None),
             ("region-safe-a", "8/8/3K4/3p4/2k5/4P3/8/8 b - - 0 1", [], None),
             ("region-safe-b", "8/3p4/3K4/8/2kP4/8/8/8 b - - 0 1", [], None),
             ("region-mixed", "8/8/3K4/3p4/2kP4/8/8/8 b - - 0 1", [], "Kxd4"),

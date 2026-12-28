@@ -288,6 +288,10 @@ complete draw for every position in the family.
 | [FastMoves](SolveChess/FastMoves.lean) | A faster legal move generator proved to list the reference moves once each, in another order |
 | [Replay](SolveChess/Replay.lean) | Certificates as search trees of position codes, with entry checks the kernel can run and their soundness |
 | [ReplayExamples](SolveChess/ReplayExamples.lean) | The queen ending replayed from trees, and four damaged trees that are rejected |
+| [Cells](SolveChess/Cells.lean) | One test for a background of pieces and every placement of the kings |
+| [Cells.Bits](SolveChess/Cells/Bits.lean), [Board](SolveChess/Cells/Board.lean), [Moves](SolveChess/Cells/Moves.lean) | Sets of king placements as numbers, with king steps, checks and legal moves |
+| [Cells.Sound](SolveChess/Cells/Sound.lean) | Proof that accepted cells give a playable defense |
+| [Regions.Quick](SolveChess/Regions/Quick.lean) | A faster test for explicit defenses, as a control |
 | [Regions.Input](SolveChess/Regions/Input.lean) | Benchmark positions certified with their exact histories |
 | [Regions.Credit](SolveChess/Regions/Credit.lean) | The guarantee a scored White defense must prove |
 | [Examples](SolveChess/Examples.lean) | Verified mate and draw strategies, move counts, castling, en passant, promotions, stalemate, dead positions, and draw rules |

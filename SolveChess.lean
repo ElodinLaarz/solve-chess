@@ -27,6 +27,9 @@ import SolveChess.TableIndex
 import SolveChess.FastMoves
 import SolveChess.Replay
 import SolveChess.ReplayExamples
+import SolveChess.Cells
+import SolveChess.Cells.Sound
+import SolveChess.Regions.Quick
 import SolveChess.Regions.Input
 import SolveChess.Regions.Credit
 
@@ -80,6 +83,9 @@ tournament procedures):
 - `SolveChess.Replay` stores a certificate as a search tree of position codes that the
   kernel can check entry by entry.
 - `SolveChess.ReplayExamples` replays the queen ending from trees and rejects damaged copies.
+- `SolveChess.Cells` tests one background of pieces with every placement of the kings.
+- `SolveChess.Cells.Sound` proves that an accepted set of cells is a defense.
+- `SolveChess.Regions.Quick` tests stored positions without asking twice about mate.
 - `SolveChess.Regions.Input` certifies a benchmark position with its exact history.
 - `SolveChess.Regions.Credit` states what a scored White defense must prove.
 - `SolveChess.Examples`: Executable strategies with proofs for a mate in one and a draw,

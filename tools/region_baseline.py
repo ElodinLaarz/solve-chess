@@ -40,10 +40,14 @@ class Search:
             return None
         # Keep what White's chosen moves can reach.
         rows, stack = {}, [b.copy(stack=False)]
+        self.leaves: dict[int, str] = {}
         while stack:
             p = stack.pop()
             k = code(p)
-            if k in rows or any(e(p) for e in self.exits):
+            if k in rows:
+                continue
+            if any(e(p) for e in self.exits):
+                self.leaves[k] = p.fen(en_passant="legal")
                 continue
             rows[k] = 0
             for m in sorted(p.legal_moves, key=chess.Move.uci):
